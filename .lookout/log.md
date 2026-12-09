@@ -1,0 +1,14 @@
+# Log
+
+2026-12-08 13:41 @claude v1 build order complete; lookout dogfoods .lookout/
+2026-12-08 13:42 @claude T5 started: brief cap: trim per section instead of cutting the tail
+2026-12-08 13:42 @claude T5 done: brief cap: trim per section instead of cutting the tail
+2026-12-08 13:42 @claude T3 started: task info in STATUS.md from lookout status
+2026-12-08 13:42 @claude T3 done: task info in STATUS.md from lookout status
+2026-12-08 13:42 @claude T2 started: v1.1 structure map in brief and drill-down
+2026-12-08 13:43 @claude T2 done: v1.1 structure map in brief and drill-down
+2026-12-08 13:43 @claude T4 started: install skill symlink and Claude Code hooks globally
+2026-12-08 13:43 @claude T4 done: install skill symlink and Claude Code hooks globally
+2026-12-08 13:44 @claude changed: .gitignore, LICENSE, README.md, assets/app.js, assets/live.css (+20 more)
+2026-12-09 14:35 @agy T1 started: first git commit of lookout
+2026-12-09 14:35 @agy T1 done: first git commit of lookout

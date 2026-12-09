@@ -1,0 +1,65 @@
+# lookout
+
+> One page for every project you have and every coding agent working on them.
+
+One Go binary that shows every project folder under a root directory: stack, git state (uncommitted, unpushed, no remote), recent commits, TODO count. It also shows what your coding agents are doing right now, read from the logs they already write to disk:
+
+- Claude Code: `~/.claude/projects/**/*.jsonl` (subagents included)
+- Antigravity CLI: `~/.gemini/antigravity-cli/brain/*/.system_generated/logs/transcript.jsonl` (its internal SQLite DBs only with `-agy-sqlite`)
+
+Each session shows its model and token use (uncached input, cache reads, output), summed from those logs.
+
+Dashboard monitoring reads these files only and never calls a model, so it costs zero tokens. Optional `.lookout/` CLI commands (`init`, `brief`, `task`, `hook`) manage plain-markdown project files under `.lookout/` (`init` asks before adding a pointer line to `CLAUDE.md`).
+
+## Install
+
+Download a prebuilt binary from [GitHub Releases](https://github.com/rahulsushilsharma/lookout/releases), or install with Go (1.22+):
+
+```sh
+go install github.com/rahulsushilsharma/lookout@latest
+```
+
+Or build from source: `CGO_ENABLED=0 go build .` (no cgo; add `-tags agysqlite` if you want the optional `-agy-sqlite` flag).
+
+## Use
+
+```sh
+lookout -root ~/projects            # live dashboard on http://127.0.0.1:4321
+lookout -root ~/projects status     # write STATUS.md and a static index.html (0600)
+lookout init [project]              # create .lookout/ (never overwrites)
+lookout brief [project] [--full]    # print the project brief (~2k tokens)
+lookout task add "<title>" [@owner] [#label] | start <id> [@owner] | done <id>
+lookout hook start|stop             # for Claude Code hooks; silent without .lookout/
+```
+
+| Flag | Default | |
+|---|---|---|
+| `-root` | `$LOOKOUT_ROOT` (falls back to `$DASH_ROOT`), else current dir | folder whose subfolders are projects (only scan trusted folders; `serve`/`status` run `git` inside them) |
+| `-port` | `4321` | port for `serve` |
+| `-out` | `.` | where `status` writes its files |
+| `-agy-sqlite` | off (requires `-tags agysqlite`) | also read Antigravity's undocumented internal SQLite DBs at your own risk; covers conversations without a transcript |
+| `-termd` | `http://127.0.0.1:4322` | optional terminal-tab daemon (token is only sent to loopback HTTP or HTTPS URLs) |
+
+If you add `lookout hook start|stop` globally in `~/.claude/settings.json`, set `-root ~/projects` or `$LOOKOUT_ROOT` so untrusted repos outside that folder are ignored.
+
+Projects are grouped by the newest of last file edit and last commit: Active (7 days), Recent (30), Dormant (365), Archive.
+
+## Privacy
+
+Agent logs hold your prompts and code. The server binds `127.0.0.1` only, validates `Host` and `Origin` headers to localhost, and has no auth: do not put it behind a proxy or expose the port. Static `status` outputs (`STATUS.md`, `index.html`) are written with `0600` permissions.
+
+The default UI makes zero external network requests (all icons are inline SVGs). Only when the optional `termd` daemon is configured does the live page load `@xterm/xterm` and `@xterm/addon-fit` from `cdn.jsdelivr.net` with Subresource Integrity (`integrity`) hashes.
+
+## Terminal tabs (optional)
+
+If a `termd` daemon runs on `-termd` and its token is in `~/.local/state/termd/token`, each project's detail panel gets terminal / claude / agy buttons that open tabs in the Terminals view. Without it, the Terminals tab, xterm assets, and launch buttons stay hidden.
+
+## What it does not do
+
+It never reads, stores or reuses agent credentials or OAuth tokens, never modifies or wraps either agent, and never calls Anthropic or Google services. Terminal tabs only send `{project, kind}` requests to your local `termd` daemon, which should be configured to start the unmodified `claude` and `agy` binaries.
+
+## License
+
+MIT. Default builds link only the Go standard library on Linux/macOS (and `golang.org/x/sys` on Windows). Building with `-tags agysqlite` includes `modernc.org/sqlite` and `github.com/fsnotify/fsnotify` (`BSD-3-Clause`, `MIT`, plus transitive `MPL-2.0` on `github.com/hashicorp/golang-lru/v2`). Frontend assets loaded from jsDelivr when `termd` is configured (`@xterm/xterm`, `@xterm/addon-fit`) are MIT-licensed.
+
+Not affiliated with or endorsed by Anthropic or Google. Claude and Claude Code are trademarks of Anthropic, PBC; Antigravity is a trademark of Google LLC. They are named only to say which log files this tool reads.

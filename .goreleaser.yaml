@@ -1,0 +1,56 @@
+version: 2
+
+project_name: lookout
+
+builds:
+  - env:
+      - CGO_ENABLED=0
+    goos:
+      - linux
+      - darwin
+      - windows
+    goarch:
+      - amd64
+      - arm64
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w
+
+archives:
+  - formats:
+      - tar.gz
+    format_overrides:
+      - goos: windows
+        formats:
+          - zip
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+
+checksum:
+  name_template: checksums.txt
+
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - "^docs:"
+      - "^test:"
+  groups:
+    - title: Features
+      regexp: "^.*?feat(\\([[:word:]]+\\))??!?:.+$"
+      order: 0
+    - title: Fixes
+      regexp: "^.*?fix(\\([[:word:]]+\\))??!?:.+$"
+      order: 1
+    - title: Other
+      order: 999
+
+# Uncomment once rahulsushilsharma/homebrew-tap and HOMEBREW_TAP_GITHUB_TOKEN are configured:
+# brews:
+#   - repository:
+#       owner: rahulsushilsharma
+#       name: homebrew-tap
+#       token: "{{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}"
+#     homepage: https://github.com/rahulsushilsharma/lookout
+#     description: One page for every project and every coding agent working on them.
+#     license: MIT

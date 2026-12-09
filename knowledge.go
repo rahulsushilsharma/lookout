@@ -1,0 +1,588 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+)
+
+const (
+	lookoutDir  = ".lookout"
+	memoryBlurb = "Decisions, gotchas and conventions not obvious from the code."
+	briefCap    = 8000 // keeps the brief near 2k tokens (~4 chars per token)
+)
+
+var starterFiles = []struct{ name, body string }{
+	{"direction.md", "# Direction\n\n## Goal\n(one or two lines: what this project is for)\n\n## Current focus\n(what matters now)\n\n## Out of scope\n(what not to do)\n"},
+	{"tasks.md", "# Tasks\n\n## Open\n\n## Doing\n\n## Done\n"},
+	{"memory.md", "# Memory\n\n" + memoryBlurb + "\n"},
+	{"log.md", "# Log\n\n"},
+}
+
+// Task is one checkbox line in .lookout/tasks.md. The section it sits under gives its state.
+type Task struct {
+	ID     int // 0 when a hand-written line has no T<n> yet
+	Title  string
+	Owner  string   // without "@"
+	Labels []string // without "#"
+	Date   string   // YYYY-MM-DD, set on Done tasks
+	Done   bool     // checkbox ticked
+	Extra  []string // non-task lines after it (notes, sub-bullets), kept verbatim
+}
+
+// Section is one "## Name" block of tasks.md, in file order.
+type Section struct {
+	Name  string // as written, e.g. "Open"
+	Tasks []Task
+	Lead  []string // non-task lines before the first task, kept verbatim
+}
+
+// TaskFile is a parsed tasks.md. Lines before the first "##" heading go in Head.
+type TaskFile struct {
+	Head     []string
+	Sections []Section
+}
+
+var (
+	taskRe = regexp.MustCompile(`^\s*[-*]\s+\[([ xX])\]\s*(.*)$`)
+	idRe   = regexp.MustCompile(`^T(\d+)$`)
+	dateRe = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
+)
+
+// ParseTasks reads tasks.md text. It accepts hand edits: missing IDs, any token order,
+// "*" bullets, extra sections and free text. Nothing is dropped.
+func ParseTasks(src string) TaskFile {
+	var f TaskFile
+	for _, line := range strings.Split(strings.TrimRight(src, "\n"), "\n") {
+		if name, ok := strings.CutPrefix(line, "## "); ok {
+			for len(f.Sections) == 0 && len(f.Head) > 0 && f.Head[len(f.Head)-1] == "" {
+				f.Head = f.Head[:len(f.Head)-1]
+			}
+			f.Sections = append(f.Sections, Section{Name: strings.TrimSpace(name)})
+			continue
+		}
+		if len(f.Sections) == 0 {
+			if line != "" || len(f.Head) > 0 {
+				f.Head = append(f.Head, line)
+			}
+			continue
+		}
+		s := &f.Sections[len(f.Sections)-1]
+		if m := taskRe.FindStringSubmatch(line); m != nil && !strings.HasPrefix(line, " ") && !strings.HasPrefix(line, "\t") {
+			t := parseTaskBody(m[2])
+			t.Done = m[1] != " "
+			s.Tasks = append(s.Tasks, t)
+			continue
+		}
+		if line == "" {
+			continue // blank lines are layout; Format puts them back
+		}
+		if n := len(s.Tasks); n > 0 {
+			s.Tasks[n-1].Extra = append(s.Tasks[n-1].Extra, line)
+		} else {
+			s.Lead = append(s.Lead, line)
+		}
+	}
+	return f
+}
+
+func parseTaskBody(body string) Task {
+	var t Task
+	var words []string
+	for i, w := range strings.Fields(body) {
+		switch {
+		case i == 0 && idRe.MatchString(w):
+			t.ID, _ = strconv.Atoi(w[1:])
+		case len(w) > 1 && w[0] == '@' && t.Owner == "":
+			t.Owner = w[1:]
+		case len(w) > 1 && w[0] == '#':
+			t.Labels = append(t.Labels, w[1:])
+		case dateRe.MatchString(w) && t.Date == "":
+			t.Date = w
+		default:
+			words = append(words, w)
+		}
+	}
+	t.Title = strings.Join(words, " ")
+	return t
+}
+
+// Format writes the file back in canonical form.
+func (f TaskFile) Format() string {
+	var b strings.Builder
+	for _, l := range f.Head {
+		b.WriteString(l + "\n")
+	}
+	for i, s := range f.Sections {
+		if i > 0 || len(f.Head) > 0 {
+			b.WriteString("\n")
+		}
+		b.WriteString("## " + s.Name + "\n")
+		for _, l := range s.Lead {
+			b.WriteString(l + "\n")
+		}
+		for _, t := range s.Tasks {
+			b.WriteString(t.line() + "\n")
+			for _, l := range t.Extra {
+				b.WriteString(l + "\n")
+			}
+		}
+	}
+	return b.String()
+}
+
+func (t Task) body() string {
+	var parts []string
+	if t.ID > 0 {
+		parts = append(parts, "T"+strconv.Itoa(t.ID))
+	}
+	if t.Title != "" {
+		parts = append(parts, t.Title)
+	}
+	if t.Owner != "" {
+		parts = append(parts, "@"+t.Owner)
+	}
+	for _, l := range t.Labels {
+		parts = append(parts, "#"+l)
+	}
+	if t.Date != "" {
+		parts = append(parts, t.Date)
+	}
+	return strings.Join(parts, " ")
+}
+
+func (t Task) line() string {
+	box := "- [ ] "
+	if t.Done {
+		box = "- [x] "
+	}
+	b := t.body()
+	if b == "" {
+		return strings.TrimSpace(box)
+	}
+	return box + b
+}
+
+// Section returns the section with this name (case ignored), or nil.
+func (f *TaskFile) Section(name string) *Section {
+	for i := range f.Sections {
+		if strings.EqualFold(f.Sections[i].Name, name) {
+			return &f.Sections[i]
+		}
+	}
+	return nil
+}
+
+// section returns the named section, adding it if the file lacks it.
+func (f *TaskFile) section(name string) *Section {
+	if s := f.Section(name); s != nil {
+		return s
+	}
+	f.Sections = append(f.Sections, Section{Name: name})
+	return &f.Sections[len(f.Sections)-1]
+}
+
+// take removes task id from whatever section holds it.
+func (f *TaskFile) take(id int) (Task, bool) {
+	for i := range f.Sections {
+		ts := f.Sections[i].Tasks
+		for j, t := range ts {
+			if t.ID == id {
+				f.Sections[i].Tasks = append(ts[:j:j], ts[j+1:]...)
+				return t, true
+			}
+		}
+	}
+	return Task{}, false
+}
+
+// MaxID is the highest task ID in any section; the next new task gets MaxID()+1.
+func (f TaskFile) MaxID() int {
+	n := 0
+	for _, s := range f.Sections {
+		for _, t := range s.Tasks {
+			n = max(n, t.ID)
+		}
+	}
+	return n
+}
+
+// LogEntry is one line of .lookout/log.md: "2026-12-08 14:02 @claude T9 text".
+type LogEntry struct {
+	Date, Time, Agent string
+	Task              int // 0 if the line names no task
+	Text              string
+}
+
+var logRe = regexp.MustCompile(`^(?:[-*]\s+)?(\d{4}-\d{2}-\d{2})(?:\s+(\d{1,2}:\d{2}))?\s+(?:@(\S+)\s+)?(?:T(\d+)\s+)?(.*)$`)
+
+// ParseLog returns entries in file order. Lines that don't start with a date are skipped.
+func ParseLog(src string) []LogEntry {
+	var out []LogEntry
+	for _, line := range strings.Split(src, "\n") {
+		m := logRe.FindStringSubmatch(strings.TrimSpace(line))
+		if m == nil {
+			continue
+		}
+		id, _ := strconv.Atoi(m[4])
+		out = append(out, LogEntry{Date: m[1], Time: m[2], Agent: m[3], Task: id, Text: m[5]})
+	}
+	return out
+}
+
+func (e LogEntry) line() string {
+	parts := []string{e.Date}
+	for _, p := range []string{e.Time, at(e.Agent)} {
+		if p != "" {
+			parts = append(parts, p)
+		}
+	}
+	if e.Task > 0 {
+		parts = append(parts, "T"+strconv.Itoa(e.Task))
+	}
+	return strings.Join(append(parts, e.Text), " ")
+}
+
+func at(s string) string {
+	if s == "" {
+		return ""
+	}
+	return "@" + s
+}
+
+// Look is a project's .lookout/ state as the dashboard shows it. Nil when the folder has none.
+type Look struct {
+	Direction   string // first real line of direction.md
+	DirText     string // whole direction.md
+	Open, Doing []Task
+	Done7       int   // Done tasks dated in the last 7 days
+	Stale       []int // Doing task IDs with no log line in 3 days
+	Memory      string
+	Log         []LogEntry // last 10
+	Map         string     // structureMap, generated on each scan
+}
+
+type initFile struct {
+	Path    string
+	Created bool
+}
+
+// LookoutStore manages one project's .lookout/ directory, enforcing file locks and log invariants.
+type LookoutStore struct {
+	dir string
+}
+
+func openLookout(dir string) LookoutStore { return LookoutStore{dir: dir} }
+
+func (s LookoutStore) path(elem ...string) string {
+	return filepath.Join(append([]string{s.dir, lookoutDir}, elem...)...)
+}
+
+func (s LookoutStore) Exists() bool {
+	st, err := os.Stat(s.path())
+	return err == nil && st.IsDir()
+}
+
+func (s LookoutStore) readFile(name string) string {
+	b, _ := os.ReadFile(s.path(name))
+	return strings.TrimSpace(string(b))
+}
+
+func (s LookoutStore) Init() ([]initFile, error) {
+	if err := os.MkdirAll(s.path(), 0o755); err != nil {
+		return nil, err
+	}
+	res := make([]initFile, 0, len(starterFiles))
+	for _, f := range starterFiles {
+		p := s.path(f.name)
+		if _, err := os.Stat(p); err == nil {
+			res = append(res, initFile{Path: p, Created: false})
+			continue
+		}
+		if err := os.WriteFile(p, []byte(f.body), 0o644); err != nil {
+			return nil, err
+		}
+		res = append(res, initFile{Path: p, Created: true})
+	}
+	return res, nil
+}
+
+func (s LookoutStore) Read(now time.Time) *Look {
+	if !s.Exists() {
+		return nil
+	}
+	l := &Look{DirText: s.readFile("direction.md"), Memory: s.readFile("memory.md")}
+	for _, line := range strings.Split(l.DirText, "\n") {
+		if t := strings.TrimSpace(line); t != "" && !strings.HasPrefix(t, "#") && !strings.HasPrefix(t, "(") {
+			l.Direction = t // "(" skips init's fill-in prompts
+			break
+		}
+	}
+	tf := ParseTasks(s.readFile("tasks.md"))
+	if sec := tf.Section("Open"); sec != nil {
+		l.Open = sec.Tasks
+	}
+	if sec := tf.Section("Doing"); sec != nil {
+		l.Doing = sec.Tasks
+	}
+	week := now.AddDate(0, 0, -7).Format("2006-01-02")
+	if sec := tf.Section("Done"); sec != nil {
+		for _, t := range sec.Tasks {
+			if t.Date >= week {
+				l.Done7++
+			}
+		}
+	}
+	logEntries := ParseLog(s.readFile("log.md"))
+	cutoff := now.AddDate(0, 0, -3).Format("2006-01-02")
+	for _, t := range l.Doing {
+		fresh := false
+		for _, e := range logEntries {
+			fresh = fresh || (e.Task == t.ID && e.Date >= cutoff)
+		}
+		if !fresh {
+			l.Stale = append(l.Stale, t.ID)
+		}
+	}
+	l.Log = logEntries[max(0, len(logEntries)-10):]
+	l.Map = structureMap(s.dir)
+	return l
+}
+
+func (s LookoutStore) Brief(full bool) (string, error) {
+	if !s.Exists() {
+		return "", fmt.Errorf("%s has no %s/: run `lookout init`", s.dir, lookoutDir)
+	}
+	// rank: which part gets trimmed first when over the cap (0 = never trimmed)
+	type part struct {
+		text string
+		rank int
+	}
+	var parts []part
+	add := func(text string, rank int) {
+		if text != "" {
+			parts = append(parts, part{text, rank})
+		}
+	}
+	add(fmt.Sprintf("# Lookout brief: %s\n", filepath.Base(s.dir)), 0)
+	if d := s.readFile("direction.md"); unfilled(d) {
+		add("# Direction\nNot set yet. Draft goal, focus and out of scope from README/docs and ask the human to approve.\n", 0)
+	} else {
+		add(d+"\n", 5)
+	}
+	tf := ParseTasks(s.readFile("tasks.md"))
+	for _, name := range []string{"Doing", "Open"} {
+		if sec := tf.Section(name); sec != nil && len(sec.Tasks) > 0 {
+			var b strings.Builder
+			fmt.Fprintf(&b, "## Tasks: %s\n", name)
+			for _, t := range sec.Tasks {
+				b.WriteString(t.line() + "\n")
+			}
+			add(b.String(), map[string]int{"Doing": 0, "Open": 4}[name])
+		}
+	}
+	if m := s.readFile("memory.md"); !unfilled(m) {
+		add(m+"\n", 1)
+	}
+	if l := ParseLog(s.readFile("log.md")); len(l) > 0 {
+		var b strings.Builder
+		b.WriteString("## Recent log\n")
+		for i := len(l) - 1; i >= max(0, len(l)-10); i-- { // newest first, so trimming drops the oldest
+			b.WriteString(l[i].line() + "\n")
+		}
+		add(b.String(), 3)
+	}
+	add(structureMap(s.dir), 2)
+	add(gitBriefSummary(s.dir), 0)
+
+	total := 0
+	for _, p := range parts {
+		total += len(p.text)
+	}
+	if !full {
+		const note = "[trimmed: run `lookout brief --full`]\n"
+		for rank := 1; rank <= 5 && total > briefCap; rank++ {
+			for i := range parts {
+				p := &parts[i]
+				if p.rank != rank || total <= briefCap {
+					continue
+				}
+				keep := max(0, len(p.text)-(total-briefCap)-len(note))
+				cut := strings.LastIndex(p.text[:keep], "\n") + 1 // whole lines only
+				total -= len(p.text) - cut - len(note)
+				p.text = p.text[:cut] + note
+			}
+		}
+	}
+	var b strings.Builder
+	for _, p := range parts {
+		b.WriteString(p.text + "\n")
+	}
+	return b.String(), nil
+}
+
+func (s LookoutStore) AppendLog(e LogEntry, dedupeLast bool) error {
+	fh, err := os.OpenFile(s.path("log.md"), os.O_RDWR|os.O_CREATE, 0o644)
+	if err != nil {
+		return err
+	}
+	defer fh.Close()
+	if err := lockFile(fh); err != nil {
+		return err
+	}
+	needNL := false
+	if dedupeLast {
+		old, err := io.ReadAll(fh)
+		if err != nil {
+			return err
+		}
+		if l := ParseLog(string(old)); len(l) > 0 && l[len(l)-1].Text == e.Text {
+			return nil
+		}
+		needNL = len(old) > 0 && old[len(old)-1] != '\n'
+	} else if st, err := fh.Stat(); err == nil && st.Size() > 0 {
+		if _, err := fh.Seek(-1, io.SeekEnd); err == nil {
+			var last [1]byte
+			if n, _ := fh.Read(last[:]); n == 1 && last[0] != '\n' {
+				needNL = true
+			}
+		}
+	}
+	if _, err := fh.Seek(0, io.SeekEnd); err != nil {
+		return err
+	}
+	prefix := ""
+	if needNL {
+		prefix = "\n"
+	}
+	_, err = fh.WriteString(prefix + e.line() + "\n")
+	return err
+}
+
+func (s LookoutStore) mutateTasks(fn func(*TaskFile) (Task, *LogEntry, error)) (Task, error) {
+	fh, err := os.OpenFile(s.path("tasks.md"), os.O_RDWR, 0)
+	if err != nil {
+		return Task{}, fmt.Errorf("%v: run `lookout init`", err)
+	}
+	if err := lockFile(fh); err != nil {
+		fh.Close()
+		return Task{}, err
+	}
+	src, err := io.ReadAll(fh)
+	if err != nil {
+		fh.Close()
+		return Task{}, err
+	}
+	f := ParseTasks(string(src))
+	t, logged, err := fn(&f)
+	if err != nil {
+		fh.Close()
+		return Task{}, err
+	}
+	if err := writeLocked(fh, f.Format()); err != nil {
+		fh.Close()
+		return Task{}, err
+	}
+	if err := fh.Close(); err != nil {
+		return Task{}, err
+	}
+	if logged != nil {
+		if err := s.AppendLog(*logged, false); err != nil {
+			return Task{}, err
+		}
+	}
+	return t, nil
+}
+
+func (s LookoutStore) AddTask(raw string) (Task, error) {
+	return s.mutateTasks(func(f *TaskFile) (Task, *LogEntry, error) {
+		t := parseTaskBody(raw)
+		if t.Title == "" {
+			return Task{}, nil, errors.New("task needs a title")
+		}
+		t.ID, t.Done, t.Date = f.MaxID()+1, false, ""
+		sec := f.section("Open")
+		sec.Tasks = append(sec.Tasks, t)
+		return t, nil, nil
+	})
+}
+
+func (s LookoutStore) StartTask(id int, owner, fallbackAgent string, now time.Time) (Task, error) {
+	return s.mutateTasks(func(f *TaskFile) (Task, *LogEntry, error) {
+		t, ok := f.take(id)
+		if !ok {
+			return Task{}, nil, fmt.Errorf("no task T%d", id)
+		}
+		if owner != "" {
+			t.Owner = owner
+		}
+		t.Done, t.Date = false, ""
+		sec := f.section("Doing")
+		sec.Tasks = append(sec.Tasks, t)
+		logged := &LogEntry{
+			Date:  now.Format("2006-01-02"),
+			Time:  now.Format("15:04"),
+			Agent: ownerOr(t.Owner, fallbackAgent),
+			Task:  id,
+			Text:  "started: " + t.Title,
+		}
+		return t, logged, nil
+	})
+}
+
+func (s LookoutStore) CompleteTask(id int, fallbackAgent string, now time.Time) (Task, error) {
+	return s.mutateTasks(func(f *TaskFile) (Task, *LogEntry, error) {
+		t, ok := f.take(id)
+		if !ok {
+			return Task{}, nil, fmt.Errorf("no task T%d", id)
+		}
+		t.Done, t.Date = true, now.Format("2006-01-02")
+		sec := f.section("Done")
+		sec.Tasks = append(sec.Tasks, t)
+		logged := &LogEntry{
+			Date:  t.Date,
+			Time:  now.Format("15:04"),
+			Agent: ownerOr(t.Owner, fallbackAgent),
+			Task:  id,
+			Text:  "done: " + t.Title,
+		}
+		return t, logged, nil
+	})
+}
+
+func ownerOr(owner, fallback string) string {
+	if owner != "" {
+		return owner
+	}
+	return fallback
+}
+
+// writeLocked rewrites the locked file in place; renaming a new file would drop the lock.
+func writeLocked(fh *os.File, s string) error {
+	if _, err := fh.Seek(0, 0); err != nil {
+		return err
+	}
+	if err := fh.Truncate(0); err != nil {
+		return err
+	}
+	_, err := fh.WriteString(s)
+	return err
+}
+
+// unfilled reports a file that still holds only init's starter text (headings, "(...)" prompts,
+// the memory blurb), so the brief doesn't spend tokens on it.
+func unfilled(s string) bool {
+	for _, l := range strings.Split(s, "\n") {
+		t := strings.TrimSpace(l)
+		if t != "" && !strings.HasPrefix(t, "#") && !strings.HasPrefix(t, "(") && t != memoryBlurb {
+			return false
+		}
+	}
+	return true
+}
