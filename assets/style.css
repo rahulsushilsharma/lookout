@@ -144,32 +144,8 @@ main{outline:0;min-height:100dvh}
 /* Today Briefing (when no project selected) */
 
 
-/* Spotlight Command Palette */
-#cmdk{position:fixed;inset:0;z-index:var(--z-cmdk);display:grid;place-items:start center;padding:min(14vh,110px) 16px 24px}
-.scrim{position:absolute;inset:0;background:rgba(20,20,19,.28);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
-.cmdk-box{position:relative;width:min(560px,100%);max-height:70vh;display:flex;flex-direction:column;border-radius:20px;background:var(--surface);border:1px solid var(--border);box-shadow:var(--shadow-float);overflow:hidden}
-.cmdk-in{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--border)}
-.cmdk-in i{font-size:17px;color:var(--ink-3)}
-#cmdk-q{flex:1;border:0;background:none;font-size:15px;outline:none}
-.cmdk-in kbd{font-size:11px;color:var(--ink-3);background:var(--bg-subtle);padding:2px 6px;border-radius:6px}
-#cmdk-list{overflow-y:auto;padding:8px}
-.cmdk-item{width:100%;display:flex;align-items:center;gap:10px;padding:9px 11px;border:0;background:none;border-radius:11px;text-align:left;font-size:13.5px;transition:background .1s}
-.cmdk-item.on,.cmdk-item:hover{background:var(--sky);color:#fff}
-.cmdk-tag{font-size:10.5px;font-weight:600;padding:2px 7px;border-radius:999px;background:var(--bg-subtle);color:var(--ink-2);flex:none}
-.cmdk-item.on .cmdk-tag,.cmdk-item:hover .cmdk-tag{background:rgba(255,255,255,.22);color:#fff}
-.cmdk-sub{margin-left:auto;font-size:11.5px;color:var(--ink-3);max-width:180px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cmdk-item.on .cmdk-sub,.cmdk-item:hover .cmdk-sub{color:rgba(255,255,255,.85)}
-
-/* Toast Stack */
-#toasts{position:fixed;right:20px;bottom:20px;z-index:var(--z-toast);display:flex;flex-direction:column;gap:8px;pointer-events:none}
-@media(max-width:859px){#toasts{bottom:86px;right:12px;left:12px}}
-.lo-toast{padding:10px 16px;border-radius:999px;background:var(--surface);border:1px solid var(--border);box-shadow:var(--shadow-float);font-size:13px;font-weight:600;display:flex;align-items:center;gap:8px;pointer-events:auto}
-.lo-toast.err{border-color:color-mix(in srgb,var(--red) 45%,var(--border));color:var(--red)}
-.lo-toast.ok i{color:var(--green)}
-
 @media(prefers-reduced-motion:no-preference){
   .view:not([hidden]){animation:fade .2s var(--ease)}
-  .lo-toast{animation:rise .25s var(--spring)}
 }
 @keyframes rise{from{opacity:0;transform:translateY(8px)}}
 @keyframes fade{from{opacity:0}}

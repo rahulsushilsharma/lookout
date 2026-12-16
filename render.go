@@ -221,8 +221,8 @@ func renderHTML(root string, ps []P, loose []string, now time.Time, opts PageOpt
 <section class="view view-page" id="v-tasks" aria-label="Tasks" hidden><div id="tasks-root"></div></section>
 ` + opts.Views + `
 </main>
-<div id="cmdk" hidden><div class="scrim" data-cmdk-close></div><div class="cmdk-box" role="dialog" aria-modal="true" aria-label="Spotlight Command Palette"><div class="cmdk-in">` + icon("search", "") + `<input id="cmdk-q" type="search" placeholder="Jump to project, task, session, or action…" autocomplete="off"><kbd>Esc</kbd></div><div id="cmdk-list" role="listbox"></div></div></div>
-<div id="toasts" aria-live="polite" aria-atomic="true"></div>
+<div id="cmdk" class="modal modal-open modal-top z-40 pt-[min(14vh,110px)]" hidden><div class="modal-backdrop bg-black/30 backdrop-blur-xs" data-cmdk-close></div><div class="modal-box mx-auto flex max-h-[70vh] w-[min(560px,calc(100%-32px))] flex-col overflow-hidden rounded-[20px] p-0" role="dialog" aria-modal="true" aria-label="Spotlight Command Palette"><label class="input input-lg w-full rounded-none border-0 border-b border-base-content/10 bg-transparent px-4 focus-within:outline-none">` + icon("search", "") + `<input id="cmdk-q" class="grow" type="search" placeholder="Jump to project, task, session, or action…" autocomplete="off"><kbd class="kbd kbd-sm">Esc</kbd></label><ul id="cmdk-list" class="menu w-full flex-nowrap overflow-y-auto p-2" role="listbox"></ul></div></div>
+<div id="toasts" class="toast toast-end z-50 max-[859px]:bottom-[76px] max-[859px]:inset-x-3 pointer-events-none" aria-live="polite" aria-atomic="true"></div>
 <script id="boot" type="application/json">` + string(bootJSON) + `</script>
 <script>` + appJS + `</script>` + opts.Script + `</body></html>`
 }

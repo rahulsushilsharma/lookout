@@ -121,7 +121,7 @@
     const box = $("#toasts");
     if (!box) return;
     const el = document.createElement("div");
-    el.className = "lo-toast " + kind;
+    el.className = kind === "err" ? "alert pointer-events-auto flex gap-2 rounded-full border-error/45 bg-base-100 py-2.5 text-[13px] font-semibold text-error shadow-xl" : "alert pointer-events-auto flex gap-2 rounded-full border-base-content/10 bg-base-100 py-2.5 text-[13px] font-semibold shadow-xl [&_.ic]:text-success";
     el.innerHTML = (kind === "err" ? "⚠ " : '<i class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 13l4 4L19 7"/></svg></i>') + "<span>" + esc(msg) + "</span>";
     box.appendChild(el);
     setTimeout(() => el.remove(), 2500);
@@ -690,8 +690,8 @@
     const list = cmdkItems($("#cmdk-q").value);
     state.cmdkIdx = Math.max(0, Math.min(state.cmdkIdx, list.length - 1));
     $("#cmdk-list").innerHTML = list.length ? list.map((it, i) =>
-      `<button type="button" class="cmdk-item${i === state.cmdkIdx ? " on" : ""}" data-cmdk-idx="${i}"><span class="cmdk-tag">${esc(it.tag)}</span><span>${esc(it.label)}</span><span class="cmdk-sub">${esc(it.sub)}</span></button>`
-    ).join("") : `<div class="am-pad st-desc">No matching commands.</div>`;
+      `<li><button type="button" class="${i === state.cmdkIdx ? "cmdk-item menu-active" : "cmdk-item"}" data-cmdk-idx="${i}"><span class="cmdk-tag">${esc(it.tag)}</span><span>${esc(it.label)}</span><span class="cmdk-sub">${esc(it.sub)}</span></button></li>`
+    ).join("") : `<li class="menu-disabled"><span>No matching commands.</span></li>`;
     $("#cmdk-list")._items = list;
   }
 
