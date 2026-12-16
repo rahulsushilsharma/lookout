@@ -94,7 +94,7 @@
     }
     const cachePct = (tokIn + tokCached) > 0 ? Math.round((tokCached / (tokIn + tokCached)) * 100) : 0;
 
-    const headHTML = `<div class="page-head"><div><h1>Agents</h1><p class="page-prose">${workN} working · ${idleN} idle · ${all.length} sessions in the last 24h</p></div></div>
+    const headHTML = `<div class="page-head"><div><h1>Agents</h1><p class="page-prose">${workN} working · ${idleN} idle · ${all.length} session${all.length === 1 ? "" : "s"} in the last 24h</p></div></div>
     <div class="ag-stats">
       <div class="ag-stat"><b class="num" style="color:var(--green)">${workN}</b><span>Working now</span></div>
       <div class="ag-stat"><b class="num" style="color:var(--amber)">${idleN}</b><span>Idle (&lt;30m)</span></div>

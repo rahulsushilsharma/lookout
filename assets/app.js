@@ -196,6 +196,19 @@
     setB("#nb", workCount, true);
   }
 
+  // Live updates re-render whole panes: keep typed-but-unsaved text, focus and open <details> when the pane shows the same thing.
+  function rerender(root, key, html) {
+    const same = root.dataset.key === key, act = document.activeElement;
+    const vals = same ? $$("input[id],textarea[id],select[id]", root).map((el) => [el.id, el.value]) : [];
+    const opened = new Map($$("details[data-id]", root).map((d) => [d.dataset.id, d.open]));
+    const foc = same && act && root.contains(act) && act.id ? [act.id, act.selectionStart, act.selectionEnd] : null;
+    root.innerHTML = html;
+    root.dataset.key = key;
+    for (const [id, v] of vals) { const el = root.querySelector("#" + id); if (el) el.value = v; }
+    for (const d of $$("details[data-id]", root)) if (opened.has(d.dataset.id)) d.open = opened.get(d.dataset.id);
+    if (foc) { const el = root.querySelector("#" + foc[0]); if (el) { el.focus(); try { el.setSelectionRange(foc[1], foc[2]); } catch {} } }
+  }
+
   function taskRowHTML(t, showProject, workMap) {
     const activeAgent = workMap?.get(t.project)?.find((s) => s.agent === t.owner);
     return `<div class="task-row${t.done ? " is-done" : ""}">
@@ -304,8 +317,8 @@
           <div class="st-r2">
             <span class="st-desc">${esc(sub)}</span>
             <span class="st-meta">
-              ${p.dirty > 0 ? `<span class="st-flag">${p.dirty}d</span>` : ""}
-              ${doingN > 0 ? `<span class="st-doing">${doingN}t</span>` : ""}
+              ${p.dirty > 0 ? `<span class="st-flag">${p.dirty} dirty</span>` : ""}
+              ${doingN > 0 ? `<span class="st-doing">${doingN} doing</span>` : ""}
             </span>
           </div>
         </button>`;
@@ -319,10 +332,10 @@
     itemsEl.scrollTop = prevScroll;
   }
 
-  function renderStudioCanvas(workMap) {
+  function renderStudioCanvas(workMap, force = false) {
     const canvas = $("#st-canvas");
     const activeEl = document.activeElement;
-    if (activeEl && canvas.contains(activeEl) && /INPUT|TEXTAREA/.test(activeEl.tagName)) return;
+    if (!force && activeEl && canvas.contains(activeEl) && /INPUT|TEXTAREA/.test(activeEl.tagName)) return;
 
     const p = state.projects.find((x) => x.name === state.studio.selected);
     if (!p) {
@@ -472,7 +485,7 @@
         : `<div class="empty"><h3>No recent sessions</h3><p>Agent sessions for ${esc(p.name)} from the last 24 hours appear here.</p></div>`;
     }
 
-    canvas.innerHTML = headerHTML + bodyHTML;
+    rerender(canvas, p.name + "|" + tab + "|" + (state.studio.editingDoc || ""), headerHTML + bodyHTML);
   }
 
   function renderStudio() {
@@ -574,8 +587,8 @@
     }
     const workMap = workingByProject();
 
-    root.innerHTML = `<div class="tasks-sheet">
-      <div class="page-head"><div><h1>Tasks</h1><p class="page-prose">${all.filter((t) => t.status === "doing").length} in progress · ${all.filter((t) => t.status === "open").length} open across ${lookProjects.length} projects</p></div></div>
+    rerender(root, "tasks", `<div class="tasks-sheet">
+      <div class="page-head"><div><h1>Tasks</h1><p class="page-prose">${all.filter((t) => t.status === "doing").length} in progress · ${all.filter((t) => t.status === "open").length} open${(() => { const n = new Set(all.filter((t) => t.status !== "done").map((t) => t.project)).size; return n ? ` across ${n} project${n > 1 ? "s" : ""}` : ""; })()}</p></div></div>
       <div class="pill-bar">
         <div class="pill-group">
           ${[["active", "Active"], ["doing", "Doing"], ["stale", "Stale"], ["open", "Open"], ["done", "Done"]].map(([k, lbl]) => `<button type="button" class="pill-btn" data-tf-status="${k}" aria-pressed="${tf.status === k}">${lbl}</button>`).join("")}
@@ -595,7 +608,7 @@
             <div class="tcard-h"><button type="button" data-open-proj="${esc(proj)}">${esc(proj)} <span class="num" style="color:var(--ink-3);font-weight:500">${ts.length}</span></button></div>
             <div class="am-card">${ts.map((t) => taskRowHTML(t, false, workMap)).join("")}</div>
           </section>`).join("")}
-    </div>`;
+    </div>`);
   }
 
   function showView(view) {
@@ -713,7 +726,7 @@
     const wsTab = e.target.closest("[data-ws-tab]");
     if (wsTab) { openProject(state.studio.selected, wsTab.dataset.wsTab); return; }
 
-    if (e.target.closest("#ws-back")) { state.studio.mobileDetail = false; renderStudio(); return; }
+    if (e.target.closest("#ws-back")) { location.hash = "studio"; return; }
     if (e.target.closest("#st-collapse") || e.target.closest("#st-expand")) {
       state.studio.collapsed = !state.studio.collapsed;
       localStorage.setItem("lookout-st-col", state.studio.collapsed ? "1" : "0");
@@ -830,22 +843,25 @@
       e.preventDefault();
       const inp = $("#sh-task-raw"), raw = inp.value.trim();
       if (!raw) return;
-      try { await api("/api/tasks/add", { project: state.studio.selected, raw }); inp.value = ""; toast("Added task"); }
-      catch (err) { toast(err.message, "err"); }
+      inp.value = "";
+      try { await api("/api/tasks/add", { project: state.studio.selected, raw }); toast("Added task"); renderStudioCanvas(workingByProject(), true); }
+      catch (err) { $("#sh-task-raw").value = raw; toast(err.message, "err"); }
     }
     if (e.target.id === "global-add-task") {
       e.preventDefault();
       const proj = $("#gat-proj").value, inp = $("#gat-raw"), raw = inp.value.trim();
       if (!proj || !raw) return;
-      try { await api("/api/tasks/add", { project: proj, raw }); inp.value = ""; toast("Added task to " + proj); }
-      catch (err) { toast(err.message, "err"); }
+      inp.value = "";
+      try { await api("/api/tasks/add", { project: proj, raw }); toast("Added task to " + proj); }
+      catch (err) { $("#gat-raw").value = raw; toast(err.message, "err"); }
     }
     if (e.target.id === "sh-add-log") {
       e.preventDefault();
       const inp = $("#sh-log-text"), text = inp.value.trim();
       if (!text) return;
-      try { await api("/api/log", { project: state.studio.selected, text }); inp.value = ""; toast("Added log entry"); }
-      catch (err) { toast(err.message, "err"); }
+      inp.value = "";
+      try { await api("/api/log", { project: state.studio.selected, text }); toast("Added log entry"); renderStudioCanvas(workingByProject(), true); }
+      catch (err) { $("#sh-log-text").value = text; toast(err.message, "err"); }
     }
   });
 
@@ -878,7 +894,7 @@
     if (e.key === "4" && $(".rail a[data-v='agents']")) { location.hash = "agents"; return; }
     if (e.key === "5") { const tv = $$(".rail a[data-v]")[4]; if (tv) location.hash = tv.dataset.v; return; }
     if (state.view === "studio" && (e.key === "j" || e.key === "k" || e.key === "ArrowDown" || e.key === "ArrowUp")) {
-      const rows = $$("#st-items [data-select-proj]");
+      const rows = $$("#st-items [data-select-proj]:not(.live-card)");
       if (!rows.length) return;
       e.preventDefault();
       const idx = rows.findIndex((r) => r.dataset.selectProj === state.studio.selected);
