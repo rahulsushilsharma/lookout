@@ -21,6 +21,8 @@ go install github.com/rahulsushilsharma/lookout@latest
 
 Or build from source: `CGO_ENABLED=0 go build .` (no cgo; add `-tags agysqlite` if you want the optional `-agy-sqlite` flag).
 
+The dashboard CSS (`assets/ui.css`) is generated from `assets/tw.css` with Tailwind CSS and daisyUI, and committed, so `go build` needs no JavaScript tooling. After changing classes in `assets/*.js`, the Go templates or `assets/tw.css`, run `bun install` once, then `bun run css` (or `bun run css:watch` while you work), and commit the new `assets/ui.css`.
+
 ## Use
 
 ```sh
@@ -60,6 +62,6 @@ It never reads, stores or reuses agent credentials or OAuth tokens, never modifi
 
 ## License
 
-MIT. Default builds link only the Go standard library on Linux/macOS (and `golang.org/x/sys` on Windows). Building with `-tags agysqlite` includes `modernc.org/sqlite` and `github.com/fsnotify/fsnotify` (`BSD-3-Clause`, `MIT`, plus transitive `MPL-2.0` on `github.com/hashicorp/golang-lru/v2`). Frontend assets loaded from jsDelivr when `termd` is configured (`@xterm/xterm`, `@xterm/addon-fit`) are MIT-licensed.
+MIT. Default builds link only the Go standard library on Linux/macOS (and `golang.org/x/sys` on Windows). Building with `-tags agysqlite` includes `modernc.org/sqlite` and `github.com/fsnotify/fsnotify` (`BSD-3-Clause`, `MIT`, plus transitive `MPL-2.0` on `github.com/hashicorp/golang-lru/v2`). Frontend assets loaded from jsDelivr when `termd` is configured (`@xterm/xterm`, `@xterm/addon-fit`) are MIT-licensed. The generated stylesheet includes Tailwind CSS and daisyUI (both MIT).
 
 Not affiliated with or endorsed by Anthropic or Google. Claude and Claude Code are trademarks of Anthropic, PBC; Antigravity is a trademark of Google LLC. They are named only to say which log files this tool reads.

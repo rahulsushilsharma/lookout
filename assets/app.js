@@ -214,7 +214,7 @@
     return `<div class="task-row${t.done ? " is-done" : ""}">
       ${isLive ? `<button type="button" class="chk${t.done ? " done" : ""}" data-task-toggle="${esc(t.project)}:${t.id}:${t.done ? "reopen" : "done"}" aria-label="${t.done ? "Reopen" : "Complete"} task T${t.id}">${t.done ? "✓" : ""}</button>` : `<span class="chk${t.done ? " done" : ""}">${t.done ? "✓" : ""}</span>`}
       <div class="task-body">
-        <div class="task-title">${t.id ? `<span class="num" style="color:var(--ink-3);margin-right:6px">T${t.id}</span>` : ""}${mdInline(t.title)}</div>
+        <div class="task-title">${t.id ? `<span class="num mr-1.5 text-base-content/50">T${t.id}</span>` : ""}${mdInline(t.title)}</div>
         <div class="task-meta">
           ${showProject ? `<button type="button" class="badge badge-sm badge-soft font-semibold badge-primary cursor-pointer" data-open-proj="${esc(t.project)}">${esc(t.project)}</button>` : ""}
           ${t.owner ? `<span class="badge badge-sm badge-soft font-semibold badge-primary">@${esc(t.owner)}</span>` : ""}
@@ -605,7 +605,7 @@
       </form></div>` : ""}
       ${filtered.length === 0 ? `<div class="empty"><h3>No tasks match</h3><p>${lookProjects.length ? "Try switching status or owner pills." : "Initialize <code>.lookout/</code> in a project to track tasks here."}</p></div>`
         : [...byProj.entries()].map(([proj, ts]) => `<section class="mb-5">
-            <div class="flex items-center justify-between px-1.5 pb-2"><button type="button" class="inline-flex cursor-pointer items-center gap-2 text-[13.5px] font-bold hover:text-primary" data-open-proj="${esc(proj)}">${esc(proj)} <span class="num" style="color:var(--ink-3);font-weight:500">${ts.length}</span></button></div>
+            <div class="flex items-center justify-between px-1.5 pb-2"><button type="button" class="inline-flex cursor-pointer items-center gap-2 text-[13.5px] font-bold hover:text-primary" data-open-proj="${esc(proj)}">${esc(proj)} <span class="num font-medium text-base-content/50">${ts.length}</span></button></div>
             <div class="am-card">${ts.map((t) => taskRowHTML(t, false, workMap)).join("")}</div>
           </section>`).join("")}
     </div>`);
