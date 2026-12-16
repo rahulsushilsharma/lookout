@@ -167,13 +167,13 @@ func renderHTML(root string, ps []P, loose []string, now time.Time, opts PageOpt
 	rescanBtn := ""
 	brandDot := ""
 	if live {
-		agentsNav = "\n" + `<a href="#agents" data-v="agents" title="Agents (4)">` + icon("sparkles", "") + `<span class="nav-lbl">Agents</span><b class="rail-badge live-b" id="nb" hidden></b></a>`
-		rescanBtn = `<button type="button" class="rail-btn" id="rescan-btn" title="Rescan all projects">` + icon("refresh", "") + `</button>`
-		brandDot = `<span class="brand-dot" id="brand-dot" aria-hidden="true"></span>`
+		agentsNav = "\n" + `<a href="#agents" data-v="agents" title="Agents (4)" class="relative flex flex-col items-center gap-0.5 rounded-xl px-2 py-1 text-[10px] font-medium text-base-content/70 transition hover:bg-base-content/5 hover:text-base-content active:scale-95 [&_.ic]:text-xl aria-[current]:bg-primary/10 aria-[current]:text-primary min-[860px]:grid min-[860px]:size-[42px] min-[860px]:place-items-center min-[860px]:p-0 min-[860px]:[&_.ic]:text-[19px] min-[860px]:aria-[current]:bg-base-100 min-[860px]:aria-[current]:shadow-sm">` + icon("sparkles", "") + `<span class="min-[860px]:hidden">Agents</span><b class="badge badge-success absolute top-0 right-0.5 h-4 min-w-4 px-1 text-[10px] font-bold min-[860px]:top-1 min-[860px]:right-1" id="nb" hidden></b></a>`
+		rescanBtn = `<button type="button" class="btn btn-ghost btn-square size-[42px] rounded-xl text-[19px] text-base-content/70 font-normal [&.spin_.ic]:animate-spin" id="rescan-btn" title="Rescan all projects">` + icon("refresh", "") + `</button>`
+		brandDot = `<span class="absolute -top-0.5 -right-0.5 size-[9px] rounded-full border-2 border-base-200 bg-warning [&.on]:bg-success" id="brand-dot" aria-hidden="true"></span>`
 	}
 	termsNav := ""
 	if opts.ShowTerms {
-		termsNav = "\n" + `<a href="#terms" data-v="terms" title="Terminals (5)">` + icon("terminal-window", "") + `<span class="nav-lbl">Terminals</span><b class="rail-badge" id="nt" hidden></b></a>`
+		termsNav = "\n" + `<a href="#terms" data-v="terms" title="Terminals (5)" class="relative flex flex-col items-center gap-0.5 rounded-xl px-2 py-1 text-[10px] font-medium text-base-content/70 transition hover:bg-base-content/5 hover:text-base-content active:scale-95 [&_.ic]:text-xl aria-[current]:bg-primary/10 aria-[current]:text-primary min-[860px]:grid min-[860px]:size-[42px] min-[860px]:place-items-center min-[860px]:p-0 min-[860px]:[&_.ic]:text-[19px] min-[860px]:aria-[current]:bg-base-100 min-[860px]:aria-[current]:shadow-sm">` + icon("terminal-window", "") + `<span class="min-[860px]:hidden">Terminals</span><b class="badge badge-primary absolute top-0 right-0.5 h-4 min-w-4 px-1 text-[10px] font-bold min-[860px]:top-1 min-[860px]:right-1 min-[860px]:badge-neutral" id="nt" hidden></b></a>`
 	}
 	bootJSON, _ := json.Marshal(projectsPayload{
 		Root:      root,
@@ -186,19 +186,23 @@ func renderHTML(root string, ps []P, loose []string, now time.Time, opts PageOpt
 <meta name="theme-color" content="#fafaf9" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141413" media="(prefers-color-scheme: dark)">
 <title>lookout</title><link rel="icon" href="data:,"><meta name="description" content="Every project and every coding agent, on one page.">` + manifestLink(live) + themeInit + `
 <style>
-` + uiCSS + styleCSS + opts.ExtraCSS + `</style></head><body class="` + mode + `">
-<a class="skip" href="#main">Skip to content</a>
-<nav class="rail" aria-label="Views">
-<a class="brand-mark" href="#studio" title="lookout"><span>L</span>` + brandDot + `</a>
-<div class="rail-nav">
-<a href="#studio" data-v="studio" title="Studio (1)">` + icon("squares-four", "") + `<span class="nav-lbl">Studio</span></a>
-<a href="#projects" data-v="projects" title="Projects (2)">` + icon("grid", "") + `<span class="nav-lbl">Projects</span><b class="rail-badge" id="np"></b></a>
-<a href="#tasks" data-v="tasks" title="Tasks (3)">` + icon("checklist", "") + `<span class="nav-lbl">Tasks</span><b class="rail-badge" id="ntk" hidden></b><i class="stale-dot" id="ntk-stale" hidden title="Stale tasks"></i></a>` + agentsNav + termsNav + `
+@layer theme, base, legacy, components, utilities;
+` + uiCSS + `
+@layer legacy{
+` + styleCSS + opts.ExtraCSS + `
+}</style></head><body class="` + mode + `">
+<a class="btn btn-primary btn-sm fixed left-3 -top-16 z-[60] rounded-full focus:top-3" href="#main">Skip to content</a>
+<nav class="rail fixed z-20 inset-x-3 bottom-[calc(10px+env(safe-area-inset-bottom))] flex items-center justify-around rounded-[20px] border border-base-content/10 bg-base-100/90 px-2.5 py-1.5 shadow-2xl backdrop-blur-xl min-[860px]:inset-y-0 min-[860px]:left-0 min-[860px]:right-auto min-[860px]:bottom-auto min-[860px]:w-[62px] min-[860px]:flex-col min-[860px]:justify-start min-[860px]:gap-3.5 min-[860px]:rounded-none min-[860px]:border-0 min-[860px]:border-r min-[860px]:bg-base-200 min-[860px]:px-2 min-[860px]:py-4 min-[860px]:shadow-none min-[860px]:backdrop-blur-none" aria-label="Views">
+<a class="relative hidden size-9 place-items-center rounded-[11px] border border-base-content/10 bg-base-100 text-[15px] font-extrabold tracking-tight shadow-xs min-[860px]:grid" href="#studio" title="lookout"><span>L</span>` + brandDot + `</a>
+<div class="rail-nav flex w-full items-center justify-around min-[860px]:flex-col min-[860px]:justify-start min-[860px]:gap-1.5">
+<a href="#studio" data-v="studio" title="Studio (1)" class="relative flex flex-col items-center gap-0.5 rounded-xl px-2 py-1 text-[10px] font-medium text-base-content/70 transition hover:bg-base-content/5 hover:text-base-content active:scale-95 [&_.ic]:text-xl aria-[current]:bg-primary/10 aria-[current]:text-primary min-[860px]:grid min-[860px]:size-[42px] min-[860px]:place-items-center min-[860px]:p-0 min-[860px]:[&_.ic]:text-[19px] min-[860px]:aria-[current]:bg-base-100 min-[860px]:aria-[current]:shadow-sm">` + icon("squares-four", "") + `<span class="min-[860px]:hidden">Studio</span></a>
+<a href="#projects" data-v="projects" title="Projects (2)" class="relative flex flex-col items-center gap-0.5 rounded-xl px-2 py-1 text-[10px] font-medium text-base-content/70 transition hover:bg-base-content/5 hover:text-base-content active:scale-95 [&_.ic]:text-xl aria-[current]:bg-primary/10 aria-[current]:text-primary min-[860px]:grid min-[860px]:size-[42px] min-[860px]:place-items-center min-[860px]:p-0 min-[860px]:[&_.ic]:text-[19px] min-[860px]:aria-[current]:bg-base-100 min-[860px]:aria-[current]:shadow-sm">` + icon("grid", "") + `<span class="min-[860px]:hidden">Projects</span><b class="badge badge-primary absolute top-0 right-0.5 h-4 min-w-4 px-1 text-[10px] font-bold min-[860px]:top-1 min-[860px]:right-1 min-[860px]:badge-neutral" id="np"></b></a>
+<a href="#tasks" data-v="tasks" title="Tasks (3)" class="relative flex flex-col items-center gap-0.5 rounded-xl px-2 py-1 text-[10px] font-medium text-base-content/70 transition hover:bg-base-content/5 hover:text-base-content active:scale-95 [&_.ic]:text-xl aria-[current]:bg-primary/10 aria-[current]:text-primary min-[860px]:grid min-[860px]:size-[42px] min-[860px]:place-items-center min-[860px]:p-0 min-[860px]:[&_.ic]:text-[19px] min-[860px]:aria-[current]:bg-base-100 min-[860px]:aria-[current]:shadow-sm">` + icon("checklist", "") + `<span class="min-[860px]:hidden">Tasks</span><b class="badge badge-primary absolute top-0 right-0.5 h-4 min-w-4 px-1 text-[10px] font-bold min-[860px]:top-1 min-[860px]:right-1 min-[860px]:badge-neutral" id="ntk" hidden></b><i class="absolute bottom-1.5 right-1.5 hidden size-1.5 rounded-full bg-warning min-[860px]:block" id="ntk-stale" hidden title="Stale tasks"></i></a>` + agentsNav + termsNav + `
 </div>
-<div class="rail-foot">
-<button type="button" class="rail-btn" id="cmdk-btn" title="Spotlight (⌘K)">` + icon("command", "") + `</button>
+<div class="mt-auto hidden flex-col items-center gap-1.5 min-[860px]:flex">
+<button type="button" class="btn btn-ghost btn-square size-[42px] rounded-xl text-[19px] text-base-content/70 font-normal [&.spin_.ic]:animate-spin" id="cmdk-btn" title="Spotlight (⌘K)">` + icon("command", "") + `</button>
 ` + rescanBtn + `
-<button type="button" class="rail-btn" id="theme-btn" title="Appearance">` + icon("monitor", "") + `</button>
+<button type="button" class="btn btn-ghost btn-square size-[42px] rounded-xl text-[19px] text-base-content/70 font-normal [&.spin_.ic]:animate-spin" id="theme-btn" title="Appearance">` + icon("monitor", "") + `</button>
 </div>
 </nav>
 <main id="main" tabindex="-1">

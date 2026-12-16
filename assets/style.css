@@ -95,40 +95,6 @@ button{cursor:pointer}
 a{color:var(--sky);text-decoration:none}
 i.ic{display:inline-flex;align-items:center;justify-content:center;line-height:1;flex:none}
 i.ic svg{width:1em;height:1em;display:block}
-.skip{position:fixed;left:12px;top:-60px;z-index:60;background:var(--sky);color:#fff;padding:8px 14px;border-radius:999px}
-.skip:focus{top:12px}
-
-/* Slim Amie Left Rail */
-.rail{position:fixed;z-index:var(--z-rail);display:flex;background:var(--bg-subtle)}
-@media(min-width:860px){
-  .rail{inset:0 auto 0 0;width:var(--rail-w);flex-direction:column;align-items:center;gap:14px;padding:16px 8px;border-right:1px solid var(--border)}
-  .brand-mark{position:relative;width:36px;height:36px;border-radius:11px;background:var(--surface);border:1px solid var(--border);box-shadow:var(--shadow-xs);display:grid;place-items:center;font-weight:800;font-size:15px;color:var(--ink);letter-spacing:-.03em}
-  .brand-dot{position:absolute;top:-2px;right:-2px;width:9px;height:9px;border-radius:50%;background:var(--amber-fill);border:2px solid var(--bg-subtle)}
-  .brand-dot.on{background:var(--green-fill)}
-  .rail-nav{display:flex;flex-direction:column;gap:6px;width:100%;align-items:center}
-  .rail-nav a,.rail-btn{position:relative;width:42px;height:42px;border-radius:12px;border:0;background:none;display:grid;place-items:center;color:var(--ink-2);font-size:19px;transition:background .15s,color .15s,transform .15s var(--spring)}
-  .rail-nav a:hover,.rail-btn:hover{background:var(--hover);color:var(--ink)}
-  .rail-nav a:active,.rail-btn:active{transform:scale(.93)}
-  .rail-nav a[aria-current]{background:var(--surface);color:var(--sky);box-shadow:var(--shadow-sm)}
-  .nav-lbl{display:none}
-  .rail-nav .rail-badge{position:absolute;top:4px;right:4px;min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:var(--ink);color:var(--surface);font-size:10px;font-weight:700;line-height:16px;text-align:center}
-  .rail-nav .rail-badge.live-b{background:var(--green-fill);color:#fff}
-  .stale-dot{position:absolute;bottom:6px;right:6px;width:6px;height:6px;border-radius:50%;background:var(--amber-fill)}
-  .rail-foot{margin-top:auto;display:flex;flex-direction:column;gap:6px;align-items:center}
-  .rail-btn.spin i{animation:spin .7s linear infinite}
-}
-@media(max-width:859px){
-  .rail{inset:auto 12px calc(10px + env(safe-area-inset-bottom)) 12px;border-radius:20px;padding:6px 10px;background:color-mix(in srgb,var(--surface) 88%,transparent);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border:1px solid var(--border);box-shadow:var(--shadow-float);justify-content:space-around;align-items:center}
-  .brand-mark,.rail-foot{display:none}
-  .rail-nav{display:flex;width:100%;justify-content:space-around;align-items:center}
-  .rail-nav a{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 10px;border-radius:12px;color:var(--ink-2);font-size:10px;font-weight:500}
-  .rail-nav a i{font-size:20px}
-  .rail-nav a[aria-current]{color:var(--sky);background:var(--sky-soft)}
-  .rail-nav .rail-badge{position:absolute;top:0;right:2px;min-width:15px;height:15px;padding:0 4px;border-radius:999px;background:var(--sky);color:#fff;font-size:9.5px;font-weight:700;line-height:15px;text-align:center}
-  .rail-nav .rail-badge.live-b{background:var(--green-fill)}
-  .stale-dot{display:none}
-}
-@keyframes spin{to{transform:rotate(360deg)}}
 
 /* Main Layout */
 main{outline:0;min-height:100dvh}
