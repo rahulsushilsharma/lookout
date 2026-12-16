@@ -3,7 +3,7 @@
   const L = window.Lookout;
   const E = L.esc;
   const S = new Map();
-  let got = false, agentF = "", stateF = "", showEnded = false, lastSig = "";
+  let got = false, agentF = "", stateF = "", showEnded = false, lastSig = "", lastStateSig = "";
 
   const sessState = (s) => { const a = Date.now() - s.last; return a < 60000 ? "working" : a < 1800000 ? "idle" : "ended"; };
   const recent = () => [...S.values()].filter((s) => Date.now() - s.last < 86400000).sort((a, b) => (sessState(b) === "working") - (sessState(a) === "working") || b.last - a.last);
@@ -31,13 +31,13 @@
     const t = s.tokens || {}, i = (t.in || 0) + (t.cacheWrite || 0), c = t.cacheRead || 0, o = t.out || 0;
     if (!i && !c && !o && !s.model) return "";
     const pct = (i + c) > 0 ? Math.round((c / (i + c)) * 100) : 0;
-    return `<div class="flex flex-wrap items-center gap-2.5 font-mono text-[11.5px] text-base-content/50">${s.model ? `<span class="font-semibold text-base-content/70">${E(s.model)}</span>` : ""}<span>in ${L.fmtK(i)}</span><span>cached ${L.fmtK(c)}${(i + c) > 0 ? ` (${pct}%)` : ""}</span><span>out ${L.fmtK(o)}</span></div>`;
+    return `<div class="flex flex-wrap items-center gap-2.5 font-mono text-[11.5px] text-base-content/50">${s.model ? `<span class="font-semibold text-base-content/70">${E(s.model)}</span>` : ""}<span>in ${L.fmtK(i)}</span><span>cached ${L.fmtK(c)}${(i + c) > 0 ? ` (${pct}%)` : ""}</span><span>out ${L.fmtK(o)}</span>${s.ctx ? `<span class="font-semibold text-base-content/70">ctx ${L.fmtK(s.ctx)}</span>` : ""}</div>`;
   }
 
   function sessHTML(s, open) {
     const st = sessState(s), cur = s.actions?.[s.actions.length - 1];
-    const dot = st === "working" ? "status-success animate-pulse" : st === "idle" ? "status-warning" : "";
-    return `<article class="card card-border bg-base-100${st === "working" ? " border-success/40" : ""}" data-sid="${E(s.id)}">
+    const dot = st === "working" ? "status-neutral" : st === "idle" ? "status-warning" : "";
+    const card = `<article class="card card-border bg-base-100 text-base-content" data-sid="${E(s.id)}">
       <div class="card-body gap-2.5 p-4">
         <div class="flex min-w-0 flex-wrap items-center gap-2">
           <span class="status ${dot}" aria-hidden="true"></span>
@@ -57,6 +57,7 @@
         </details>
       </div>
     </article>`;
+    return st === "working" ? `<div class="aura text-primary block min-w-0">${card}</div>` : card;
   }
 
   window.LookoutSessionHTML = sessHTML;
@@ -64,13 +65,22 @@
   function draw(force = false) {
     if (!got) return;
     const all = recent();
+    if (agentF && !all.some((s) => s.agent === agentF)) agentF = "";
+    const stateSig = all.map((s) => s.id + ":" + sessState(s)).join("|");
+    if (!force && stateSig !== lastStateSig) {
+      lastStateSig = stateSig;
+      L.setSessions(S);
+    } else if (force) {
+      lastStateSig = stateSig;
+    }
+
     const list = all.filter((s) => {
       if (agentF && s.agent !== agentF) return false;
       if (stateF && sessState(s) !== stateF) return false;
       return true;
     });
 
-    const sig = list.map((s) => s.id + ":" + sessState(s) + ":" + s.last + ":" + s.actions.length).join("|") + "::" + agentF + ":" + stateF + ":" + showEnded;
+    const sig = all.map((s) => s.id + ":" + sessState(s) + ":" + s.last + ":" + s.actions.length).join("|") + "::" + agentF + ":" + stateF + ":" + showEnded;
     if (!force && sig === lastSig) {
       document.querySelectorAll("#sessions [data-ts]").forEach((el) => {
         const ts = +el.dataset.ts;
@@ -99,7 +109,7 @@
 
     const headHTML = `${L.pageHead("Agents", `${workN} working · ${idleN} idle · ${all.length} session${all.length === 1 ? "" : "s"} in the last 24h`)}
     <div class="stats stats-vertical mb-5 w-full border border-base-content/10 bg-base-100 sm:stats-horizontal">
-      <div class="stat py-3"><div class="stat-title text-[11.5px]">Working now</div><div class="stat-value tabular-nums text-xl text-success">${workN}</div></div>
+      <div class="stat py-3"><div class="stat-title text-[11.5px]">Working now</div><div class="stat-value tabular-nums text-xl text-primary">${workN}</div></div>
       <div class="stat py-3"><div class="stat-title text-[11.5px]">Idle (&lt;30m)</div><div class="stat-value tabular-nums text-xl text-warning">${idleN}</div></div>
       <div class="stat py-3"><div class="stat-title text-[11.5px]">24h Tokens</div><div class="stat-value tabular-nums text-xl">${L.fmtK(tokIn + tokCached + tokOut)}</div><div class="stat-desc">in ${L.fmtK(tokIn)} · out ${L.fmtK(tokOut)}</div></div>
       <div class="stat py-3"><div class="stat-title text-[11.5px]">Cache hit rate</div><div class="stat-value tabular-nums text-xl">${cachePct}%</div><progress class="progress progress-primary mt-1 h-1.5 w-[110px]" value="${cachePct}" max="100"></progress></div>

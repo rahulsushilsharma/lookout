@@ -7,7 +7,9 @@
   let cur = null, up = false;
   let docked = localStorage.getItem("lookout-term-dock") === "1";
   let dockHidden = false;
-  let dockHeight = Number(localStorage.getItem("lookout-term-h")) || 320;
+  const clampH = (h) => Math.max(200, Math.min(Math.round(window.innerHeight * 0.72), h));
+  let dockHeight = clampH(Number(localStorage.getItem("lookout-term-h")) || 320);
+  const baseURL = TD.url.replace(/\/+$/, "");
 
   const tp = document.getElementById("tp"), tx = document.getElementById("tx"), bar = document.getElementById("tabs");
   const ctrl = document.getElementById("tp-controls"), nt = document.getElementById("nt");
@@ -23,8 +25,11 @@
   const dockSlot = dock.querySelector(".dock-slot");
   const dockHandle = dock.querySelector(".dock-handle");
 
-  const api = (m, p, b) => fetch(TD.url + p, { method: m, headers: { "X-Token": TD.tok, "Content-Type": "application/json" }, body: b && JSON.stringify(b) })
-    .then((r) => { if (!r.ok) throw new Error("termd " + r.status); return r.status === 204 ? null : r.json(); });
+  const api = (m, p, b) => fetch(baseURL + p, { method: m, headers: { "X-Token": TD.tok, "Content-Type": "application/json" }, body: b && JSON.stringify(b) })
+    .then((r) => {
+      if (!r.ok) { const e = new Error("termd " + r.status); e.httpStatus = r.status; throw e; }
+      return r.status === 204 ? null : r.json();
+    });
 
   const xtermTheme = (mode) => mode === "dark"
     ? { background: "#141413", foreground: "#f5f5f4", cursor: "#38bdf8", selectionBackground: "#334155" }
@@ -59,6 +64,7 @@
     const onTerms = location.hash === "#terms";
     const showDock = docked && !dockHidden && T.size > 0 && !onTerms;
     if (showDock) {
+      dockHeight = clampH(dockHeight);
       if (tp.parentElement !== dockSlot) dockSlot.appendChild(tp);
       dock.style.setProperty("--dock-h", dockHeight + "px");
       document.body.style.setProperty("--dock-h", dockHeight + "px");
@@ -76,7 +82,7 @@
   function drawBar() {
     bar.innerHTML = [...T.values()].map(({ tab }) => '<span role="tab" class="tab gap-2 whitespace-nowrap' + (tab.id === cur ? " tab-active" : "") + '" data-id="' + E(tab.id) + '" aria-selected="' + (tab.id === cur) + '">'
       + '<button type="button" class="sel">' + E(tab.project) + " · " + E(tab.kind) + "</button>"
-      + '<button type="button" class="x opacity-50 hover:opacity-100" aria-label="Close tab ' + E(tab.project) + " " + E(tab.kind) + '">✕</button></span>').join("");
+      + '<button type="button" class="x btn btn-ghost btn-xs btn-square opacity-50 hover:opacity-100" aria-label="Close tab ' + E(tab.project) + " " + E(tab.kind) + '">✕</button></span>').join("");
     tp.hidden = !T.size;
     document.getElementById("tnone").hidden = !!T.size || !up;
     if (launchBox) launchBox.hidden = !up;
@@ -84,12 +90,36 @@
     syncDock();
   }
 
+  function removeLocal(id) {
+    const s = T.get(id);
+    if (!s) return;
+    T.delete(id); s.ws?.close(); s.term.dispose(); s.el.remove();
+    if (cur === id) {
+      const next = [...T.keys()].pop();
+      next ? focus(next, true) : (cur = null, drawBar());
+    } else drawBar();
+  }
+
   function connect(s) {
-    const ws = new WebSocket(TD.url.replace(/^http/, "ws") + "/tabs/" + s.tab.id + "/ws?t=" + TD.tok);
+    const ws = new WebSocket(baseURL.replace(/^http/, "ws") + "/tabs/" + encodeURIComponent(s.tab.id) + "/ws?t=" + encodeURIComponent(TD.tok));
     ws.binaryType = "arraybuffer";
-    ws.onopen = () => { s.term.reset(); ws.send("\x01" + JSON.stringify([s.term.cols, s.term.rows])); };
+    ws.onopen = () => { s.retries = 0; s.term.reset(); ws.send("\x01" + JSON.stringify([s.term.cols, s.term.rows])); };
     ws.onmessage = (e) => s.term.write(new Uint8Array(e.data));
-    ws.onclose = () => { if (T.get(s.tab.id) === s) setTimeout(() => T.get(s.tab.id) === s && connect(s), 2000); };
+    ws.onclose = () => {
+      if (T.get(s.tab.id) !== s) return;
+      const delay = Math.min(10000, 2000 * Math.pow(1.5, s.retries || 0));
+      setTimeout(() => {
+        if (T.get(s.tab.id) !== s) return;
+        api("GET", "/tabs").then((list) => {
+          if (T.get(s.tab.id) !== s) return;
+          if (list.some((t) => t.id === s.tab.id)) connect(s);
+          else removeLocal(s.tab.id);
+        }).catch(() => {
+          if (T.get(s.tab.id) !== s) return;
+          if ((s.retries || 0) < 5) { s.retries = (s.retries || 0) + 1; connect(s); }
+        });
+      }, delay);
+    };
     s.ws = ws;
   }
 
@@ -124,18 +154,17 @@
   }
 
   async function kill(id) {
-    const s = T.get(id);
-    if (!s) return;
-    T.delete(id); s.ws?.close(); s.term.dispose(); s.el.remove();
-    api("DELETE", "/tabs/" + id).catch(() => {});
-    if (cur === id) {
-      const next = [...T.keys()].pop();
-      next ? focus(next, true) : (cur = null, drawBar());
-    } else drawBar();
+    if (!T.has(id)) return;
+    removeLocal(id);
+    api("DELETE", "/tabs/" + encodeURIComponent(id)).catch(() => {});
   }
 
   async function launch(project, kind) {
     if (!project) return;
+    if (typeof Terminal === "undefined" || typeof FitAddon === "undefined") {
+      L.toast("Terminal library unavailable", "err");
+      return;
+    }
     try {
       const tab = await api("POST", "/tabs", { project, kind });
       if (docked && location.hash !== "#terms") {
@@ -144,9 +173,9 @@
       } else {
         focus(add(tab).tab.id, false);
       }
-    } catch {
-      setUp(false);
-      L.toast("Could not reach termd", "err");
+    } catch (err) {
+      if (!err?.httpStatus) setUp(false);
+      L.toast(err?.message || "Could not reach termd", "err");
     }
   }
 
@@ -204,7 +233,7 @@
     e.preventDefault();
     const startY = e.clientY, startH = dockHeight;
     const onMove = (ev) => {
-      dockHeight = Math.max(200, Math.min(Math.round(window.innerHeight * 0.72), startH + (startY - ev.clientY)));
+      dockHeight = clampH(startH + (startY - ev.clientY));
       dock.style.setProperty("--dock-h", dockHeight + "px");
       document.body.style.setProperty("--dock-h", dockHeight + "px");
       refit();
@@ -213,9 +242,11 @@
       localStorage.setItem("lookout-term-h", String(dockHeight));
       removeEventListener("pointermove", onMove);
       removeEventListener("pointerup", onUp);
+      removeEventListener("pointercancel", onUp);
     };
     addEventListener("pointermove", onMove);
     addEventListener("pointerup", onUp);
+    addEventListener("pointercancel", onUp);
   });
 
   launchBox?.addEventListener("click", (e) => {
@@ -223,7 +254,15 @@
     if (btn && projSel?.value) launch(projSel.value, btn.dataset.tc);
   });
 
-  addEventListener("resize", refit);
+  addEventListener("resize", () => {
+    if (!dock.hidden) {
+      dockHeight = clampH(dockHeight);
+      dock.style.setProperty("--dock-h", dockHeight + "px");
+      document.body.style.setProperty("--dock-h", dockHeight + "px");
+    }
+    refit();
+  });
+  addEventListener("lookout-sidebar", () => { refit(); setTimeout(refit, 220); });
   addEventListener("view", () => syncDock());
   addEventListener("lookout-projects", (e) => syncProjectSelect(e.detail));
   addEventListener("lookout-theme", (e) => {
@@ -242,6 +281,7 @@
 
   if (!TD.tok) { setUp(false); return; }
   api("GET", "/tabs").then((list) => {
+    if (typeof Terminal === "undefined" || typeof FitAddon === "undefined") { setUp(false); return; }
     setUp(true);
     list.forEach(add);
     if (cur) for (const [k, s] of T) s.el.hidden = k !== cur;

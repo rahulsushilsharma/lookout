@@ -168,7 +168,7 @@ func renderHTML(root string, ps []P, loose []string, now time.Time, opts PageOpt
 		navItem("tasks", "checklist", "Tasks", "3", `<span class="status status-warning" id="ntk-stale" hidden title="Stale tasks"></span><span class="badge badge-sm" id="ntk" hidden></span>`)
 	rescanBtn := ""
 	if live {
-		nav += navItem("agents", "sparkles", "Agents", "4", `<span class="badge badge-sm badge-success" id="nb" hidden></span>`)
+		nav += navItem("agents", "sparkles", "Agents", "4", `<span class="badge badge-sm badge-primary" id="nb" hidden></span>`)
 		rescanBtn = `<button type="button" class="btn btn-ghost btn-sm btn-square [&.spin_.ic]:animate-spin" id="rescan-btn" title="Rescan all projects">` + icon("refresh", "") + `</button>`
 	}
 	if opts.ShowTerms {
@@ -198,7 +198,7 @@ func renderHTML(root string, ps []P, loose []string, now time.Time, opts PageOpt
 <div class="breadcrumbs min-w-0 flex-1 text-sm" id="crumbs"></div>
 <button type="button" class="btn btn-sm btn-ghost gap-2 text-base-content/70" id="cmdk-btn" title="Spotlight (⌘K)">` + icon("search", "") + `<span class="max-sm:hidden">Search</span><kbd class="kbd kbd-xs max-sm:hidden">⌘K</kbd></button>
 ` + rescanBtn + `
-<div class="dropdown dropdown-end"><div tabindex="0" role="button" class="btn btn-ghost btn-sm btn-square" title="Theme">` + icon("monitor", "") + `</div><div tabindex="0" class="dropdown-content z-30 mt-2 flex w-44 flex-col rounded-box border border-base-content/10 bg-base-100 p-1.5 capitalize shadow-xl" id="theme-menu">` + themes + `</div></div>
+<div class="dropdown dropdown-end"><div tabindex="0" role="button" class="btn btn-ghost btn-sm btn-square" title="Theme">` + icon("monitor", "") + `</div><div tabindex="0" class="dropdown-content z-30 mt-2 w-44 rounded-box border border-base-content/10 bg-base-100 p-1.5 capitalize shadow-xl" id="theme-menu"><div class="flex flex-col">` + themes + `</div></div></div>
 </nav>
 <main id="main" tabindex="-1" class="flex-1 outline-0 in-[.has-dock]:pb-[calc(var(--dock-h,320px)+28px)]">
 <section class="view mx-auto w-full max-w-6xl p-4 lg:p-8" id="v-studio" aria-label="Studio"><div id="st-canvas"></div></section>
@@ -223,7 +223,7 @@ func renderHTML(root string, ps []P, loose []string, now time.Time, opts PageOpt
 </aside>
 </div>
 </div>
-<div id="cmdk" class="modal modal-open modal-top z-40 pt-[min(14vh,110px)]" hidden><div class="modal-backdrop bg-black/30 backdrop-blur-xs" data-cmdk-close></div><div class="modal-box mx-auto flex max-h-[70vh] w-[min(560px,calc(100%-32px))] flex-col overflow-hidden rounded-[20px] p-0" role="dialog" aria-modal="true" aria-label="Spotlight Command Palette"><label class="input input-lg w-full rounded-none border-0 border-b border-base-content/10 bg-transparent px-4 focus-within:outline-none">` + icon("search", "") + `<input id="cmdk-q" class="grow" type="search" placeholder="Jump to project, task, session, or action…" autocomplete="off"><kbd class="kbd kbd-sm">Esc</kbd></label><ul id="cmdk-list" class="menu w-full flex-nowrap overflow-y-auto p-2" role="listbox"></ul></div></div>
+<div id="cmdk" class="modal modal-top z-40" hidden><div class="modal-backdrop backdrop-blur-xs" data-cmdk-close></div><div class="modal-box mx-auto mt-[min(14vh,110px)] flex max-h-[70vh] w-[min(560px,calc(100%-32px))] flex-col overflow-hidden rounded-[20px] p-0" role="dialog" aria-modal="true" aria-label="Spotlight Command Palette"><label class="input input-lg w-full rounded-none border-0 border-b border-base-content/10 bg-transparent px-4 focus-within:outline-none">` + icon("search", "") + `<input id="cmdk-q" class="grow" type="search" placeholder="Jump to project, task, session, or action…" autocomplete="off"><kbd class="kbd kbd-sm">Esc</kbd></label><ul id="cmdk-list" class="menu w-full flex-nowrap overflow-y-auto p-2" role="listbox"></ul></div></div>
 <div id="toasts" class="toast toast-end z-50 pointer-events-none" aria-live="polite" aria-atomic="true"></div>
 <script id="boot" type="application/json">` + string(bootJSON) + `</script>
 <script>` + appJS + `</script>` + opts.Script + `</body></html>`

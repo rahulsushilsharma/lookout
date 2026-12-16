@@ -32,6 +32,7 @@ type Session struct {
 	Files   []string `json:"files"`
 	Model   string   `json:"model,omitempty"`
 	Tokens  Tokens   `json:"tokens"`
+	Ctx     int64    `json:"ctx,omitempty"` // context size: prompt tokens of the latest main-thread turn
 	lastMsg string   // Claude repeats usage on every line of one message; count it once
 }
 
@@ -261,6 +262,7 @@ func (l *Live) claudeLine(b *pollBatch, s *Session, line string) {
 			s.Tokens.Out += m.Usage.Out
 			s.Tokens.CacheRead += m.Usage.CacheRead
 			s.Tokens.CacheWrite += m.Usage.CacheWrite
+			s.Ctx = m.Usage.In + m.Usage.CacheRead + m.Usage.CacheWrite
 		}
 		if e.Message.Model != "" && !strings.HasPrefix(e.Message.Model, "<") {
 			s.Model = e.Message.Model
@@ -521,6 +523,7 @@ func (l *Live) agyTranscript(b *pollBatch, dbPath, id string, ls []string) {
 			s.Tokens.In += st.In
 			s.Tokens.CacheRead += st.CacheRead
 			s.Tokens.Out += st.Out
+			s.Ctx = st.In + st.CacheRead
 			if st.Model != "" {
 				s.Model = st.Model
 			}
