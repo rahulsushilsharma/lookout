@@ -1,4 +1,4 @@
-// Live agents engine: SSE (/events), Amie-styled session cards, 24h token/cache summary, and surgical timestamp ticks.
+// Live agents engine: SSE (/events), daisyUI session cards, 24h token/cache summary, and surgical timestamp ticks.
 (() => {
   const L = window.Lookout;
   const E = L.esc;
@@ -11,46 +11,51 @@
   function parseAction(raw) {
     let text = String(raw || ""), sub = false;
     if (text.startsWith("↳ ")) { sub = true; text = text.slice(2); }
-    if (text.startsWith("💬 ")) return { sub, cls: "tool-chat", tag: "reply", body: text.slice(2).trim() };
+    if (text.startsWith("💬 ")) return { sub, cls: "badge-success", tag: "reply", body: text.slice(2).trim() };
     const m = text.match(/^([A-Za-z0-9_.-]+):\s*(.*)$/);
     if (!m) return { sub, cls: "", tag: "", body: text };
     const name = m[1], rest = m[2];
     let cls = "";
-    if (/^(Edit|Write|NotebookEdit|edit_file|write_file|replace_file_content|multi_replace_file_content)$/i.test(name)) cls = "tool-edit";
-    else if (/^(Bash|run_command|command_status|send_command_input)$/i.test(name)) cls = "tool-run";
-    else if (/^(Read|Grep|Glob|read_file|grep_search|find_by_name|list_dir|view_file)$/i.test(name)) cls = "tool-read";
+    if (/^(Edit|Write|NotebookEdit|edit_file|write_file|replace_file_content|multi_replace_file_content)$/i.test(name)) cls = "badge-primary";
+    else if (/^(Bash|run_command|command_status|send_command_input)$/i.test(name)) cls = "badge-warning";
+    else if (/^(Read|Grep|Glob|read_file|grep_search|find_by_name|list_dir|view_file)$/i.test(name)) cls = "badge-secondary";
     return { sub, cls, tag: name, body: rest };
   }
 
   function actionRowHTML(a) {
     const p = parseAction(a.a);
-    return `${p.sub ? `<span class="tool-b tool-sub">sub</span>` : ""}${p.tag ? `<span class="tool-b ${p.cls}">${E(p.tag)}</span>` : ""}<span class="cur-txt">${L.mdInline(p.body)}</span>${a.t ? `<span class="cur-ts ago" data-ts="${a.t}">${L.ago(a.t)}</span>` : ""}`;
+    return `${p.sub ? `<span class="badge badge-xs badge-ghost uppercase">sub</span>` : ""}${p.tag ? `<span class="badge badge-xs badge-soft ${p.cls} shrink-0 uppercase">${E(p.tag)}</span>` : ""}<span class="min-w-0 flex-1">${L.mdInline(p.body)}</span>${a.t ? `<span class="shrink-0 text-[11px] text-base-content/50" data-ts="${a.t}">${L.ago(a.t)}</span>` : ""}`;
   }
 
   function tokHTML(s) {
     const t = s.tokens || {}, i = (t.in || 0) + (t.cacheWrite || 0), c = t.cacheRead || 0, o = t.out || 0;
     if (!i && !c && !o && !s.model) return "";
     const pct = (i + c) > 0 ? Math.round((c / (i + c)) * 100) : 0;
-    return `<div class="tok">${s.model ? `<span class="mdl">${E(s.model)}</span>` : ""}<span>in ${L.fmtK(i)}</span><span>cached ${L.fmtK(c)}${(i + c) > 0 ? ` (${pct}%)` : ""}</span><span>out ${L.fmtK(o)}</span></div>`;
+    return `<div class="flex flex-wrap items-center gap-2.5 font-mono text-[11.5px] text-base-content/50">${s.model ? `<span class="font-semibold text-base-content/70">${E(s.model)}</span>` : ""}<span>in ${L.fmtK(i)}</span><span>cached ${L.fmtK(c)}${(i + c) > 0 ? ` (${pct}%)` : ""}</span><span>out ${L.fmtK(o)}</span></div>`;
   }
 
   function sessHTML(s, open) {
     const st = sessState(s), cur = s.actions?.[s.actions.length - 1];
-    return `<article class="sess ${st}" data-sid="${E(s.id)}">
-      <div class="row">
-        <span class="dot ${st}" aria-hidden="true"></span>
-        <a class="proj" href="#p/${encodeURIComponent(s.project)}">${E(s.project)}</a>
-        <span class="badge badge-sm badge-soft font-semibold badge-primary">${E(s.agent)}</span>
-        <span class="ago" data-ts="${s.last}">${st}, ${L.ago(s.last)}</span>
+    const dot = st === "working" ? "status-success animate-pulse" : st === "idle" ? "status-warning" : "";
+    return `<article class="card card-border bg-base-100${st === "working" ? " border-success/40" : ""}" data-sid="${E(s.id)}">
+      <div class="card-body gap-2.5 p-4">
+        <div class="flex min-w-0 flex-wrap items-center gap-2">
+          <span class="status ${dot}" aria-hidden="true"></span>
+          <a class="link link-hover font-bold text-base-content" href="#p/${encodeURIComponent(s.project)}">${E(s.project)}</a>
+          <span class="badge badge-sm badge-soft badge-primary">${E(s.agent)}</span>
+          <span class="text-xs text-base-content/50" data-ts="${s.last}" data-hdr>${st}, ${L.ago(s.last)}</span>
+        </div>
+        ${s.prompt ? `<p class="text-[13.5px] text-base-content/70">“${E(s.prompt)}”</p>` : ""}
+        ${tokHTML(s)}
+        ${cur ? `<div class="flex items-center gap-2 rounded-box bg-base-200 px-3 py-2 font-mono text-xs [overflow-wrap:anywhere]">${actionRowHTML(cur)}</div>` : ""}
+        <details class="collapse collapse-arrow border border-base-content/10" data-id="${E(s.id)}"${open ? " open" : ""}>
+          <summary class="collapse-title min-h-0 py-2.5 text-xs font-semibold">Last ${s.actions.length} steps${s.files?.length ? `, ${s.files.length} files edited` : ""}</summary>
+          <div class="collapse-content">
+            <ul class="flex flex-col gap-1.5">${s.actions.slice().reverse().map((a) => `<li class="flex items-baseline gap-2 font-mono text-[11.5px] text-base-content/70 [overflow-wrap:anywhere]">${actionRowHTML(a)}</li>`).join("")}</ul>
+            ${s.files?.length ? `<div class="mt-2 flex flex-wrap gap-1">${s.files.map((f) => `<span class="badge badge-sm badge-ghost font-mono">${E(f)}</span>`).join("")}</div>` : ""}
+          </div>
+        </details>
       </div>
-      ${s.prompt ? `<p class="p">“${E(s.prompt)}”</p>` : ""}
-      ${tokHTML(s)}
-      ${cur ? `<div class="cur">${actionRowHTML(cur)}</div>` : ""}
-      <details data-id="${E(s.id)}"${open ? " open" : ""}>
-        <summary>Last ${s.actions.length} steps${s.files?.length ? `, ${s.files.length} files edited` : ""}</summary>
-        <ol>${s.actions.slice().reverse().map((a) => `<li>${actionRowHTML(a)}</li>`).join("")}</ol>
-        ${s.files?.length ? `<div class="files-row">${s.files.map((f) => `<span class="badge badge-sm badge-soft font-mono">${E(f)}</span>`).join("")}</div>` : ""}
-      </details>
     </article>`;
   }
 
@@ -70,9 +75,7 @@
       document.querySelectorAll("#sessions [data-ts]").forEach((el) => {
         const ts = +el.dataset.ts;
         if (!ts) return;
-        const art = el.closest(".sess");
-        const isHeader = el.classList.contains("ago") && el.parentElement.classList.contains("row");
-        el.textContent = isHeader && art ? `${sessState({ last: ts })}, ${L.ago(ts)}` : L.ago(ts);
+        el.textContent = el.hasAttribute("data-hdr") ? `${sessState({ last: ts })}, ${L.ago(ts)}` : L.ago(ts);
       });
       return;
     }
@@ -94,8 +97,8 @@
     }
     const cachePct = (tokIn + tokCached) > 0 ? Math.round((tokCached / (tokIn + tokCached)) * 100) : 0;
 
-    const headHTML = `<div class="page-head"><div><h1>Agents</h1><p class="page-prose">${workN} working · ${idleN} idle · ${all.length} session${all.length === 1 ? "" : "s"} in the last 24h</p></div></div>
-    <div class="stats stats-vertical mb-[18px] w-full rounded-2xl border border-base-content/10 bg-base-100 shadow-xs sm:stats-horizontal">
+    const headHTML = `${L.pageHead("Agents", `${workN} working · ${idleN} idle · ${all.length} session${all.length === 1 ? "" : "s"} in the last 24h`)}
+    <div class="stats stats-vertical mb-5 w-full border border-base-content/10 bg-base-100 sm:stats-horizontal">
       <div class="stat py-3"><div class="stat-title text-[11.5px]">Working now</div><div class="stat-value num text-xl text-success">${workN}</div></div>
       <div class="stat py-3"><div class="stat-title text-[11.5px]">Idle (&lt;30m)</div><div class="stat-value num text-xl text-warning">${idleN}</div></div>
       <div class="stat py-3"><div class="stat-title text-[11.5px]">24h Tokens</div><div class="stat-value num text-xl">${L.fmtK(tokIn + tokCached + tokOut)}</div><div class="stat-desc">in ${L.fmtK(tokIn)} · out ${L.fmtK(tokOut)}</div></div>
@@ -103,20 +106,13 @@
     </div>`;
 
     const agents = [...new Set(all.map((s) => s.agent))].sort();
-    const filterHTML = `<div class="pill-bar">
-      <div class="pill-group">
-        <button type="button" class="pill-btn" data-ag="" aria-pressed="${agentF === ""}">All agents</button>
-        ${agents.map((a) => `<button type="button" class="pill-btn" data-ag="${E(a)}" aria-pressed="${agentF === a}">${E(a)}</button>`).join("")}
-      </div>
-      <div class="pill-group">
-        ${[["", "All"], ["working", "Working"], ["idle", "Idle"], ["ended", "Ended"]].map(([k, lbl]) =>
-          `<button type="button" class="pill-btn" data-st="${k}" aria-pressed="${stateF === k}">${lbl}</button>`
-        ).join("")}
-      </div>
+    const filterHTML = `<div class="mb-5 flex flex-wrap items-center gap-2">
+      ${L.pills("data-ag", [["", "All agents"], ...agents.map((a) => [a, a])], agentF)}
+      ${L.pills("data-st", [["", "All"], ["working", "Working"], ["idle", "Idle"], ["ended", "Ended"]], stateF)}
     </div>`;
 
     if (all.length === 0) {
-      root.innerHTML = `<div class="ag-wrap">${headHTML}<div class="empty"><h3>No agent activity</h3><p>Claude Code and Antigravity sessions from the last 24 hours show up here.</p></div></div>`;
+      root.innerHTML = `<div class="mx-auto max-w-4xl">${headHTML}${L.empty("No agent activity", "Claude Code and Antigravity sessions from the last 24 hours show up here.")}</div>`;
       return;
     }
 
@@ -125,12 +121,12 @@
       if (!g.length) return "";
       const hasActive = list.some((s) => sessState(s) !== "ended");
       if (k === "ended" && hasActive && !showEnded && stateF !== "ended") {
-        return `<button type="button" class="ended-toggle btn btn-ghost btn-sm" id="toggle-ended">Show ${g.length} ended sessions ▸</button>`;
+        return `<button type="button" class="btn btn-ghost btn-sm" id="toggle-ended">Show ${g.length} ended sessions ▸</button>`;
       }
-      return `<section style="margin-bottom:22px"><div class="sec-h"><h4>${title} <span class="num">${g.length}</span></h4>${k === "ended" && hasActive ? `<button type="button" class="ended-toggle btn btn-ghost btn-sm" id="toggle-ended" style="margin:0">Hide ▾</button>` : ""}</div><div class="sess-list">${g.map((s) => sessHTML(s, open.has(s.id))).join("")}</div></section>`;
+      return `<section class="mb-6">${L.secH(`${title} <span class="num">${g.length}</span>`, k === "ended" && hasActive ? `<button type="button" class="btn btn-ghost btn-xs" id="toggle-ended">Hide ▾</button>` : "")}<div class="flex flex-col gap-3">${g.map((s) => sessHTML(s, open.has(s.id))).join("")}</div></section>`;
     }).join("");
 
-    root.innerHTML = `<div class="ag-wrap">${headHTML}${filterHTML}${groups || `<div class="empty"><h3>No matching sessions</h3><p>Clear filters to see all 24h sessions.</p></div>`}</div>`;
+    root.innerHTML = `<div class="mx-auto max-w-4xl">${headHTML}${filterHTML}${groups || L.empty("No matching sessions", "Clear filters to see all 24h sessions.")}</div>`;
   }
 
   document.addEventListener("click", (e) => {
@@ -143,8 +139,9 @@
 
   function setConn(on) {
     const c = document.getElementById("conn");
-    if (c) { c.textContent = on ? "live" : "reconnecting"; c.className = on ? "conn on" : "conn"; }
-    document.getElementById("brand-dot")?.classList.toggle("on", on);
+    if (c) c.className = on ? "status status-success" : "status status-warning";
+    const t = document.getElementById("conn-txt");
+    if (t) t.textContent = on ? "live" : "reconnecting";
   }
 
   function connect() {

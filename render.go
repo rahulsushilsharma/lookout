@@ -156,21 +156,27 @@ type PageOptions struct {
 // renderHTML builds the full page. PageOptions fields are empty for the static file.
 func renderHTML(root string, ps []P, loose []string, now time.Time, opts PageOptions) string {
 	live := opts.Views != ""
-	mode, sub := "static", `<span class="conn-static">snapshot `+now.Format("15:04")+`</span>`
+	mode, conn := "static", `<span class="inline-flex items-center gap-1.5 whitespace-nowrap"><span class="status"></span>snapshot `+now.Format("15:04")+`</span>`
 	if live {
-		mode, sub = "live", `<span id="conn" class="conn">connecting</span>`
+		mode, conn = "live", `<span class="inline-flex items-center gap-1.5 whitespace-nowrap"><span id="conn" class="status status-warning"></span><span id="conn-txt">connecting</span></span>`
 	}
-	agentsNav := ""
+	navItem := func(v, ic, label, key, badge string) string {
+		return `<li><a href="#` + v + `" data-v="` + v + `" title="` + label + ` (` + key + `)">` + icon(ic, "") + `<span class="flex-1">` + label + `</span>` + badge + `</a></li>`
+	}
+	nav := navItem("studio", "squares-four", "Studio", "1", "") +
+		navItem("projects", "grid", "Projects", "2", `<span class="badge badge-sm" id="np"></span>`) +
+		navItem("tasks", "checklist", "Tasks", "3", `<span class="status status-warning" id="ntk-stale" hidden title="Stale tasks"></span><span class="badge badge-sm" id="ntk" hidden></span>`)
 	rescanBtn := ""
-	brandDot := ""
 	if live {
-		agentsNav = "\n" + `<a href="#agents" data-v="agents" title="Agents (4)" class="relative flex flex-col items-center gap-0.5 rounded-xl px-2 py-1 text-[10px] font-medium text-base-content/70 transition hover:bg-base-content/5 hover:text-base-content active:scale-95 [&_.ic]:text-xl aria-[current]:bg-primary/10 aria-[current]:text-primary min-[860px]:grid min-[860px]:size-[42px] min-[860px]:place-items-center min-[860px]:p-0 min-[860px]:[&_.ic]:text-[19px] min-[860px]:aria-[current]:bg-base-100 min-[860px]:aria-[current]:shadow-sm">` + icon("sparkles", "") + `<span class="min-[860px]:hidden">Agents</span><b class="badge badge-success absolute top-0 right-0.5 h-4 min-w-4 px-1 text-[10px] font-bold min-[860px]:top-1 min-[860px]:right-1" id="nb" hidden></b></a>`
-		rescanBtn = `<button type="button" class="btn btn-ghost btn-square size-[42px] rounded-xl text-[19px] text-base-content/70 font-normal [&.spin_.ic]:animate-spin" id="rescan-btn" title="Rescan all projects">` + icon("refresh", "") + `</button>`
-		brandDot = `<span class="absolute -top-0.5 -right-0.5 size-[9px] rounded-full border-2 border-base-200 bg-warning [&.on]:bg-success" id="brand-dot" aria-hidden="true"></span>`
+		nav += navItem("agents", "sparkles", "Agents", "4", `<span class="badge badge-sm badge-success" id="nb" hidden></span>`)
+		rescanBtn = `<button type="button" class="btn btn-ghost btn-sm btn-square [&.spin_.ic]:animate-spin" id="rescan-btn" title="Rescan all projects">` + icon("refresh", "") + `</button>`
 	}
-	termsNav := ""
 	if opts.ShowTerms {
-		termsNav = "\n" + `<a href="#terms" data-v="terms" title="Terminals (5)" class="relative flex flex-col items-center gap-0.5 rounded-xl px-2 py-1 text-[10px] font-medium text-base-content/70 transition hover:bg-base-content/5 hover:text-base-content active:scale-95 [&_.ic]:text-xl aria-[current]:bg-primary/10 aria-[current]:text-primary min-[860px]:grid min-[860px]:size-[42px] min-[860px]:place-items-center min-[860px]:p-0 min-[860px]:[&_.ic]:text-[19px] min-[860px]:aria-[current]:bg-base-100 min-[860px]:aria-[current]:shadow-sm">` + icon("terminal-window", "") + `<span class="min-[860px]:hidden">Terminals</span><b class="badge badge-primary absolute top-0 right-0.5 h-4 min-w-4 px-1 text-[10px] font-bold min-[860px]:top-1 min-[860px]:right-1 min-[860px]:badge-neutral" id="nt" hidden></b></a>`
+		nav += navItem("terms", "terminal-window", "Terminals", "5", `<span class="badge badge-sm" id="nt" hidden></span>`)
+	}
+	themes := `<label class="flex cursor-pointer items-center gap-2 rounded-field px-3 py-1.5 hover:bg-base-200"><input type="radio" name="theme" class="radio radio-xs" value="" aria-label="Auto">Auto</label>`
+	for _, t := range []string{"light", "dark", "nord", "dim", "cupcake", "business", "sunset"} {
+		themes += `<label class="flex cursor-pointer items-center gap-2 rounded-field px-3 py-1.5 hover:bg-base-200"><input type="radio" name="theme" class="theme-controller radio radio-xs" value="` + t + `" aria-label="` + t + `">` + t + `</label>`
 	}
 	bootJSON, _ := json.Marshal(projectsPayload{
 		Root:      root,
@@ -178,44 +184,47 @@ func renderHTML(root string, ps []P, loose []string, now time.Time, opts PageOpt
 		Loose:     nonNilStr(loose),
 		ScannedAt: now.UnixMilli(),
 	})
-	const themeInit = `<script>try{var t=localStorage.getItem("lookout-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>`
+	const themeInit = `<script>try{var t=localStorage.getItem("lookout-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>`
 	return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#fafaf9" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141413" media="(prefers-color-scheme: dark)">
 <title>lookout</title><link rel="icon" href="data:,"><meta name="description" content="Every project and every coding agent, on one page.">` + manifestLink(live) + themeInit + `
 <style>
 ` + uiCSS + `</style></head><body class="` + mode + `">
-<a class="btn btn-primary btn-sm fixed left-3 -top-16 z-[60] rounded-full focus:top-3" href="#main">Skip to content</a>
-<nav class="rail fixed z-20 inset-x-3 bottom-[calc(10px+env(safe-area-inset-bottom))] flex items-center justify-around rounded-[20px] border border-base-content/10 bg-base-100/90 px-2.5 py-1.5 shadow-2xl backdrop-blur-xl min-[860px]:inset-y-0 min-[860px]:left-0 min-[860px]:right-auto min-[860px]:bottom-auto min-[860px]:w-[62px] min-[860px]:flex-col min-[860px]:justify-start min-[860px]:gap-3.5 min-[860px]:rounded-none min-[860px]:border-0 min-[860px]:border-r min-[860px]:bg-base-200 min-[860px]:px-2 min-[860px]:py-4 min-[860px]:shadow-none min-[860px]:backdrop-blur-none" aria-label="Views">
-<a class="relative hidden size-9 place-items-center rounded-[11px] border border-base-content/10 bg-base-100 text-[15px] font-extrabold tracking-tight shadow-xs min-[860px]:grid" href="#studio" title="lookout"><span>L</span>` + brandDot + `</a>
-<div class="rail-nav flex w-full items-center justify-around min-[860px]:flex-col min-[860px]:justify-start min-[860px]:gap-1.5">
-<a href="#studio" data-v="studio" title="Studio (1)" class="relative flex flex-col items-center gap-0.5 rounded-xl px-2 py-1 text-[10px] font-medium text-base-content/70 transition hover:bg-base-content/5 hover:text-base-content active:scale-95 [&_.ic]:text-xl aria-[current]:bg-primary/10 aria-[current]:text-primary min-[860px]:grid min-[860px]:size-[42px] min-[860px]:place-items-center min-[860px]:p-0 min-[860px]:[&_.ic]:text-[19px] min-[860px]:aria-[current]:bg-base-100 min-[860px]:aria-[current]:shadow-sm">` + icon("squares-four", "") + `<span class="min-[860px]:hidden">Studio</span></a>
-<a href="#projects" data-v="projects" title="Projects (2)" class="relative flex flex-col items-center gap-0.5 rounded-xl px-2 py-1 text-[10px] font-medium text-base-content/70 transition hover:bg-base-content/5 hover:text-base-content active:scale-95 [&_.ic]:text-xl aria-[current]:bg-primary/10 aria-[current]:text-primary min-[860px]:grid min-[860px]:size-[42px] min-[860px]:place-items-center min-[860px]:p-0 min-[860px]:[&_.ic]:text-[19px] min-[860px]:aria-[current]:bg-base-100 min-[860px]:aria-[current]:shadow-sm">` + icon("grid", "") + `<span class="min-[860px]:hidden">Projects</span><b class="badge badge-primary absolute top-0 right-0.5 h-4 min-w-4 px-1 text-[10px] font-bold min-[860px]:top-1 min-[860px]:right-1 min-[860px]:badge-neutral" id="np"></b></a>
-<a href="#tasks" data-v="tasks" title="Tasks (3)" class="relative flex flex-col items-center gap-0.5 rounded-xl px-2 py-1 text-[10px] font-medium text-base-content/70 transition hover:bg-base-content/5 hover:text-base-content active:scale-95 [&_.ic]:text-xl aria-[current]:bg-primary/10 aria-[current]:text-primary min-[860px]:grid min-[860px]:size-[42px] min-[860px]:place-items-center min-[860px]:p-0 min-[860px]:[&_.ic]:text-[19px] min-[860px]:aria-[current]:bg-base-100 min-[860px]:aria-[current]:shadow-sm">` + icon("checklist", "") + `<span class="min-[860px]:hidden">Tasks</span><b class="badge badge-primary absolute top-0 right-0.5 h-4 min-w-4 px-1 text-[10px] font-bold min-[860px]:top-1 min-[860px]:right-1 min-[860px]:badge-neutral" id="ntk" hidden></b><i class="absolute bottom-1.5 right-1.5 hidden size-1.5 rounded-full bg-warning min-[860px]:block" id="ntk-stale" hidden title="Stale tasks"></i></a>` + agentsNav + termsNav + `
-</div>
-<div class="mt-auto hidden flex-col items-center gap-1.5 min-[860px]:flex">
-<button type="button" class="btn btn-ghost btn-square size-[42px] rounded-xl text-[19px] text-base-content/70 font-normal [&.spin_.ic]:animate-spin" id="cmdk-btn" title="Spotlight (⌘K)">` + icon("command", "") + `</button>
+<a class="btn btn-primary btn-sm fixed left-3 -top-16 z-[60] focus:top-3" href="#main">Skip to content</a>
+<div class="drawer lg:drawer-open" id="drawer">
+<input id="nav-drawer" type="checkbox" class="drawer-toggle">
+<div class="drawer-content flex min-h-dvh min-w-0 flex-col">
+<nav class="navbar sticky top-0 z-20 min-h-14 gap-2 border-b border-base-content/10 bg-base-100/85 px-3 backdrop-blur lg:px-6" aria-label="Top">
+<button type="button" class="btn btn-ghost btn-sm btn-square" id="nav-toggle" title="Toggle sidebar (⌘B)" aria-label="Toggle sidebar">` + icon("panel-left", "") + `</button>
+<div class="breadcrumbs min-w-0 flex-1 text-sm" id="crumbs"></div>
+<button type="button" class="btn btn-sm btn-ghost gap-2 text-base-content/70" id="cmdk-btn" title="Spotlight (⌘K)">` + icon("search", "") + `<span class="max-sm:hidden">Search</span><kbd class="kbd kbd-xs max-sm:hidden">⌘K</kbd></button>
 ` + rescanBtn + `
-<button type="button" class="btn btn-ghost btn-square size-[42px] rounded-xl text-[19px] text-base-content/70 font-normal [&.spin_.ic]:animate-spin" id="theme-btn" title="Appearance">` + icon("monitor", "") + `</button>
-</div>
+<div class="dropdown dropdown-end"><div tabindex="0" role="button" class="btn btn-ghost btn-sm btn-square" title="Theme">` + icon("monitor", "") + `</div><div tabindex="0" class="dropdown-content z-30 mt-2 flex w-44 flex-col rounded-box border border-base-content/10 bg-base-100 p-1.5 capitalize shadow-xl" id="theme-menu">` + themes + `</div></div>
 </nav>
-<main id="main" tabindex="-1">
-<section class="view view-studio" id="v-studio" aria-label="Studio">
-<aside class="st-list" id="st-list">
-<div class="st-head">
-<div class="st-title-row"><div><h1 class="st-title">lookout</h1><div class="st-sub"><code>` + esc(root) + `</code> · ` + sub + `</div></div><button type="button" class="btn btn-circle btn-sm btn-ghost border-base-content/10 bg-base-100 shadow-xs" id="st-collapse" title="Collapse sidebar (⌘B)" aria-label="Collapse sidebar">` + icon("panel-left", "") + `</button></div>
-<label class="input input-sm w-full rounded-full bg-base-100 shadow-xs">` + icon("search", "") + `<input id="st-q" class="grow" type="search" placeholder="Search projects…" aria-label="Search projects" autocomplete="off"><kbd class="kbd kbd-xs" aria-hidden="true">/</kbd></label>
-<div class="st-pills" id="st-pills"></div>
-</div>
-<div class="st-items" id="st-items"></div>
-</aside>
-<div class="st-canvas" id="st-canvas"></div>
-</section>
-<section class="view view-page" id="v-projects" aria-label="Projects" hidden><div id="proj-root"></div></section>
-<section class="view view-page" id="v-tasks" aria-label="Tasks" hidden><div id="tasks-root"></div></section>
+<main id="main" tabindex="-1" class="flex-1 outline-0">
+<section class="view mx-auto w-full max-w-6xl p-4 lg:p-8" id="v-studio" aria-label="Studio"><div id="st-canvas"></div></section>
+<section class="view mx-auto w-full max-w-6xl p-4 lg:p-8" id="v-projects" aria-label="Projects" hidden><div id="proj-root"></div></section>
+<section class="view mx-auto w-full max-w-6xl p-4 lg:p-8" id="v-tasks" aria-label="Tasks" hidden><div id="tasks-root"></div></section>
 ` + opts.Views + `
 </main>
+</div>
+<div class="drawer-side z-30">
+<label for="nav-drawer" class="drawer-overlay" aria-label="Close sidebar"></label>
+<aside class="flex min-h-full w-72 flex-col bg-base-200" aria-label="Sidebar">
+<div class="flex flex-col gap-1 px-5 pt-5 pb-2">
+<a href="#studio" class="text-xl font-extrabold tracking-tight text-base-content">lookout</a>
+<div class="flex min-w-0 items-center gap-1.5 text-xs text-base-content/60">` + conn + `<span>·</span><code class="truncate bg-transparent p-0">` + esc(root) + `</code></div>
+</div>
+<ul class="menu w-full" id="nav-menu">` + nav + `</ul>
+<div class="flex flex-col gap-2 px-4 pt-2">
+<label class="input input-sm w-full">` + icon("search", "") + `<input id="st-q" class="grow" type="search" placeholder="Search projects…" aria-label="Search projects" autocomplete="off"><kbd class="kbd kbd-xs" aria-hidden="true">/</kbd></label>
+<div id="st-pills"></div>
+</div>
+<ul class="menu menu-sm w-full pb-8" id="st-items"></ul>
+</aside>
+</div>
+</div>
 <div id="cmdk" class="modal modal-open modal-top z-40 pt-[min(14vh,110px)]" hidden><div class="modal-backdrop bg-black/30 backdrop-blur-xs" data-cmdk-close></div><div class="modal-box mx-auto flex max-h-[70vh] w-[min(560px,calc(100%-32px))] flex-col overflow-hidden rounded-[20px] p-0" role="dialog" aria-modal="true" aria-label="Spotlight Command Palette"><label class="input input-lg w-full rounded-none border-0 border-b border-base-content/10 bg-transparent px-4 focus-within:outline-none">` + icon("search", "") + `<input id="cmdk-q" class="grow" type="search" placeholder="Jump to project, task, session, or action…" autocomplete="off"><kbd class="kbd kbd-sm">Esc</kbd></label><ul id="cmdk-list" class="menu w-full flex-nowrap overflow-y-auto p-2" role="listbox"></ul></div></div>
-<div id="toasts" class="toast toast-end z-50 max-[859px]:bottom-[76px] max-[859px]:inset-x-3 pointer-events-none" aria-live="polite" aria-atomic="true"></div>
+<div id="toasts" class="toast toast-end z-50 pointer-events-none" aria-live="polite" aria-atomic="true"></div>
 <script id="boot" type="application/json">` + string(bootJSON) + `</script>
 <script>` + appJS + `</script>` + opts.Script + `</body></html>`
 }

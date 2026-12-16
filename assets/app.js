@@ -1,4 +1,4 @@
-// Lookout Amie Studio: warm minimalism, multi-pane split workspace, bento gallery, centered todo sheet, Spotlight ⌘K.
+// Lookout UI: daisyUI drawer shell, project sidebar, workspace tabs, gallery, tasks, Spotlight ⌘K.
 (() => {
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -22,7 +22,6 @@
       q: "",
       pill: "all", // all | active | att | look
       collapsed: localStorage.getItem("lookout-st-col") === "1",
-      mobileDetail: false,
       editingDoc: null,
       mapFilter: "",
     },
@@ -157,32 +156,30 @@
   }
 
   function currentTheme() {
-    const saved = localStorage.getItem("lookout-theme");
-    if (saved === "light" || saved === "dark") return saved;
-    return matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    return getComputedStyle(document.documentElement).colorScheme.includes("dark") ? "dark" : "light";
   }
 
-  function applyTheme(mode) {
-    if (mode === "light" || mode === "dark") {
-      localStorage.setItem("lookout-theme", mode);
-      document.documentElement.dataset.theme = mode;
+  function applyTheme(name) {
+    if (name) {
+      localStorage.setItem("lookout-theme", name);
+      document.documentElement.dataset.theme = name;
     } else {
       localStorage.removeItem("lookout-theme");
       delete document.documentElement.dataset.theme;
-      mode = "auto";
     }
-    const btn = $("#theme-btn");
-    if (btn) {
-      const icons = {
-        light: '<i class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></i>',
-        dark: '<i class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></i>',
-        auto: '<i class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></i>',
-      };
-      btn.innerHTML = icons[mode] || icons.auto;
-      btn.title = "Appearance: " + mode + " (click to cycle)";
-    }
+    for (const r of $$('#theme-menu input[name="theme"]')) r.checked = r.value === (name || "");
     dispatchEvent(new CustomEvent("lookout-theme", { detail: currentTheme() }));
   }
+
+  // Shared markup bits, all stock daisyUI.
+  const CARD = "card card-border overflow-hidden bg-base-100";
+  const pills = (attr, opts, cur) => `<div class="join">${opts.map(([k, l]) => `<button type="button" class="btn btn-xs join-item${cur === k ? " btn-active btn-primary" : ""}" ${attr}="${esc(k)}" aria-pressed="${cur === k}">${esc(l)}</button>`).join("")}</div>`;
+  const empty = (h, p) => `<div class="flex flex-col items-center gap-1.5 px-5 py-14 text-center text-base-content/70"><h3 class="text-lg font-bold text-base-content">${h}</h3><p class="max-w-[44ch] text-[13.5px]">${p}</p></div>`;
+  const muted = (t) => `<p class="px-4 py-3 text-sm text-base-content/60">${t}</p>`;
+  const secH = (title, right = "") => `<div class="mb-2 ml-1 flex items-center justify-between"><h4 class="flex items-center gap-1.5 text-[12.5px] font-semibold text-base-content/70">${title}</h4>${right}</div>`;
+  const pageHead = (title, prose) => `<div class="mb-6"><h1 class="text-3xl font-bold tracking-tight">${title}</h1><p class="mt-1.5 text-[14.5px] text-base-content/70">${prose}</p></div>`;
+  const dot = (busy) => busy ? `<span class="status status-success animate-pulse"></span>` : `<span class="status" style="background-color:var(--p-dot)"></span>`;
+  const logList = (rows) => `<ul class="list">${rows.map(([date, msg]) => `<li class="list-row items-baseline py-2.5 text-[13px]"><span class="font-mono text-[11.5px] font-medium whitespace-nowrap text-base-content/50">${date}</span><span class="list-col-grow min-w-0 [overflow-wrap:anywhere]">${msg}</span></li>`).join("")}</ul>`;
 
   function updateRailBadges() {
     const tasks = allTasks();
@@ -194,6 +191,13 @@
     setB("#ntk", activeTasks, true);
     if ($("#ntk-stale")) $("#ntk-stale").hidden = !staleCount;
     setB("#nb", workCount, true);
+  }
+
+  function renderCrumbs() {
+    const names = { studio: "Studio", projects: "Projects", tasks: "Tasks", agents: "Agents", terms: "Terminals" };
+    const parts = [`<li><a href="#studio">lookout</a></li>`, `<li><a href="#${state.view}">${names[state.view] || state.view}</a></li>`];
+    if (state.view === "studio" && state.studio.selected) parts.push(`<li class="font-semibold">${esc(state.studio.selected)}</li>`);
+    $("#crumbs").innerHTML = `<ul>${parts.join("")}</ul>`;
   }
 
   // Live updates re-render whole panes: keep typed-but-unsaved text, focus and open <details> when the pane shows the same thing.
@@ -211,48 +215,49 @@
 
   function taskRowHTML(t, showProject, workMap) {
     const activeAgent = workMap?.get(t.project)?.find((s) => s.agent === t.owner);
-    return `<div class="task-row${t.done ? " is-done" : ""}">
-      ${isLive ? `<button type="button" class="chk${t.done ? " done" : ""}" data-task-toggle="${esc(t.project)}:${t.id}:${t.done ? "reopen" : "done"}" aria-label="${t.done ? "Reopen" : "Complete"} task T${t.id}">${t.done ? "✓" : ""}</button>` : `<span class="chk${t.done ? " done" : ""}">${t.done ? "✓" : ""}</span>`}
-      <div class="task-body">
-        <div class="task-title">${t.id ? `<span class="num mr-1.5 text-base-content/50">T${t.id}</span>` : ""}${mdInline(t.title)}</div>
-        <div class="task-meta">
-          ${showProject ? `<button type="button" class="badge badge-sm badge-soft font-semibold badge-primary cursor-pointer" data-open-proj="${esc(t.project)}">${esc(t.project)}</button>` : ""}
-          ${t.owner ? `<span class="badge badge-sm badge-soft font-semibold badge-primary">@${esc(t.owner)}</span>` : ""}
-          ${(t.labels || []).map((l) => `<span class="badge badge-sm badge-soft font-semibold">#${esc(l)}</span>`).join("")}
-          ${t.stale ? `<span class="badge badge-sm badge-soft font-semibold badge-warning">stale</span>` : ""}
-          ${t.date ? `<span class="badge badge-sm badge-soft font-semibold">${esc(t.date)}</span>` : ""}
-          ${activeAgent ? `<span class="badge badge-sm badge-soft font-semibold badge-success">● ${esc(activeAgent.agent)} live</span>` : ""}
+    return `<li class="list-row items-start gap-3 py-3">
+      <input type="checkbox" class="checkbox checkbox-primary checkbox-sm mt-0.5"${t.done ? " checked" : ""}${isLive ? ` data-task-toggle="${esc(t.project)}:${t.id}:${t.done ? "reopen" : "done"}"` : " disabled"} aria-label="${t.done ? "Reopen" : "Complete"} task T${t.id}">
+      <div class="list-col-grow flex min-w-0 flex-col gap-1">
+        <div class="leading-snug${t.done ? " text-base-content/50 line-through" : ""}">${t.id ? `<span class="num mr-1.5 text-base-content/50">T${t.id}</span>` : ""}${mdInline(t.title)}</div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          ${showProject ? `<button type="button" class="badge badge-sm badge-soft badge-primary cursor-pointer" data-open-proj="${esc(t.project)}">${esc(t.project)}</button>` : ""}
+          ${t.owner ? `<span class="badge badge-sm badge-soft badge-primary">@${esc(t.owner)}</span>` : ""}
+          ${(t.labels || []).map((l) => `<span class="badge badge-sm badge-soft">#${esc(l)}</span>`).join("")}
+          ${t.stale ? `<span class="badge badge-sm badge-soft badge-warning">stale</span>` : ""}
+          ${t.date ? `<span class="badge badge-sm badge-ghost">${esc(t.date)}</span>` : ""}
+          ${activeAgent ? `<span class="badge badge-sm badge-soft badge-success">● ${esc(activeAgent.agent)} live</span>` : ""}
         </div>
       </div>
-      ${isLive && t.id ? `<div class="task-acts relative flex shrink-0 gap-1">
+      ${isLive && t.id ? `<div class="relative flex shrink-0 gap-1">
         ${t.status === "open" ? `<div class="start-wrap join relative">
-          <button type="button" class="btn btn-xs join-item rounded-l-full" data-task-start="${esc(t.project)}:${t.id}:">Start</button>
-          <button type="button" class="btn btn-xs join-item rounded-r-full px-1.5 text-[10px]" data-start-menu="${esc(t.project)}:${t.id}" aria-label="Choose owner">▾</button>
+          <button type="button" class="btn btn-xs join-item" data-task-start="${esc(t.project)}:${t.id}:">Start</button>
+          <button type="button" class="btn btn-xs join-item px-1.5" data-start-menu="${esc(t.project)}:${t.id}" aria-label="Choose owner">▾</button>
           ${state.openStartMenu === `${t.project}:${t.id}` ? `<ul class="menu menu-sm absolute top-[calc(100%+6px)] right-0 z-[35] min-w-[146px] rounded-box border border-base-content/10 bg-base-100 p-1 shadow-xl" role="menu">
             <li><button type="button" data-task-start="${esc(t.project)}:${t.id}:">Me (default)</button></li>
             ${knownOwners().map((o) => `<li><button type="button" data-task-start="${esc(t.project)}:${t.id}:${esc(o)}">@${esc(o)}</button></li>`).join("")}
           </ul>` : ""}
         </div>` : ""}
-        ${t.status === "doing" ? `<button type="button" class="btn btn-xs rounded-full" data-task-reopen="${esc(t.project)}:${t.id}">Pause</button>` : ""}
+        ${t.status === "doing" ? `<button type="button" class="btn btn-xs" data-task-reopen="${esc(t.project)}:${t.id}">Pause</button>` : ""}
       </div>` : ""}
-    </div>`;
+    </li>`;
   }
+  const taskList = (rows) => `<ul class="list">${rows}</ul>`;
 
   function renderStructureMap(mapText) {
-    if (!mapText) return `<div class="am-card am-pad"><span class="st-desc">No structure map available.</span></div>`;
+    if (!mapText) return `<div class="${CARD}" data-map>${muted("No structure map available.")}</div>`;
     const lines = mapText.split("\n").filter((l) => l && !l.startsWith("## "));
     const meta = [], files = [];
     for (const l of lines) l.startsWith("- ") ? files.push(l.slice(2)) : meta.push(l);
     const q = state.studio.mapFilter.trim().toLowerCase();
     const shown = q ? files.filter((f) => f.toLowerCase().includes(q)) : files;
-    return `<div class="am-card">
-      ${meta.length ? `<div class="map-meta">${meta.map(esc).join(" · ")}</div>` : ""}
-      <input class="input input-ghost input-sm w-full rounded-none border-0 border-b border-base-content/10 bg-base-200 px-3.5 focus:bg-base-200" id="map-q" type="search" value="${esc(state.studio.mapFilter)}" placeholder="Filter files & symbols…" autocomplete="off">
-      <div>${shown.length ? shown.map((f) => {
+    return `<div class="${CARD}" data-map>
+      ${meta.length ? `<div class="border-b border-base-content/10 bg-base-200 px-4 py-2 font-mono text-xs text-base-content/70">${meta.map(esc).join(" · ")}</div>` : ""}
+      <label class="input input-sm input-ghost w-full rounded-none border-0 border-b border-base-content/10">${'<i class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></i>'}<input id="map-q" class="grow" type="search" value="${esc(state.studio.mapFilter)}" placeholder="Filter files & symbols…" autocomplete="off"></label>
+      ${shown.length ? `<ul class="list">${shown.map((f) => {
         const [left, right] = f.split(/:\s(.+)/);
         const isEntry = left.includes(" (entry)");
-        return `<div class="map-row"><div class="map-file"><span>${esc(left.replace(" (entry)", ""))}</span>${isEntry ? `<span class="badge badge-sm badge-soft font-semibold badge-primary">entry</span>` : ""}</div>${right ? `<div class="map-syms">${esc(right)}</div>` : ""}</div>`;
-      }).join("") : `<div class="am-pad st-desc">No matching files.</div>`}</div>
+        return `<li class="list-row block py-2"><div class="flex items-center gap-1.5 font-mono text-xs font-semibold">${esc(left.replace(" (entry)", ""))}${isEntry ? `<span class="badge badge-xs badge-soft badge-primary">entry</span>` : ""}</div>${right ? `<div class="mt-0.5 font-mono text-[11.5px] text-base-content/50">${esc(right)}</div>` : ""}</li>`;
+      }).join("")}</ul>` : muted("No matching files.")}
     </div>`;
   }
 
@@ -271,65 +276,43 @@
   }
 
   function renderStudioList(workMap) {
-    $("#st-pills").innerHTML = [
-      ["all", "All"],
-      ["active", "Active"],
-      ["att", "Attention"],
-      ["look", ".lookout/"],
-    ].map(([k, lbl]) => `<button type="button" class="pill-btn" data-st-pill="${k}" aria-pressed="${state.studio.pill === k}">${lbl}</button>`).join("");
+    $("#st-pills").innerHTML = pills("data-st-pill", [["all", "All"], ["active", "Active"], ["att", "Attention"], ["look", ".lookout/"]], state.studio.pill);
 
     const list = studioFilteredProjects();
-    const itemsEl = $("#st-items");
-    const prevScroll = itemsEl.scrollTop;
+    const sel = state.view === "studio" ? state.studio.selected : null;
+    const title = (t, n) => `<li class="menu-title mt-2 flex-row justify-between"><span>${t}</span><span class="num">${n}</span></li>`;
     let html = "";
 
     const workingEntries = [...workMap.entries()];
     if (workingEntries.length && !state.studio.q && state.studio.pill === "all") {
-      html += `<div class="st-grp"><span>Working Now</span><span class="num">${workingEntries.length}</span></div>`;
+      html += title("Working now", workingEntries.length);
       for (const [projName, sessList] of workingEntries) {
         const p = state.projects.find((x) => x.name === projName);
         if (!p) continue;
         const cur = sessList[0]?.actions?.[sessList[0].actions.length - 1]?.a || "working";
-        const on = state.studio.selected === p.name ? " on" : "";
-        html += `<button type="button" class="st-row live-card am-mint${on}" data-select-proj="${esc(p.name)}">
-          <div class="st-r1"><span class="p-dot live"></span><span class="st-name">${esc(p.name)}</span><span class="badge badge-sm badge-soft font-semibold badge-success">${esc(sessList.map((s) => s.agent).join(" · "))}</span></div>
-          <div class="st-r2"><span class="st-desc">${esc(cur)}</span></div>
-        </button>`;
+        html += `<li><button type="button" class="flex-col items-stretch gap-0.5${sel === p.name ? " menu-active" : ""}" data-select-proj="${esc(p.name)}" data-live>
+          <span class="flex min-w-0 items-center gap-2">${dot(true)}<span class="flex-1 truncate font-semibold">${esc(p.name)}</span><span class="badge badge-xs badge-soft badge-success">${esc(sessList.map((s) => s.agent).join(" · "))}</span></span>
+          <span class="truncate pl-4 text-xs opacity-60">${esc(cur)}</span>
+        </button></li>`;
       }
     }
 
     for (const b of BUCKETS) {
       const grp = list.filter((p) => p.bucket === b);
       if (!grp.length) continue;
-      html += `<div class="st-grp"><span>${b}</span><span class="num">${grp.length}</span></div>`;
+      html += title(b, grp.length);
       for (const p of grp) {
-        const scale = projectColor(p);
-        const on = state.studio.selected === p.name ? " on" : "";
         const sub = p.look?.direction || p.desc || p.last || (p.stack || []).join(" · ") || "No description";
         const doingN = p.look?.doing?.length || 0;
-        const busy = workMap.has(p.name);
-        html += `<button type="button" class="st-row ${scale}${on}" data-select-proj="${esc(p.name)}">
-          <div class="st-r1">
-            <span class="${busy ? "p-dot live" : "p-dot"}"></span>
-            <span class="st-name">${esc(p.name)}</span>
-            <span class="st-time num">${ago(p.mtime)}</span>
-          </div>
-          <div class="st-r2">
-            <span class="st-desc">${esc(sub)}</span>
-            <span class="st-meta">
-              ${p.dirty > 0 ? `<span class="st-flag">${p.dirty} dirty</span>` : ""}
-              ${doingN > 0 ? `<span class="st-doing">${doingN} doing</span>` : ""}
-            </span>
-          </div>
-        </button>`;
+        html += `<li><button type="button" class="${projectColor(p)} flex-col items-stretch gap-0.5${sel === p.name ? " menu-active" : ""}" data-select-proj="${esc(p.name)}">
+          <span class="flex min-w-0 items-center gap-2">${dot(workMap.has(p.name))}<span class="flex-1 truncate font-semibold">${esc(p.name)}</span><span class="num text-[11px] opacity-50">${ago(p.mtime)}</span></span>
+          <span class="flex min-w-0 items-center gap-2 pl-4 text-xs"><span class="flex-1 truncate opacity-60">${esc(sub)}</span>${p.dirty > 0 ? `<span class="font-semibold text-warning">${p.dirty} dirty</span>` : ""}${doingN > 0 ? `<span class="font-semibold text-primary">${doingN} doing</span>` : ""}</span>
+        </button></li>`;
       }
     }
 
-    if (!list.length) {
-      html = `<div class="empty" style="padding:36px 12px"><h3>No matches</h3><p>Try clearing the filter.</p></div>`;
-    }
-    itemsEl.innerHTML = html;
-    itemsEl.scrollTop = prevScroll;
+    if (!list.length) html = `<li class="menu-disabled"><span>No matches. Try clearing the filter.</span></li>`;
+    $("#st-items").innerHTML = html;
   }
 
   function renderStudioCanvas(workMap, force = false) {
@@ -341,12 +324,12 @@
     if (!p) {
       const workN = [...workMap.values()].reduce((a, b) => a + b.length, 0);
       const attN = state.projects.filter(needsAttention).length;
-      canvas.innerHTML = `<div class="ws-topbar"><div class="ws-top-l"><button type="button" class="ws-expand hidden min-[860px]:in-[.st-collapsed]:inline-flex btn btn-circle btn-sm btn-ghost border-base-content/10 bg-base-100 shadow-xs" id="st-expand" title="Show sidebar (⌘B)"><i class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></i></button></div></div>
-        <div class="briefing">
-          <h2>Ready when you are.</h2>
-          <p>${state.projects.length} projects indexed · ${workN ? `${workN} agent${workN > 1 ? "s" : ""} actively working` : "No active agents right now"} · ${attN} need attention.</p>
-          <p>Select any project from the left list, or press <kbd>⌘K</kbd> to jump anywhere.</p>
-        </div>`;
+      canvas.innerHTML = `<div class="hero py-20"><div class="hero-content text-center"><div class="max-w-md">
+        <h1 class="text-4xl font-bold tracking-tight">Ready when you are.</h1>
+        <p class="py-5 text-base-content/70">${state.projects.length} projects indexed · ${workN ? `${workN} agent${workN > 1 ? "s" : ""} actively working` : "No active agents right now"} · ${attN} need attention.</p>
+        <p class="text-base-content/70">Pick a project from the sidebar, or press <kbd class="kbd kbd-sm">⌘K</kbd> to jump anywhere.</p>
+      </div></div></div>`;
+      delete canvas.dataset.key;
       return;
     }
 
@@ -359,39 +342,41 @@
     const rURL = remoteURL(p.remote);
 
     const headerHTML = `
-      <div class="ws-topbar">
-        <div class="ws-top-l">
-          <button type="button" class="ws-back btn btn-sm rounded-full min-[860px]:hidden" id="ws-back">← Projects</button>
-          <button type="button" class="ws-expand hidden min-[860px]:in-[.st-collapsed]:inline-flex btn btn-circle btn-sm btn-ghost border-base-content/10 bg-base-100 shadow-xs" id="st-expand" title="Show sidebar (⌘B)"><i class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></i></button>
-        </div>
-        <div class="ws-acts">
-          <button type="button" class="btn btn-sm rounded-full" data-copy-path="${esc(p.name)}">Copy Path</button>
-          ${isLive && look ? `<button type="button" class="btn btn-sm rounded-full" data-copy-brief="${esc(p.name)}">Copy Brief</button><button type="button" class="btn btn-sm rounded-full" data-copy-brief-full="${esc(p.name)}">Full Brief</button>` : ""}
-          ${isLive && !look ? `<button type="button" class="btn btn-sm btn-primary rounded-full" data-init-proj="${esc(p.name)}">Initialize .lookout/</button>` : ""}
-          ${termsUp ? `<button type="button" class="btn btn-sm rounded-full" data-launch="${esc(p.name)}:shell">Terminal</button><button type="button" class="btn btn-sm rounded-full" data-launch="${esc(p.name)}:claude">Claude</button><button type="button" class="btn btn-sm rounded-full" data-launch="${esc(p.name)}:agy">Agy</button>` : ""}
-        </div>
-      </div>
-      <div class="ws-head">
-        <div class="ws-title-row">
-          <div class="ws-title ${scale}">
-            <h2>${esc(p.name)}</h2>
-            ${p.stack?.length ? `<span class="am-pill badge badge-sm">${esc(p.stack.join(" · "))}</span>` : ""}
-            ${p.dirty > 0 ? `<span class="badge badge-sm badge-soft font-semibold badge-warning">${p.dirty} dirty</span>` : ""}
-            ${p.ahead && p.ahead !== "0" ? `<span class="badge badge-sm badge-soft font-semibold badge-warning">${esc(p.ahead)} unpushed</span>` : ""}
+      <div class="mb-6 flex flex-col gap-4">
+        <div class="flex flex-wrap items-start justify-between gap-4">
+          <div class="flex min-w-0 flex-col gap-1.5 ${scale}">
+            <div class="flex flex-wrap items-center gap-3">
+              <h1 class="text-3xl font-bold tracking-tight">${esc(p.name)}</h1>
+              ${p.stack?.length ? `<span class="badge badge-sm border-(--p-bd) bg-(--p-bg) font-semibold text-(--p-fg)">${esc(p.stack.join(" · "))}</span>` : ""}
+              ${p.dirty > 0 ? `<span class="badge badge-sm badge-soft badge-warning">${p.dirty} dirty</span>` : ""}
+              ${p.ahead && p.ahead !== "0" ? `<span class="badge badge-sm badge-soft badge-warning">${esc(p.ahead)} unpushed</span>` : ""}
+            </div>
+            <div class="flex flex-wrap items-center gap-2 text-[12.5px] text-base-content/70">
+              <span>${esc(p.bucket)}</span>
+              ${p.git && p.branch ? `<span>·</span><code>${esc(p.branch)}</code>` : ""}
+              ${rURL ? `<span>·</span><a class="link link-hover link-primary font-semibold" href="${esc(rURL)}" target="_blank" rel="noopener">${esc(p.remote)} ↗</a>` : (p.remote ? `<span>·</span><span>${esc(p.remote)}</span>` : "")}
+              <span>·</span><span>edited ${ago(p.mtime)} ago</span>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" class="btn btn-sm" data-copy-path="${esc(p.name)}">Copy path</button>
+            ${isLive && look ? `<div class="join"><button type="button" class="btn btn-sm join-item" data-copy-brief="${esc(p.name)}">Copy brief</button><button type="button" class="btn btn-sm join-item" data-copy-brief-full="${esc(p.name)}">Full</button></div>` : ""}
+            ${isLive && !look ? `<button type="button" class="btn btn-sm btn-primary" data-init-proj="${esc(p.name)}">Initialize .lookout/</button>` : ""}
+            ${termsUp ? `<div class="join"><button type="button" class="btn btn-sm join-item" data-launch="${esc(p.name)}:shell">Terminal</button><button type="button" class="btn btn-sm join-item" data-launch="${esc(p.name)}:claude">Claude</button><button type="button" class="btn btn-sm join-item" data-launch="${esc(p.name)}:agy">Agy</button></div>` : ""}
           </div>
         </div>
-        <div class="ws-sub">
-          <span>${esc(p.bucket)}</span>
-          ${p.git && p.branch ? `<span>·</span><code>${esc(p.branch)}</code>` : ""}
-          ${rURL ? `<span>·</span><a class="link link-primary font-semibold no-underline hover:underline" href="${esc(rURL)}" target="_blank" rel="noopener">${esc(p.remote)} ↗</a>` : (p.remote ? `<span>·</span><span>${esc(p.remote)}</span>` : "")}
-          <span>·</span><span>edited ${ago(p.mtime)} ago</span>
-        </div>
-        <div class="tabs tabs-box tabs-sm w-max max-w-full overflow-x-auto rounded-full" role="tablist">
+        <div class="tabs tabs-border overflow-x-auto flex-nowrap" role="tablist">
           ${[["workspace", "Workspace", null], ["tasks", "Tasks", taskCnt], ["brain", "Brain", null], ["sessions", "Sessions", sessions.length]].map(([id, lbl, cnt]) =>
-            `<button type="button" class="tab rounded-full gap-1.5 text-[12.5px]" role="tab" aria-selected="${state.studio.tab === id}" data-ws-tab="${id}">${lbl}${cnt !== null ? `<span class="text-[11px] opacity-50">${cnt}</span>` : ""}</button>`
+            `<button type="button" class="tab gap-1.5${state.studio.tab === id ? " tab-active" : ""}" role="tab" aria-selected="${state.studio.tab === id}" data-ws-tab="${id}">${lbl}${cnt !== null ? `<span class="badge badge-xs badge-ghost">${cnt}</span>` : ""}</button>`
           ).join("")}
         </div>
       </div>`;
+
+    const docEditor = (file, text, label) => `<div class="${CARD}"><div class="card-body gap-2.5 p-3.5"><textarea class="textarea min-h-[180px] w-full resize-y font-mono text-[12.5px] leading-relaxed" id="doc-ta">${esc(text || "")}</textarea><div class="card-actions justify-end"><button type="button" class="btn btn-sm btn-ghost" data-doc-cancel>Cancel</button><button type="button" class="btn btn-sm btn-primary" data-doc-save="${file}">Save ${label}</button></div></div></div>`;
+    const docView = (file, title, text, none) => `<section>${secH(title, isLive ? `<button type="button" class="btn btn-xs btn-ghost" data-doc-edit="${file}">Edit</button>` : "")}<div class="${CARD}"><div class="card-body md p-4">${mdBlock(text) || `<p class="text-base-content/60">${none}</p>`}</div></div></section>`;
+    const addForm = (id, inputId, placeholder, label, primary) => isLive ? `<form class="flex items-center gap-2 border-b border-base-content/10 bg-base-200 px-3 py-2" id="${id}"><input class="input input-ghost input-sm min-w-0 flex-1 focus:bg-transparent" id="${inputId}" type="text" placeholder="${esc(placeholder)}" autocomplete="off"><button type="submit" class="btn btn-sm${primary ? " btn-primary" : ""}">${label}</button></form>` : "";
+    const logRows = (entries, withTime) => logList(entries.map((e) => [esc(e.date) + (withTime && e.time ? " " + esc(e.time) : ""), (e.agent ? `<span class="badge badge-xs badge-soft badge-primary">@${esc(e.agent)}</span> ` : "") + (withTime && e.task ? `<span class="badge badge-xs badge-soft">T${e.task}</span> ` : "") + mdInline(e.text)]));
+    const grid = (l, r) => `<div class="grid items-start gap-6 xl:grid-cols-[minmax(0,1.35fr)_minmax(290px,.9fr)]"><div class="flex min-w-0 flex-col gap-5">${l}</div><div class="flex min-w-0 flex-col gap-5">${r}</div></div>`;
 
     let bodyHTML = "";
     const tab = state.studio.tab;
@@ -400,104 +385,88 @@
       const stale = new Set(look?.stale || []);
       const leftCol = [];
       if (workingSessions.length) {
-        leftCol.push(`<div class="am-block am-mint">
-          <div class="am-block-top"><span>● Active right now</span><button type="button" class="btn btn-sm rounded-full" data-ws-tab="sessions">Sessions →</button></div>
+        leftCol.push(`<div role="alert" class="alert alert-soft alert-success flex flex-col items-stretch gap-2">
+          <div class="flex items-center justify-between gap-2 font-bold"><span>● Active right now</span><button type="button" class="btn btn-xs btn-ghost" data-ws-tab="sessions">Sessions →</button></div>
           ${workingSessions.map((s) => {
             const cur = s.actions?.[s.actions.length - 1]?.a || "working";
             const claim = (look?.doing || []).find((t) => t.owner === s.agent);
-            return `<div class="am-block-line"><span class="badge badge-sm badge-soft font-semibold badge-success">${esc(s.agent)}</span>${claim ? `<span class="badge badge-sm badge-soft font-semibold">T${claim.id}</span>` : ""}<span>${esc(cur)}</span></div>`;
+            return `<div class="flex items-center gap-2 font-mono text-[12.5px] [overflow-wrap:anywhere]"><span class="badge badge-sm badge-success">${esc(s.agent)}</span>${claim ? `<span class="badge badge-sm badge-soft">T${claim.id}</span>` : ""}<span>${esc(cur)}</span></div>`;
           }).join("")}
         </div>`);
       }
 
       if (look) {
-        if (state.studio.editingDoc === "direction.md") {
-          leftCol.push(`<div class="am-card"><div class="flex flex-col gap-2.5 p-3.5"><textarea class="textarea min-h-[180px] w-full resize-y rounded-xl font-mono text-[12.5px] leading-relaxed" id="doc-ta">${esc(look.dirText || "")}</textarea><div class="flex justify-end gap-2"><button type="button" class="btn btn-sm rounded-full" data-doc-cancel>Cancel</button><button type="button" class="btn btn-sm btn-primary rounded-full" data-doc-save="direction.md">Save Direction</button></div></div></div>`);
-        } else {
-          leftCol.push(`<section><div class="sec-h"><h4>Direction</h4>${isLive ? `<button type="button" class="btn btn-sm rounded-full" data-doc-edit="direction.md">Edit</button>` : ""}</div><div class="am-card am-pad md">${mdBlock(look.dirText) || `<p class="st-desc">No direction set yet.</p>`}</div></section>`);
-        }
-
+        leftCol.push(state.studio.editingDoc === "direction.md" ? docEditor("direction.md", look.dirText, "direction") : docView("direction.md", "Direction", look.dirText, "No direction set yet."));
         const activeTasks = [
           ...(look.doing || []).map((t) => ({ ...t, project: p.name, status: "doing", stale: stale.has(t.id) })),
           ...(look.open || []).map((t) => ({ ...t, project: p.name, status: "open", stale: false })),
         ];
-        leftCol.push(`<section><div class="sec-h"><h4>Tasks <span class="num">${activeTasks.length}</span></h4><button type="button" class="btn btn-sm rounded-full" data-ws-tab="tasks">All →</button></div>
-          <div class="am-card">
-            ${isLive ? `<form class="todo-add flex items-center gap-2 border-b border-base-content/10 bg-base-200 px-3.5 py-2.5" id="sh-add-task"><input class="input input-ghost input-sm min-w-0 flex-1 text-[13.5px] focus:bg-transparent" id="sh-task-raw" type="text" placeholder="+ Add a task (e.g. fix auth @claude #bug)…" autocomplete="off"><button type="submit" class="btn btn-sm btn-primary rounded-full">Add</button></form>` : ""}
-            ${activeTasks.length ? activeTasks.map((t) => taskRowHTML(t, false, workMap)).join("") : `<div class="am-pad st-desc">All clear — no open tasks.</div>`}
+        leftCol.push(`<section>${secH(`Tasks <span class="num">${activeTasks.length}</span>`, `<button type="button" class="btn btn-xs btn-ghost" data-ws-tab="tasks">All →</button>`)}
+          <div class="${CARD}">
+            ${addForm("sh-add-task", "sh-task-raw", "+ Add a task (e.g. fix auth @claude #bug)…", "Add", true)}
+            ${activeTasks.length ? taskList(activeTasks.map((t) => taskRowHTML(t, false, workMap)).join("")) : muted("All clear — no open tasks.")}
           </div>
         </section>`);
       } else {
-        leftCol.push(`<div class="am-card am-pad"><p class="md" style="margin:0">${p.desc ? mdInline(p.desc) : "No <code>.lookout/</code> folder yet."}</p><p class="st-desc" style="margin:8px 0 0;white-space:normal">${isLive ? "Click <b>Initialize .lookout/</b> above to add direction, tasks, and shared agent memory." : "Run <code>lookout init</code> in this project."}</p></div>`);
+        leftCol.push(`<div class="${CARD}"><div class="card-body p-4"><p class="md">${p.desc ? mdInline(p.desc) : "No <code>.lookout/</code> folder yet."}</p><p class="text-base-content/60">${isLive ? "Click <b>Initialize .lookout/</b> above to add direction, tasks, and shared agent memory." : "Run <code>lookout init</code> in this project."}</p></div></div>`);
       }
 
       const rightCol = [];
-      rightCol.push(`<div class="stats w-full overflow-hidden rounded-2xl border border-base-content/10 bg-base-100">
-        <div class="stat px-3.5 py-2.5"><div class="stat-title text-[11px]">Git State</div><div class="stat-value text-[13px] font-semibold">${!p.git ? "No git" : (p.dirty ? p.dirty + " uncommitted" : "Clean")}${p.ahead && p.ahead !== "0" ? " · " + esc(p.ahead) + " unpushed" : ""}</div></div>
-        <div class="stat px-3.5 py-2.5"><div class="stat-title text-[11px]">Code TODOs</div><div class="stat-value text-[13px] font-semibold">${p.shortcuts || 0}</div></div>
+      rightCol.push(`<div class="stats stats-vertical sm:stats-horizontal xl:stats-vertical 2xl:stats-horizontal w-full border border-base-content/10 bg-base-100">
+        <div class="stat px-4 py-3"><div class="stat-title">Git state</div><div class="stat-value text-base">${!p.git ? "No git" : (p.dirty ? p.dirty + " uncommitted" : "Clean")}${p.ahead && p.ahead !== "0" ? " · " + esc(p.ahead) + " unpushed" : ""}</div></div>
+        <div class="stat px-4 py-3"><div class="stat-title">Code TODOs</div><div class="stat-value text-base">${p.shortcuts || 0}</div></div>
       </div>`);
       if (p.commits?.length) {
-        rightCol.push(`<section><div class="sec-h"><h4>Recent Commits</h4></div><div class="am-card"><ol class="commits">${p.commits.map((c) => {
-          const [dt, ...rest] = c.split(/\s{2,}/);
-          return `<li><span class="c-date">${esc(dt)}</span><span class="c-msg">${esc(rest.join("  ") || c)}</span></li>`;
-        }).join("")}</ol></div></section>`);
+        rightCol.push(`<section>${secH("Recent commits")}<div class="${CARD}">${logList(p.commits.map((c) => { const [dt, ...rest] = c.split(/\s{2,}/); return [esc(dt), esc(rest.join("  ") || c)]; }))}</div></section>`);
       }
       if (look) {
-        rightCol.push(`<section><div class="sec-h"><h4>Work Log</h4><button type="button" class="btn btn-sm rounded-full" data-ws-tab="brain">Brain →</button></div>
-          <div class="am-card">
-            ${isLive ? `<form class="todo-add flex items-center gap-2 border-b border-base-content/10 bg-base-200 px-3.5 py-2.5" id="sh-add-log"><input class="input input-ghost input-sm min-w-0 flex-1 text-[13.5px] focus:bg-transparent" id="sh-log-text" type="text" placeholder="+ Quick log note…" autocomplete="off"><button type="submit" class="btn btn-sm rounded-full">Log</button></form>` : ""}
-            ${look.log?.length ? `<ol class="log-list">${look.log.slice(-5).reverse().map((e) => `<li><span class="c-date">${esc(e.date)}</span><span class="c-msg">${e.agent ? `<span class="badge badge-sm badge-soft font-semibold badge-primary">@${esc(e.agent)}</span> ` : ""}${mdInline(e.text)}</span></li>`).join("")}</ol>` : `<div class="am-pad st-desc">No log entries yet.</div>`}
+        rightCol.push(`<section>${secH("Work log", `<button type="button" class="btn btn-xs btn-ghost" data-ws-tab="brain">Brain →</button>`)}
+          <div class="${CARD}">
+            ${addForm("sh-add-log", "sh-log-text", "+ Quick log note…", "Log")}
+            ${look.log?.length ? logRows(look.log.slice(-5).reverse(), false) : muted("No log entries yet.")}
           </div>
         </section>`);
       }
       if (sessions.length && !workingSessions.length) {
-        rightCol.push(`<section><div class="sec-h"><h4>Latest Agent Session</h4></div>${window.LookoutSessionHTML ? window.LookoutSessionHTML(sessions[0], false) : ""}</section>`);
+        rightCol.push(`<section>${secH("Latest agent session")}${window.LookoutSessionHTML ? window.LookoutSessionHTML(sessions[0], false) : ""}</section>`);
       }
-
-      bodyHTML = `<div class="ws-grid"><div class="ws-col">${leftCol.join("")}</div><div class="ws-col">${rightCol.join("")}</div></div>`;
+      bodyHTML = grid(leftCol.join(""), rightCol.join(""));
     } else if (tab === "tasks") {
       if (!look) {
-        bodyHTML = `<div class="empty"><h3>No .lookout/ yet</h3><p>Initialize <code>.lookout/</code> to track tasks for ${esc(p.name)}.</p></div>`;
+        bodyHTML = empty("No .lookout/ yet", `Initialize <code>.lookout/</code> to track tasks for ${esc(p.name)}.`);
       } else {
         const stale = new Set(look.stale || []);
-        const mkGroup = (name, arr, status) => arr?.length ? `<section style="margin-bottom:20px"><div class="sec-h"><h4>${name} <span class="num">${arr.length}</span></h4></div><div class="am-card">${arr.map((t) => taskRowHTML({ ...t, project: p.name, status, stale: status === "doing" && stale.has(t.id) }, false, workMap)).join("")}</div></section>` : "";
-        bodyHTML = (isLive ? `<div class="am-card" style="margin-bottom:20px"><form class="todo-add flex items-center gap-2 border-b border-base-content/10 bg-base-200 px-3.5 py-2.5" id="sh-add-task"><input class="input input-ghost input-sm min-w-0 flex-1 text-[13.5px] focus:bg-transparent" id="sh-task-raw" type="text" placeholder='+ Add a task (e.g. "fix auth @claude #bug")…' autocomplete="off"><button type="submit" class="btn btn-sm btn-primary rounded-full">Add Task</button></form></div>` : "")
+        const mkGroup = (name, arr, status) => arr?.length ? `<section class="mb-5">${secH(`${name} <span class="num">${arr.length}</span>`)}<div class="${CARD}">${taskList(arr.map((t) => taskRowHTML({ ...t, project: p.name, status, stale: status === "doing" && stale.has(t.id) }, false, workMap)).join(""))}</div></section>` : "";
+        bodyHTML = (isLive ? `<div class="${CARD} mb-5">${addForm("sh-add-task", "sh-task-raw", '+ Add a task (e.g. "fix auth @claude #bug")…', "Add task", true)}</div>` : "")
           + mkGroup("Doing", look.doing, "doing")
           + mkGroup("Open", look.open, "open")
           + mkGroup("Done", (look.done || []).slice(-12).reverse(), "done")
-          + (!look.doing?.length && !look.open?.length && !look.done?.length ? `<div class="empty"><h3>No tasks yet</h3><p>Add your first task above.</p></div>` : "");
+          + (!look.doing?.length && !look.open?.length && !look.done?.length ? empty("No tasks yet", "Add your first task above.") : "");
       }
     } else if (tab === "brain") {
       if (!look) {
-        bodyHTML = `<div class="empty"><h3>No .lookout/ yet</h3><p>Initialize <code>.lookout/</code> to store memory, structure map, and work log.</p></div>`;
+        bodyHTML = empty("No .lookout/ yet", "Initialize <code>.lookout/</code> to store memory, structure map, and work log.");
       } else {
-        const memBlock = state.studio.editingDoc === "memory.md"
-          ? `<div class="am-card"><div class="flex flex-col gap-2.5 p-3.5"><textarea class="textarea min-h-[180px] w-full resize-y rounded-xl font-mono text-[12.5px] leading-relaxed" id="doc-ta">${esc(look.memory || "")}</textarea><div class="flex justify-end gap-2"><button type="button" class="btn btn-sm rounded-full" data-doc-cancel>Cancel</button><button type="button" class="btn btn-sm btn-primary rounded-full" data-doc-save="memory.md">Save Memory</button></div></div></div>`
-          : `<section><div class="sec-h"><h4>Memory</h4>${isLive ? `<button type="button" class="btn btn-sm rounded-full" data-doc-edit="memory.md">Edit</button>` : ""}</div><div class="am-card am-pad md">${mdBlock(look.memory) || `<p class="st-desc">No memory notes yet.</p>`}</div></section>`;
-        bodyHTML = `<div class="ws-grid">
-          <div class="ws-col">${memBlock}<section><div class="sec-h"><h4>Structure Map</h4></div>${renderStructureMap(look.map)}</section></div>
-          <div class="ws-col"><section><div class="sec-h"><h4>Work Log</h4></div><div class="am-card">${isLive ? `<form class="todo-add flex items-center gap-2 border-b border-base-content/10 bg-base-200 px-3.5 py-2.5" id="sh-add-log"><input class="input input-ghost input-sm min-w-0 flex-1 text-[13.5px] focus:bg-transparent" id="sh-log-text" type="text" placeholder="+ Append log note…" autocomplete="off"><button type="submit" class="btn btn-sm rounded-full">Log</button></form>` : ""}${look.log?.length ? `<ol class="log-list">${look.log.slice().reverse().map((e) => `<li><span class="c-date">${esc(e.date)}${e.time ? " " + esc(e.time) : ""}</span><span class="c-msg">${e.agent ? `<span class="badge badge-sm badge-soft font-semibold badge-primary">@${esc(e.agent)}</span> ` : ""}${e.task ? `<span class="badge badge-sm badge-soft font-semibold">T${e.task}</span> ` : ""}${mdInline(e.text)}</span></li>`).join("")}</ol>` : `<div class="am-pad st-desc">No log entries yet.</div>`}</div></section></div>
-        </div>`;
+        const memBlock = state.studio.editingDoc === "memory.md" ? docEditor("memory.md", look.memory, "memory") : docView("memory.md", "Memory", look.memory, "No memory notes yet.");
+        bodyHTML = grid(
+          `${memBlock}<section>${secH("Structure map")}${renderStructureMap(look.map)}</section>`,
+          `<section>${secH("Work log")}<div class="${CARD}">${addForm("sh-add-log", "sh-log-text", "+ Append log note…", "Log")}${look.log?.length ? logRows(look.log.slice().reverse(), true) : muted("No log entries yet.")}</div></section>`);
       }
     } else if (tab === "sessions") {
       bodyHTML = sessions.length
-        ? `<div class="sess-list">${sessions.map((s) => window.LookoutSessionHTML ? window.LookoutSessionHTML(s, true) : "").join("")}</div>`
-        : `<div class="empty"><h3>No recent sessions</h3><p>Agent sessions for ${esc(p.name)} from the last 24 hours appear here.</p></div>`;
+        ? `<div class="flex flex-col gap-3">${sessions.map((s) => window.LookoutSessionHTML ? window.LookoutSessionHTML(s, true) : "").join("")}</div>`
+        : empty("No recent sessions", `Agent sessions for ${esc(p.name)} from the last 24 hours appear here.`);
     }
 
     rerender(canvas, p.name + "|" + tab + "|" + (state.studio.editingDoc || ""), headerHTML + bodyHTML);
   }
 
   function renderStudio() {
-    const root = $("#v-studio");
-    root.classList.toggle("st-collapsed", state.studio.collapsed);
-    root.classList.toggle("mobile-detail", state.studio.mobileDetail);
     const workMap = workingByProject();
-    if (!state.studio.selected && state.projects.length && window.innerWidth >= 860) {
+    if (!state.studio.selected && state.projects.length && window.innerWidth >= 1024) {
       const firstWork = [...workMap.keys()][0];
       state.studio.selected = firstWork || state.projects[0].name;
     }
-    renderStudioList(workMap);
     renderStudioCanvas(workMap);
   }
 
@@ -521,46 +490,33 @@
     else if (g.sort === "dirty") list = [...list].sort((a, b) => (b.dirty - a.dirty) || (b.mtime - a.mtime));
 
     root.innerHTML = `
-      <div class="page-head">
-        <div>
-          <h1>Projects</h1>
-          <p class="page-prose">${state.projects.length} repositories · ${workN ? `${workN} agent${workN > 1 ? "s" : ""} active` : "all quiet"} · ${attN} need attention</p>
-        </div>
+      ${pageHead("Projects", `${state.projects.length} repositories · ${workN ? `${workN} agent${workN > 1 ? "s" : ""} active` : "all quiet"} · ${attN} need attention`)}
+      <div class="mb-5 flex flex-wrap items-center gap-2">
+        ${pills("data-g-bucket", [["", "All"], ...BUCKETS.map((b) => [b, b]), ...(attN ? [["att", "Attention"]] : [])], g.bucket)}
+        ${pills("data-g-stack", [["", "All stacks"], ...stacks.slice(0, 7).map((s) => [s, s])], g.stack)}
+        <button type="button" class="btn btn-xs${g.lookOnly ? " btn-active btn-primary" : ""}" data-g-look aria-pressed="${g.lookOnly}">.lookout/ only</button>
+        <div class="ml-auto">${pills("data-g-sort", [["recent", "Recent"], ["name", "A–Z"], ["dirty", "Dirty"]], g.sort)}</div>
       </div>
-      <div class="pill-bar">
-        <div class="pill-group">
-          <button type="button" class="pill-btn" data-g-bucket="" aria-pressed="${g.bucket === ""}">All</button>
-          ${BUCKETS.map((b) => `<button type="button" class="pill-btn" data-g-bucket="${b}" aria-pressed="${g.bucket === b}">${b}</button>`).join("")}
-          ${attN ? `<button type="button" class="pill-btn" data-g-bucket="att" aria-pressed="${g.bucket === "att"}">Attention</button>` : ""}
-        </div>
-        <div class="pill-group">
-          <button type="button" class="pill-btn" data-g-stack="" aria-pressed="${g.stack === ""}">All stacks</button>
-          ${stacks.slice(0, 7).map((st) => `<button type="button" class="pill-btn" data-g-stack="${esc(st)}" aria-pressed="${g.stack === st}">${esc(st)}</button>`).join("")}
-        </div>
-        <button type="button" class="pill-btn" data-g-look aria-pressed="${g.lookOnly}">.lookout/ only</button>
-        <div class="pill-group" style="margin-left:auto">
-          ${[["recent", "Recent"], ["name", "A–Z"], ["dirty", "Dirty"]].map(([k, lbl]) => `<button type="button" class="pill-btn" data-g-sort="${k}" aria-pressed="${g.sort === k}">${lbl}</button>`).join("")}
-        </div>
-      </div>
-      ${list.length ? `<div class="bento-grid">${list.map((p) => {
-        const scale = projectColor(p);
+      ${list.length ? `<div class="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-4">${list.map((p) => {
         const ws = workMap.get(p.name);
         const cur = ws?.[0]?.actions?.[ws[0].actions.length - 1]?.a;
         const sub = p.look?.direction || p.desc || p.last || "No description yet";
         const doingN = p.look?.doing?.length || 0, openN = p.look?.open?.length || 0;
-        return `<button type="button" class="bento-card card card-border bg-base-100 ${scale}" data-open-proj="${esc(p.name)}">
-          <div class="bento-top">
-            <span class="bento-name"><span class="${ws ? "p-dot live" : "p-dot"}"></span>${esc(p.name)}</span>
-            ${p.stack?.length ? `<span class="am-pill badge badge-sm">${esc(p.stack[0])}</span>` : ""}
-          </div>
-          <div class="bento-desc">${esc(sub)}</div>
-          ${ws ? `<div class="bento-live">● ${esc(ws[0].agent)}: ${esc(cur || "working")}</div>` : ""}
-          <div class="bento-foot">
-            <span>${p.git && p.branch ? `<code>${esc(p.branch)}</code> · ` : ""}${ago(p.mtime)} ago</span>
-            <span>${p.dirty > 0 ? `<span class="badge badge-sm badge-soft font-semibold badge-warning">${p.dirty} dirty</span>` : (doingN || openN ? `<span class="badge badge-sm badge-soft font-semibold badge-primary">${doingN ? doingN + " doing · " : ""}${openN} open</span>` : "")}</span>
+        return `<button type="button" class="card card-border bg-base-100 text-left transition hover:-translate-y-0.5 hover:shadow-lg ${projectColor(p)}" data-open-proj="${esc(p.name)}">
+          <div class="card-body gap-2.5 p-5">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="card-title min-w-0 text-base">${dot(!!ws)}<span class="truncate">${esc(p.name)}</span></h2>
+              ${p.stack?.length ? `<span class="badge badge-sm border-(--p-bd) bg-(--p-bg) font-semibold text-(--p-fg)">${esc(p.stack[0])}</span>` : ""}
+            </div>
+            <p class="line-clamp-2 min-h-[2.9em] text-[13.5px] text-base-content/70">${esc(sub)}</p>
+            ${ws ? `<div class="badge badge-soft badge-success h-auto max-w-full justify-start truncate py-1 font-mono text-[11.5px]">● ${esc(ws[0].agent)}: ${esc(cur || "working")}</div>` : ""}
+            <div class="card-actions mt-auto items-center justify-between pt-1 text-xs text-base-content/50">
+              <span>${p.git && p.branch ? `<code>${esc(p.branch)}</code> · ` : ""}${ago(p.mtime)} ago</span>
+              ${p.dirty > 0 ? `<span class="badge badge-sm badge-soft badge-warning">${p.dirty} dirty</span>` : (doingN || openN ? `<span class="badge badge-sm badge-soft badge-primary">${doingN ? doingN + " doing · " : ""}${openN} open</span>` : "")}
+            </div>
           </div>
         </button>`;
-      }).join("")}</div>` : `<div class="empty"><h3>No matching projects</h3><p>Try clearing a filter pill above.</p></div>`}`;
+      }).join("")}</div>` : empty("No matching projects", "Try clearing a filter above.")}`;
   }
 
   function renderTasksView() {
@@ -586,27 +542,23 @@
       byProj.get(t.project).push(t);
     }
     const workMap = workingByProject();
+    const nProj = new Set(all.filter((t) => t.status !== "done").map((t) => t.project)).size;
 
-    rerender(root, "tasks", `<div class="mx-auto max-w-[780px]">
-      <div class="page-head"><div><h1>Tasks</h1><p class="page-prose">${all.filter((t) => t.status === "doing").length} in progress · ${all.filter((t) => t.status === "open").length} open${(() => { const n = new Set(all.filter((t) => t.status !== "done").map((t) => t.project)).size; return n ? ` across ${n} project${n > 1 ? "s" : ""}` : ""; })()}</p></div></div>
-      <div class="pill-bar">
-        <div class="pill-group">
-          ${[["active", "Active"], ["doing", "Doing"], ["stale", "Stale"], ["open", "Open"], ["done", "Done"]].map(([k, lbl]) => `<button type="button" class="pill-btn" data-tf-status="${k}" aria-pressed="${tf.status === k}">${lbl}</button>`).join("")}
-        </div>
-        ${owners.length ? `<div class="pill-group">
-          <button type="button" class="pill-btn" data-tf-owner="" aria-pressed="${tf.owner === ""}">Everyone</button>
-          ${owners.map((o) => `<button type="button" class="pill-btn" data-tf-owner="${esc(o)}" aria-pressed="${tf.owner === o}">@${esc(o)}</button>`).join("")}
-        </div>` : ""}
+    rerender(root, "tasks", `<div class="mx-auto max-w-3xl">
+      ${pageHead("Tasks", `${all.filter((t) => t.status === "doing").length} in progress · ${all.filter((t) => t.status === "open").length} open${nProj ? ` across ${nProj} project${nProj > 1 ? "s" : ""}` : ""}`)}
+      <div class="mb-5 flex flex-wrap items-center gap-2">
+        ${pills("data-tf-status", [["active", "Active"], ["doing", "Doing"], ["stale", "Stale"], ["open", "Open"], ["done", "Done"]], tf.status)}
+        ${owners.length ? pills("data-tf-owner", [["", "Everyone"], ...owners.map((o) => [o, "@" + o])], tf.owner) : ""}
       </div>
-      ${isLive && lookProjects.length ? `<div class="am-card" style="margin-bottom:20px"><form class="todo-add flex items-center gap-2 border-b border-base-content/10 bg-base-200 px-3.5 py-2.5" id="global-add-task">
-        <select class="select select-ghost select-sm w-auto max-w-[40%] font-semibold text-primary" id="gat-proj" aria-label="Project">${lookProjects.map((n) => `<option value="${esc(n)}"${tf.project === n ? " selected" : ""}>${esc(n)}</option>`).join("")}</select>
-        <input class="input input-ghost input-sm min-w-0 flex-1 text-[13.5px] focus:bg-transparent" id="gat-raw" type="text" placeholder='+ Add a task (e.g. "polish sidebar @claude #ui")…' autocomplete="off">
-        <button type="submit" class="btn btn-sm btn-primary rounded-full">Add</button>
-      </form></div>` : ""}
-      ${filtered.length === 0 ? `<div class="empty"><h3>No tasks match</h3><p>${lookProjects.length ? "Try switching status or owner pills." : "Initialize <code>.lookout/</code> in a project to track tasks here."}</p></div>`
+      ${isLive && lookProjects.length ? `<form class="join mb-5 w-full" id="global-add-task">
+        <select class="select join-item w-auto max-w-[40%] font-semibold" id="gat-proj" aria-label="Project">${lookProjects.map((n) => `<option value="${esc(n)}"${tf.project === n ? " selected" : ""}>${esc(n)}</option>`).join("")}</select>
+        <input class="input join-item min-w-0 flex-1" id="gat-raw" type="text" placeholder='+ Add a task (e.g. "polish sidebar @claude #ui")…' autocomplete="off">
+        <button type="submit" class="btn btn-primary join-item">Add</button>
+      </form>` : ""}
+      ${filtered.length === 0 ? empty("No tasks match", lookProjects.length ? "Try switching the status or owner filter." : "Initialize <code>.lookout/</code> in a project to track tasks here.")
         : [...byProj.entries()].map(([proj, ts]) => `<section class="mb-5">
-            <div class="flex items-center justify-between px-1.5 pb-2"><button type="button" class="inline-flex cursor-pointer items-center gap-2 text-[13.5px] font-bold hover:text-primary" data-open-proj="${esc(proj)}">${esc(proj)} <span class="num font-medium text-base-content/50">${ts.length}</span></button></div>
-            <div class="am-card">${ts.map((t) => taskRowHTML(t, false, workMap)).join("")}</div>
+            <div class="flex items-center justify-between px-1.5 pb-2"><button type="button" class="link link-hover inline-flex items-center gap-2 font-bold" data-open-proj="${esc(proj)}">${esc(proj)} <span class="num font-medium text-base-content/50">${ts.length}</span></button></div>
+            <div class="${CARD}">${taskList(ts.map((t) => taskRowHTML(t, false, workMap)).join(""))}</div>
           </section>`).join("")}
     </div>`);
   }
@@ -615,16 +567,37 @@
     if (!$("#" + "v-" + view)) view = "studio";
     state.view = view;
     $$(".view").forEach((s) => { s.hidden = s.id !== "v-" + view; });
-    $$(".rail-nav a[data-v]").forEach((a) => a.dataset.v === view ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+    $$("#nav-menu a[data-v]").forEach((a) => {
+      const on = a.dataset.v === view;
+      a.classList.toggle("menu-active", on);
+      on ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
+    });
+    $("#nav-drawer").checked = false;
     renderAll();
     dispatchEvent(new CustomEvent("view", { detail: view }));
   }
 
   function renderAll() {
     updateRailBadges();
+    renderStudioList(workingByProject());
+    renderCrumbs();
     if (state.view === "studio") renderStudio();
     else if (state.view === "projects") renderProjectsGallery();
     else if (state.view === "tasks") renderTasksView();
+  }
+
+  function toggleSidebar() {
+    if (matchMedia("(min-width: 1024px)").matches) {
+      state.studio.collapsed = !state.studio.collapsed;
+      localStorage.setItem("lookout-st-col", state.studio.collapsed ? "1" : "0");
+      applyCollapsed();
+    } else {
+      $("#nav-drawer").checked = !$("#nav-drawer").checked;
+    }
+  }
+  function applyCollapsed() {
+    $("#drawer").classList.toggle("lg:drawer-open", !state.studio.collapsed);
+    document.body.classList.toggle("nav-collapsed", state.studio.collapsed);
   }
 
   function setProjects(payload) {
@@ -645,11 +618,10 @@
     state.studio.selected = name;
     state.studio.tab = tab === "overview" ? "workspace" : tab;
     state.studio.editingDoc = null;
-    state.studio.mobileDetail = true;
     const targetHash = "p/" + encodeURIComponent(name) + (state.studio.tab !== "workspace" ? "/" + state.studio.tab : "");
     if (decodeURIComponent(location.hash.slice(1)) !== targetHash) location.hash = targetHash;
     if (state.view !== "studio") showView("studio");
-    else renderStudio();
+    else { $("#nav-drawer").checked = false; renderAll(); }
   }
 
   function cmdkItems(query) {
@@ -681,7 +653,7 @@
       if (termsUp && window.LookoutTerm?.hasTabs?.()) items.push({ tag: "Terminal", label: "Toggle Terminal Dock", sub: "Dock", act: () => window.LookoutTerm.toggleDock() });
       items.push({ tag: "Action", label: "Rescan all projects", sub: "API", act: () => $("#rescan-btn")?.click() });
     }
-    items.push({ tag: "Theme", label: "Toggle Light / Dark", sub: currentTheme(), act: () => applyTheme(currentTheme() === "dark" ? "light" : "dark") });
+    items.push({ tag: "Theme", label: "Toggle light / dark", sub: currentTheme(), act: () => applyTheme(currentTheme() === "dark" ? "light" : "dark") });
     if (!q) return items.slice(0, 14);
     return items.filter((i) => (i.tag + " " + i.label + " " + i.sub).toLowerCase().includes(q)).slice(0, 18);
   }
@@ -690,7 +662,7 @@
     const list = cmdkItems($("#cmdk-q").value);
     state.cmdkIdx = Math.max(0, Math.min(state.cmdkIdx, list.length - 1));
     $("#cmdk-list").innerHTML = list.length ? list.map((it, i) =>
-      `<li><button type="button" class="${i === state.cmdkIdx ? "cmdk-item menu-active" : "cmdk-item"}" data-cmdk-idx="${i}"><span class="cmdk-tag">${esc(it.tag)}</span><span>${esc(it.label)}</span><span class="cmdk-sub">${esc(it.sub)}</span></button></li>`
+      `<li><button type="button" class="${i === state.cmdkIdx ? "menu-active " : ""}flex w-full items-center gap-2.5" data-cmdk-idx="${i}"><span class="badge badge-sm badge-soft shrink-0">${esc(it.tag)}</span><span class="truncate">${esc(it.label)}</span><span class="ml-auto max-w-[180px] truncate text-xs opacity-60">${esc(it.sub)}</span></button></li>`
     ).join("") : `<li class="menu-disabled"><span>No matching commands.</span></li>`;
     $("#cmdk-list")._items = list;
   }
@@ -704,10 +676,8 @@
       const [name, tab] = h.slice(2).split("/");
       state.studio.selected = name;
       state.studio.tab = tab || "workspace";
-      state.studio.mobileDetail = true;
       showView("studio");
     } else {
-      state.studio.mobileDetail = false;
       showView(h || "studio");
     }
   }
@@ -726,13 +696,7 @@
     const wsTab = e.target.closest("[data-ws-tab]");
     if (wsTab) { openProject(state.studio.selected, wsTab.dataset.wsTab); return; }
 
-    if (e.target.closest("#ws-back")) { location.hash = "studio"; return; }
-    if (e.target.closest("#st-collapse") || e.target.closest("#st-expand")) {
-      state.studio.collapsed = !state.studio.collapsed;
-      localStorage.setItem("lookout-st-col", state.studio.collapsed ? "1" : "0");
-      renderStudio();
-      return;
-    }
+    if (e.target.closest("#nav-toggle")) { toggleSidebar(); return; }
 
     const stPill = e.target.closest("[data-st-pill]");
     if (stPill) { state.studio.pill = stPill.dataset.stPill; renderStudioList(workingByProject()); return; }
@@ -750,11 +714,6 @@
     const tfo = e.target.closest("[data-tf-owner]");
     if (tfo) { state.taskFilter.owner = tfo.dataset.tfOwner; renderTasksView(); return; }
 
-    if (e.target.closest("#theme-btn")) {
-      const cur = localStorage.getItem("lookout-theme") || "auto";
-      applyTheme(cur === "auto" ? "light" : cur === "light" ? "dark" : "auto");
-      return;
-    }
     if (e.target.closest("#cmdk-btn")) { openCmdk(); return; }
     if (e.target.closest("[data-cmdk-close]")) { closeCmdk(); return; }
     const cItem = e.target.closest("[data-cmdk-idx]");
@@ -828,7 +787,7 @@
     if (e.target.id === "cmdk-q") { state.cmdkIdx = 0; renderCmdk(); }
     if (e.target.id === "map-q") {
       state.studio.mapFilter = e.target.value;
-      const box = e.target.closest(".am-card");
+      const box = e.target.closest("[data-map]");
       const p = state.projects.find((x) => x.name === state.studio.selected);
       if (box && p?.look?.map) {
         box.outerHTML = renderStructureMap(p.look.map);
@@ -869,9 +828,7 @@
     if (e.key === "k" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); $("#cmdk").hidden ? openCmdk() : closeCmdk(); return; }
     if (e.key === "b" && (e.metaKey || e.ctrlKey)) {
       e.preventDefault();
-      state.studio.collapsed = !state.studio.collapsed;
-      localStorage.setItem("lookout-st-col", state.studio.collapsed ? "1" : "0");
-      renderStudio();
+      toggleSidebar();
       return;
     }
     if (!$("#cmdk").hidden) {
@@ -887,25 +844,25 @@
 
     const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) || document.activeElement.closest(".xterm");
     if (typing) return;
-    if (e.key === "/") { e.preventDefault(); $("#st-q")?.focus(); $("#st-q")?.select(); return; }
+    if (e.key === "/") { e.preventDefault(); if (!matchMedia("(min-width: 1024px)").matches) $("#nav-drawer").checked = true; $("#st-q")?.focus(); $("#st-q")?.select(); return; }
     if (e.key === "1") { location.hash = "studio"; return; }
     if (e.key === "2") { location.hash = "projects"; return; }
     if (e.key === "3") { location.hash = "tasks"; return; }
-    if (e.key === "4" && $(".rail a[data-v='agents']")) { location.hash = "agents"; return; }
-    if (e.key === "5") { const tv = $$(".rail a[data-v]")[4]; if (tv) location.hash = tv.dataset.v; return; }
+    if (e.key === "4" && $("#nav-menu a[data-v='agents']")) { location.hash = "agents"; return; }
+    if (e.key === "5") { const tv = $("#nav-menu a[data-v='terms']"); if (tv) location.hash = tv.dataset.v; return; }
     if (state.view === "studio" && (e.key === "j" || e.key === "k" || e.key === "ArrowDown" || e.key === "ArrowUp")) {
-      const rows = $$("#st-items [data-select-proj]:not(.live-card)");
+      const rows = $$("#st-items [data-select-proj]:not([data-live])");
       if (!rows.length) return;
       e.preventDefault();
       const idx = rows.findIndex((r) => r.dataset.selectProj === state.studio.selected);
       const next = (e.key === "j" || e.key === "ArrowDown") ? Math.min(rows.length - 1, idx + 1) : Math.max(0, idx - 1);
       openProject(rows[next].dataset.selectProj, state.studio.tab);
-      rows[next].scrollIntoView({ block: "nearest" });
+      $("#st-items .menu-active:not([data-live])")?.scrollIntoView({ block: "nearest" });
     }
   });
 
   window.Lookout = {
-    esc, mdInline, mdBlock, ago, fmtK, toast, api, isLive, currentTheme,
+    esc, mdInline, mdBlock, ago, fmtK, toast, api, isLive, currentTheme, pills, empty, secH, pageHead,
     getProjects: () => state.projects,
     getQuery: () => state.studio.q,
     setProjects,
@@ -913,7 +870,9 @@
     openProject,
   };
 
-  applyTheme(localStorage.getItem("lookout-theme") || "auto");
+  document.addEventListener("change", (e) => { if (e.target.name === "theme") applyTheme(e.target.value); });
+  applyTheme(localStorage.getItem("lookout-theme") || "");
+  applyCollapsed();
   addEventListener("hashchange", route);
   route();
 })();

@@ -25,20 +25,20 @@ var (
 )
 
 // agentsView is the live agents screen; termsView is included only when termd is configured.
-const agentsView = `<section class="view view-page" id="v-agents" aria-label="Agents" hidden><div id="sessions"><div class="skeleton mb-2.5 h-[82px] rounded-2xl"></div><div class="skeleton mb-2.5 h-[82px] rounded-2xl"></div><div class="skeleton mb-2.5 h-[82px] rounded-2xl"></div></div></section>`
+const agentsView = `<section class="view mx-auto w-full max-w-6xl p-4 lg:p-8" id="v-agents" aria-label="Agents" hidden><div id="sessions"><div class="skeleton mb-2.5 h-[82px] rounded-2xl"></div><div class="skeleton mb-2.5 h-[82px] rounded-2xl"></div><div class="skeleton mb-2.5 h-[82px] rounded-2xl"></div></div></section>`
 
 func termsView() string {
-	return `<section class="view view-page" id="v-terms" aria-label="Terminals" hidden>
-<div class="mb-4 flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-base-content/10 bg-base-100 px-4 py-3 shadow-xs" id="term-launch" hidden>
-<label class="flex items-center gap-2 text-[12.5px] font-semibold text-base-content/70"><span>Project</span><select class="select select-sm w-auto rounded-full" id="term-proj" aria-label="Project for new terminal"></select></label>
+	return `<section class="view mx-auto w-full max-w-6xl p-4 lg:p-8" id="v-terms" aria-label="Terminals" hidden>
+<div class="card card-border mb-4 flex-row flex-wrap items-center justify-between gap-2.5 bg-base-100 px-4 py-3" id="term-launch" hidden>
+<label class="flex items-center gap-2 text-[12.5px] font-semibold text-base-content/70"><span>Project</span><select class="select select-sm w-auto" id="term-proj" aria-label="Project for new terminal"></select></label>
 <div class="flex flex-wrap gap-1.5">
-<button type="button" class="btn btn-sm rounded-full" data-tc="shell">` + icon("terminal", "") + `<span>Terminal</span></button>
-<button type="button" class="btn btn-sm rounded-full" data-tc="claude">` + icon("sparkles", "") + `<span>Claude</span></button>
-<button type="button" class="btn btn-sm rounded-full" data-tc="agy">` + icon("robot", "") + `<span>Agy</span></button>
+<button type="button" class="btn btn-sm" data-tc="shell">` + icon("terminal", "") + `<span>Terminal</span></button>
+<button type="button" class="btn btn-sm" data-tc="claude">` + icon("sparkles", "") + `<span>Claude</span></button>
+<button type="button" class="btn btn-sm" data-tc="agy">` + icon("robot", "") + `<span>Agy</span></button>
 </div></div>
-<div class="empty" id="tdown" hidden>` + icon("plugs", "") + `<h3>Terminal tabs are off</h3><p>They need the optional <code>termd</code> daemon running on <code>-termd</code>.</p></div>
-<div class="empty" id="tnone">` + icon("terminal", "") + `<h3>No terminals open</h3><p>Pick a project above or open any project inspector to start a terminal, claude, or agy tab.</p></div>
-<div id="tp" hidden role="region" aria-label="Terminals"><div id="tp-head"><div id="tabs" role="tablist"></div><div class="tp-controls" id="tp-controls"></div></div><div id="tx"></div></div></section>`
+<div class="flex flex-col items-center gap-1.5 px-5 py-14 text-center text-base-content/70 [&_.ic]:text-3xl [&_h3]:text-lg [&_h3]:font-bold [&_h3]:text-base-content [&_p]:max-w-[44ch]" id="tdown" hidden>` + icon("plugs", "") + `<h3>Terminal tabs are off</h3><p>They need the optional <code>termd</code> daemon running on <code>-termd</code>.</p></div>
+<div class="flex flex-col items-center gap-1.5 px-5 py-14 text-center text-base-content/70 [&_.ic]:text-3xl [&_h3]:text-lg [&_h3]:font-bold [&_h3]:text-base-content [&_p]:max-w-[44ch]" id="tnone">` + icon("terminal", "") + `<h3>No terminals open</h3><p>Pick a project above or open any project inspector to start a terminal, claude, or agy tab.</p></div>
+<div id="tp" class="card card-border grid h-[calc(100dvh-220px)] min-h-[340px] grid-rows-[auto_1fr] overflow-hidden bg-base-100" hidden role="region" aria-label="Terminals"><div class="flex items-center justify-between gap-2 border-b border-base-content/10 bg-base-200 px-2 py-1.5"><div id="tabs" class="tabs tabs-box tabs-sm min-w-0 flex-1 flex-nowrap overflow-x-auto bg-transparent p-0" role="tablist"></div><div class="flex shrink-0 items-center gap-1" id="tp-controls"></div></div><div id="tx" class="min-h-0 py-2 pl-3"></div></div></section>`
 }
 
 const xterm = `<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/css/xterm.css" integrity="sha384-8Xk9wy/gzEDUKrXtrmCFa2bBuK3BpjpDuL/p0SeKQX19Khl/M+lHOgD/CyYf7efP" crossorigin="anonymous">

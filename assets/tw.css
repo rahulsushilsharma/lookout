@@ -2,242 +2,45 @@
 @source "../*.go";
 @source "./*.js";
 @plugin "daisyui" {
-  themes: false;
-}
-/* Themes keep lookout's warm neutrals + sky accent. */
-@plugin "daisyui/theme" {
-  name: "light"; default: true; color-scheme: light;
-  --color-base-100: #ffffff; --color-base-200: #fafaf9; --color-base-300: #f4f3f1; --color-base-content: #171717;
-  --color-primary: #11a8ff; --color-primary-content: #ffffff;
-  --color-neutral: #57534e; --color-neutral-content: #fafaf9;
-  --color-success: #22c55e; --color-warning: #f59e0b; --color-error: #dc2626;
-  --radius-box: 0.9rem; --radius-field: 0.6rem; --radius-selector: 1rem;
-}
-@plugin "daisyui/theme" {
-  name: "dark"; prefersdark: true; color-scheme: dark;
-  --color-base-100: #1e1e1c; --color-base-200: #141413; --color-base-300: #262624; --color-base-content: #f5f5f4;
-  --color-primary: #38bdf8; --color-primary-content: #0c0a09;
-  --color-neutral: #a8a29e; --color-neutral-content: #141413;
-  --color-success: #4ade80; --color-warning: #fbbf24; --color-error: #f87171;
-  --radius-box: 0.9rem; --radius-field: 0.6rem; --radius-selector: 1rem;
+  themes: light --default, dark --prefersdark, nord, dim, cupcake, business, sunset;
 }
 
-/* Base: what style.css used to set on bare elements. */
 @layer base {
-  body { @apply bg-base-200 text-sm leading-normal tracking-[-.011em] text-base-content antialiased; font-family: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; }
+  body { @apply text-sm antialiased; }
   .num, kbd { font-variant-numeric: tabular-nums; }
-  code { @apply rounded-md bg-base-300 px-1.5 py-0.5 font-mono text-[.88em] text-base-content/70; }
-  :focus-visible { @apply rounded-lg outline-[2.5px] outline-offset-2 outline-primary/55; }
-  button { cursor: pointer; }
-  a { @apply text-primary no-underline; }
+  code { @apply rounded-md bg-base-200 px-1.5 py-0.5 font-mono text-[.88em] text-base-content/70; }
   i.ic { @apply inline-flex shrink-0 items-center justify-center leading-none; }
-  i.ic svg { @apply block size-[1em]; }
-  main { @apply min-h-dvh outline-0 max-[859px]:pb-[84px] min-[860px]:pl-[62px]; }
+  i.ic svg { @apply block size-[1.15em]; }
 }
 
-/* Project palettes: projectColor() in app.js picks one per project. */
-.am-sky{--p-bg:#e0f2fe;--p-bd:#7dd3fc;--p-fg:#0369a1;--p-dot:#0ea5e9}
-.am-mint{--p-bg:#dcfce7;--p-bd:#86efac;--p-fg:#15803d;--p-dot:#22c55e}
-.am-rose{--p-bg:#ffe4e6;--p-bd:#fda4af;--p-fg:#be123c;--p-dot:#f43f5e}
-.am-amber{--p-bg:#fef3c7;--p-bd:#fcd34d;--p-fg:#b45309;--p-dot:#f59e0b}
-.am-violet{--p-bg:#ede9fe;--p-bd:#c4b5fd;--p-fg:#6d28d9;--p-dot:#8b5cf6}
-.am-teal{--p-bg:#ccfbf1;--p-bd:#5eead4;--p-fg:#0f766e;--p-dot:#14b8a6}
-.am-indigo{--p-bg:#e0e7ff;--p-bd:#a5b4fc;--p-fg:#4338ca;--p-dot:#6366f1}
-.am-coral{--p-bg:#ffedd5;--p-bd:#fdba74;--p-fg:#c2410c;--p-dot:#f97316}
-.am-lime{--p-bg:#ecfccb;--p-bd:#bef264;--p-fg:#4d7c0f;--p-dot:#84cc16}
-.am-pink{--p-bg:#fae8ff;--p-bd:#f0abfc;--p-fg:#a21caf;--p-dot:#d946ef}
-html[data-theme="dark"] {
-  & .am-sky{--p-bg:rgba(14,165,233,.15);--p-bd:rgba(56,189,248,.35);--p-fg:#7dd3fc}
-  & .am-mint{--p-bg:rgba(34,197,94,.15);--p-bd:rgba(74,222,128,.35);--p-fg:#86efac}
-  & .am-rose{--p-bg:rgba(244,63,94,.15);--p-bd:rgba(251,113,133,.35);--p-fg:#fda4af}
-  & .am-amber{--p-bg:rgba(245,158,11,.15);--p-bd:rgba(251,191,36,.35);--p-fg:#fcd34d}
-  & .am-violet{--p-bg:rgba(139,92,246,.15);--p-bd:rgba(167,139,250,.35);--p-fg:#c4b5fd}
-  & .am-teal{--p-bg:rgba(20,184,166,.15);--p-bd:rgba(94,234,212,.35);--p-fg:#5eead4}
-  & .am-indigo{--p-bg:rgba(99,102,241,.15);--p-bd:rgba(129,140,248,.35);--p-fg:#a5b4fc}
-  & .am-coral{--p-bg:rgba(249,115,22,.15);--p-bd:rgba(251,146,60,.35);--p-fg:#fdba74}
-  & .am-lime{--p-bg:rgba(132,204,22,.15);--p-bd:rgba(163,230,53,.35);--p-fg:#bef264}
-  & .am-pink{--p-bg:rgba(217,70,239,.15);--p-bd:rgba(232,121,249,.35);--p-fg:#f0abfc}
+/* Project palettes: projectColor() in app.js picks one per project; tints derive from the active theme. */
+.am-sky{--p-dot:#0ea5e9} .am-mint{--p-dot:#22c55e} .am-rose{--p-dot:#f43f5e} .am-amber{--p-dot:#f59e0b} .am-violet{--p-dot:#8b5cf6}
+.am-teal{--p-dot:#14b8a6} .am-indigo{--p-dot:#6366f1} .am-coral{--p-dot:#f97316} .am-lime{--p-dot:#84cc16} .am-pink{--p-dot:#d946ef}
+:is(.am-sky,.am-mint,.am-rose,.am-amber,.am-violet,.am-teal,.am-indigo,.am-coral,.am-lime,.am-pink) {
+  --p-bg: color-mix(in oklab, var(--p-dot) 14%, var(--color-base-100));
+  --p-bd: color-mix(in oklab, var(--p-dot) 40%, var(--color-base-100));
+  --p-fg: color-mix(in oklab, var(--p-dot) 70%, var(--color-base-content));
 }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
-  & .am-sky{--p-bg:rgba(14,165,233,.15);--p-bd:rgba(56,189,248,.35);--p-fg:#7dd3fc}
-  & .am-mint{--p-bg:rgba(34,197,94,.15);--p-bd:rgba(74,222,128,.35);--p-fg:#86efac}
-  & .am-rose{--p-bg:rgba(244,63,94,.15);--p-bd:rgba(251,113,133,.35);--p-fg:#fda4af}
-  & .am-amber{--p-bg:rgba(245,158,11,.15);--p-bd:rgba(251,191,36,.35);--p-fg:#fcd34d}
-  & .am-violet{--p-bg:rgba(139,92,246,.15);--p-bd:rgba(167,139,250,.35);--p-fg:#c4b5fd}
-  & .am-teal{--p-bg:rgba(20,184,166,.15);--p-bd:rgba(94,234,212,.35);--p-fg:#5eead4}
-  & .am-indigo{--p-bg:rgba(99,102,241,.15);--p-bd:rgba(129,140,248,.35);--p-fg:#a5b4fc}
-  & .am-coral{--p-bg:rgba(249,115,22,.15);--p-bd:rgba(251,146,60,.35);--p-fg:#fdba74}
-  & .am-lime{--p-bg:rgba(132,204,22,.15);--p-bd:rgba(163,230,53,.35);--p-fg:#bef264}
-  & .am-pink{--p-bg:rgba(217,70,239,.15);--p-bd:rgba(232,121,249,.35);--p-fg:#f0abfc}
-} }
 
-/* Lookout layout pieces with no daisyUI equivalent. */
 @layer components {
-  .view-page { @apply mx-auto max-w-[1200px] px-4 pt-5 pb-10 min-[860px]:px-10 min-[860px]:pt-8 min-[860px]:pb-16; }
-  .page-head { @apply mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-3.5; }
-  .page-head h1 { @apply m-0 text-3xl leading-tight font-bold tracking-tight; }
-  .page-prose { @apply mt-1.5 text-[14.5px] text-base-content/70; }
-  .pill-bar { @apply mb-5 flex flex-wrap items-center gap-1.5; }
-  .pill-group { @apply inline-flex flex-wrap gap-0.5 rounded-full bg-base-300 p-0.5; }
-  .pill-btn { @apply cursor-pointer rounded-full border-0 bg-transparent transition hover:bg-base-content/5 hover:text-base-content px-2.5 py-1 text-[11.5px] font-medium whitespace-nowrap text-base-content/70 shadow-none; }
-  .pill-btn[aria-pressed="true"] { @apply bg-base-100 font-semibold text-base-content shadow-xs; }
-
-  .empty { @apply grid justify-items-center gap-1.5 px-5 py-14 text-center text-base-content/70; }
-  .empty h3 { @apply m-0 text-lg font-bold text-base-content; }
-  .empty p { @apply m-0 max-w-[44ch] text-[13.5px]; }
-
-  .p-dot { @apply size-2 shrink-0 rounded-full bg-(--p-dot,var(--color-base-content)/40); }
-  .p-dot.live { @apply bg-success ring-3 ring-success/20; }
-
-  /* Studio project list */
-  .st-items { @apply flex flex-1 flex-col gap-0.5 overflow-y-auto px-2.5 pt-1 pb-6; }
-  .st-grp { @apply mx-1.5 mt-3 mb-1 flex items-center justify-between text-[11px] font-semibold text-base-content/50; }
-  .st-row { @apply flex w-full min-w-0 flex-col gap-[3px] rounded-xl border-0 bg-transparent px-[11px] py-2.5 text-left transition hover:bg-base-content/5; }
-  .st-row.on { @apply bg-base-100 shadow-sm; }
-  .st-row.live-card { @apply mb-1 border border-(--p-bd) bg-(--p-bg); }
-  .st-row.live-card.on { @apply ring-2 ring-primary/15; }
-  .st-r1 { @apply flex max-w-full min-w-0 items-center gap-2; }
-  .st-name { @apply flex-1 truncate text-[13.5px] font-semibold; }
-  .st-time { @apply shrink-0 text-[11px] text-base-content/50; }
-  .st-r2 { @apply flex max-w-full min-w-0 items-center justify-between gap-2 pl-4; }
-  .st-desc { @apply min-w-0 flex-1 truncate text-xs text-base-content/70; }
-  .st-meta { @apply flex shrink-0 items-center gap-1.5 text-[11px] text-base-content/50; }
-  .st-flag { @apply font-semibold text-warning; }
-  .st-doing { @apply font-semibold text-primary; }
-
-  /* Projects gallery */
-  .bento-grid { @apply grid gap-4 grid-cols-[repeat(auto-fill,minmax(310px,1fr))]; }
-  .bento-card { @apply flex min-w-0 flex-col gap-2.5 rounded-[18px] px-5 py-[18px] text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-xl; }
-  .bento-top { @apply flex items-center justify-between gap-2.5; }
-  .bento-name { @apply flex items-center gap-2 text-base font-bold tracking-tight; }
-  .bento-desc { @apply line-clamp-2 min-h-[2.9em] text-[13.5px] leading-normal text-base-content/70; }
-  .bento-live { @apply max-w-full truncate rounded-lg bg-success/15 px-2.5 py-1.5 font-mono text-[11.5px] font-medium text-success; }
-  .bento-foot { @apply mt-auto flex items-center justify-between gap-2 pt-1.5 text-xs text-base-content/50; }
-  /* Studio canvas: workspace header, cards, sections */
-  .st-canvas { @apply mx-auto w-full max-w-[1080px] px-4 pt-[18px] pb-10 min-[860px]:px-10 min-[860px]:pt-7 min-[860px]:pb-14; }
-  .ws-topbar { @apply mb-[18px] flex flex-wrap items-center justify-between gap-3; }
-  .ws-top-l { @apply flex min-w-0 items-center gap-2.5; }
-  .ws-head { @apply mb-6 flex flex-col gap-3.5; }
-  .ws-title-row { @apply flex flex-wrap items-center justify-between gap-4; }
-  .ws-title { @apply flex flex-wrap items-center gap-3; }
-  .ws-title h2 { @apply m-0 text-[28px] leading-tight font-bold tracking-tight; }
-  .ws-sub { @apply flex flex-wrap items-center gap-2.5 text-[12.5px] text-base-content/70; }
-  .ws-acts { @apply flex flex-wrap items-center gap-1.5; }
-  .ws-grid { @apply grid items-start gap-6 min-[1061px]:grid-cols-[minmax(0,1.35fr)_minmax(290px,.9fr)]; }
-  .ws-col { @apply flex min-w-0 flex-col gap-5; }
-  .am-card { @apply overflow-hidden rounded-[18px] border border-base-content/10 bg-base-100 shadow-sm; }
-  .am-pad { @apply px-[18px] py-4; }
-  .am-block { @apply flex flex-col gap-[7px] rounded-[14px] border border-l-4 border-(--p-bd) border-l-(--p-dot) bg-(--p-bg) px-4 py-[13px]; }
-  .am-block-top { @apply flex items-center justify-between gap-2 text-xs font-bold text-(--p-fg); }
-  .am-block-line { @apply flex items-center gap-2 font-mono text-[12.5px] leading-snug [overflow-wrap:anywhere]; }
-  .sec-h { @apply mb-2 ml-1 flex items-center justify-between; }
-  .sec-h h4 { @apply m-0 flex items-center gap-1.5 text-[12.5px] font-semibold text-base-content/70; }
-  .briefing { @apply flex max-w-[720px] flex-col gap-5 pt-5; }
-  .briefing h2 { @apply m-0 text-[32px] font-bold tracking-tight; }
-  .briefing p { @apply m-0 text-[15px] leading-relaxed text-base-content/70; }
-  body.static .live-only { display: none !important; }
-  /* Task rows */
-  .task-row { @apply flex items-start gap-3 border-t border-base-content/10 px-4 py-3 transition first:border-t-0 hover:bg-base-content/5; }
-  .chk { @apply mt-px grid size-5 shrink-0 cursor-pointer place-items-center rounded-full border-[1.8px] border-base-content/20 bg-transparent text-[11px] text-transparent transition hover:scale-110 hover:border-primary hover:bg-primary/10 hover:text-primary; }
-  .chk.done { @apply border-primary bg-primary text-primary-content; }
-  .task-body { @apply flex min-w-0 flex-1 flex-col gap-1; }
-  .task-title { @apply text-sm leading-snug; }
-  .task-row.is-done .task-title { @apply text-base-content/50 line-through; }
-  .task-meta { @apply flex flex-wrap items-center gap-1.5; }
-  /* Markdown, logs, commits, structure map */
-  .md { @apply text-sm leading-relaxed text-base-content/70; }
+  /* Markdown from .lookout/ docs */
+  .md { @apply text-sm leading-relaxed text-base-content/75; }
   .md p { @apply my-1; }
   .md h5 { @apply mt-3.5 mb-1 text-[11.5px] font-bold tracking-wider text-base-content/50 uppercase first:mt-0; }
   .md ul { @apply mt-1 mb-2 list-disc pl-[18px]; }
   .md li { @apply my-[3px]; }
-  .commits, .log-list { @apply m-0 list-none p-0; }
-  .commits li, .log-list li { @apply flex items-baseline gap-2.5 border-t border-base-content/10 px-4 py-2.5 text-[13px] first:border-t-0; }
-  .c-date { @apply shrink-0 font-mono text-[11.5px] font-medium text-base-content/50; }
-  .c-msg { @apply min-w-0 [overflow-wrap:anywhere]; }
-  .map-meta { @apply border-b border-base-content/10 bg-base-200 px-3.5 py-2 font-mono text-xs text-base-content/70; }
-  .map-row { @apply flex flex-col gap-[3px] border-t border-base-content/10 px-3.5 py-2 first:border-t-0; }
-  .map-file { @apply flex items-center gap-1.5 font-mono text-xs font-semibold; }
-  .map-syms { @apply font-mono text-[11.5px] text-base-content/50; }
-  /* Command palette rows */
-  .cmdk-item { @apply flex w-full items-center gap-2.5 rounded-[11px] text-[13.5px]; }
-  .cmdk-tag { @apply shrink-0 rounded-full bg-base-200 px-[7px] py-0.5 text-[10.5px] font-semibold text-base-content/70; }
-  .cmdk-sub { @apply ml-auto max-w-[180px] truncate text-[11.5px] text-base-content/50; }
-  /* Agents view: session cards */
-  .ag-wrap { @apply mx-auto max-w-[920px]; }
-  .sess-list { @apply flex flex-col gap-3; }
-  .sess { @apply relative flex flex-col gap-[9px] rounded-[18px] border border-base-content/10 bg-base-100 py-4 pr-[18px] pl-5 shadow-sm; }
-  .sess.working { @apply border-success/30 border-l-4 border-l-success bg-success/5; }
-  .sess.idle { @apply border-l-4 border-l-warning; }
-  .sess .row { @apply flex min-w-0 flex-wrap items-center gap-2; }
-  .sess .proj { @apply text-[14.5px] font-bold text-base-content hover:text-primary; }
-  .sess .p { @apply m-0 text-[13.5px] leading-normal text-base-content/70; }
-  .sess .tok { @apply flex flex-wrap items-center gap-2.5 font-mono text-[11.5px] leading-snug text-base-content/50; }
-  .sess .tok .mdl { @apply font-semibold text-base-content/70; }
-  .sess .cur { @apply flex items-center gap-2 rounded-[11px] bg-base-200 px-3 py-2 font-mono text-xs leading-snug [overflow-wrap:anywhere]; }
-  .sess .cur-txt { @apply min-w-0 flex-1; }
-  .sess .cur-ts { @apply shrink-0 text-[11px] text-base-content/50; }
-  .sess details summary { @apply inline-flex cursor-pointer list-none items-center gap-[5px] text-xs font-semibold text-primary; }
-  .sess details summary::-webkit-details-marker { display: none; }
-  .sess details summary::before { content: ""; @apply mr-0.5 size-1.5 -rotate-45 border-r-[1.5px] border-b-[1.5px] border-current transition-transform; }
-  .sess details[open] summary::before { @apply rotate-45; }
-  .sess ol { @apply mt-2 mb-1 flex list-none flex-col gap-[5px] p-0; }
-  .sess ol li { @apply flex items-baseline gap-[7px] font-mono text-[11.5px] leading-normal text-base-content/70 [overflow-wrap:anywhere]; }
-  .sess .files-row { @apply mt-2 flex flex-wrap gap-[5px]; }
-  .tool-b { @apply inline-flex shrink-0 items-center rounded-full bg-base-200 px-[7px] py-0.5 text-[10.5px] font-semibold tracking-wide text-base-content/70 uppercase; }
-  .tool-edit { @apply bg-primary/15 text-primary; }
-  .tool-run { @apply bg-warning/15 text-warning; }
-  .tool-read { @apply bg-violet-500/15 text-violet-600 dark:text-violet-300; }
-  .tool-chat { @apply bg-success/15 text-success; }
-  .tool-sub { @apply bg-base-200 text-base-content/50; }
-  .dot { @apply size-2 shrink-0 rounded-full bg-base-content/40; }
-  .dot.working { @apply bg-success motion-safe:animate-pulse; }
-  .dot.idle { @apply bg-warning; }
-  .ago { @apply text-xs text-base-content/50; }
 
-  /* Terminals: tab bar, panel, bottom dock */
-  #tp { @apply grid h-[calc(100dvh-250px)] min-h-[340px] grid-rows-[auto_1fr] overflow-hidden rounded-[18px] border border-base-content/10 bg-base-100 shadow-sm min-[860px]:h-[calc(100dvh-180px)]; }
-  #tp-head { @apply flex items-center justify-between gap-2 border-b border-base-content/10 bg-base-200 px-3 py-[7px]; }
-  #tabs { @apply flex min-w-0 flex-1 gap-1.5 overflow-x-auto [scrollbar-width:none]; }
-  .tp-controls { @apply flex shrink-0 items-center gap-[5px]; }
-  .ttab { @apply flex shrink-0 items-center rounded-full border border-transparent; }
-  .ttab.on { @apply border-base-content/10 bg-base-100 shadow-xs; }
-  .ttab button { @apply cursor-pointer rounded-full border-0 bg-transparent px-[11px] py-[5px] text-xs font-medium text-base-content/70 transition-colors hover:font-semibold hover:text-base-content; }
-  .ttab.on .sel { @apply font-semibold text-base-content; }
-  .ttab .x { @apply py-[5px] pr-[9px] pl-0 text-[11px] text-base-content/50; }
-  #tx { @apply min-h-0 pt-2 pr-0 pb-2.5 pl-3; }
-  .tv { @apply h-full; }
-  #term-dock { @apply fixed inset-x-0 bottom-[calc(62px+env(safe-area-inset-bottom))] z-25 flex h-(--dock-h,320px) flex-col border-t border-base-content/10 bg-base-100 shadow-[0_-16px_48px_rgba(28,25,23,.14)] min-[860px]:bottom-0 min-[860px]:left-[62px]; }
-  .dock-handle { @apply grid h-3 shrink-0 cursor-ns-resize place-items-center bg-base-200; }
-  .dock-handle::before { content: ""; @apply h-1 w-[38px] rounded-full bg-base-content/15; }
+  body.static .live-only { display: none !important; }
+
+  /* Terminal bottom dock (resizable; term.js moves #tp into it). */
+  #term-dock { @apply fixed inset-x-0 bottom-0 z-25 flex h-(--dock-h,320px) flex-col border-t border-base-content/10 bg-base-100 shadow-2xl lg:left-72; }
+  body.nav-collapsed #term-dock { @apply lg:left-0; }
+  .dock-handle { @apply grid h-3 shrink-0 cursor-ns-resize place-items-center bg-base-200 before:h-1 before:w-[38px] before:rounded-full before:bg-base-content/20 before:content-['']; }
   .dock-slot { @apply flex min-h-0 flex-1 flex-col; }
   #term-dock #tp { @apply h-full min-h-0 rounded-none border-0 shadow-none; }
+  #tx > div { @apply h-full; }
   body.has-dock main { padding-bottom: calc(var(--dock-h, 320px) + 28px); }
-  /* Studio split: project list + canvas */
-  .view-studio { @apply grid min-h-dvh grid-cols-[312px_minmax(0,1fr)] transition-[grid-template-columns] duration-200 max-[859px]:min-h-0 max-[859px]:grid-cols-[minmax(0,1fr)]; }
-  @media (min-width: 860px) {
-    .view-studio.st-collapsed { @apply grid-cols-[0_minmax(0,1fr)]; }
-    .view-studio.st-collapsed .st-list { @apply pointer-events-none overflow-hidden border-r-0 opacity-0; }
-  }
-  @media (max-width: 859px) {
-    .view-studio:not(.mobile-detail) .st-canvas { display: none; }
-    .view-studio.mobile-detail .st-list { display: none; }
-  }
-  .st-list { @apply sticky top-0 flex h-dvh flex-col overflow-hidden border-r border-base-content/10 bg-base-300/60 max-[859px]:static max-[859px]:h-auto max-[859px]:border-r-0 max-[859px]:bg-base-200; }
-  .st-head { @apply flex shrink-0 flex-col gap-2.5 px-3.5 pt-4 pb-2.5; }
-  .st-title-row { @apply flex items-start justify-between gap-2 px-0.5; }
-  .st-title { @apply m-0 text-lg leading-tight font-bold tracking-tight; }
-  .st-sub { @apply mt-0.5 flex flex-wrap items-center gap-[5px] text-[11.5px] text-base-content/50; }
-  .st-sub code { @apply bg-transparent p-0 text-[11px]; }
-  .conn { @apply inline-flex items-center gap-1 font-semibold text-warning before:size-1.5 before:rounded-full before:bg-current before:content-['']; }
-  .conn.on { @apply text-success; }
-  .conn-static { @apply text-base-content/50; }
-  .st-pills { @apply flex gap-1 overflow-x-auto [scrollbar-width:none]; }
+
   .view:not([hidden]) { @apply motion-safe:animate-[fade_.2s_ease-out]; }
 }
-
-/* Overrides of daisyUI classes. Unlayered on purpose: daisyUI ships in the utilities layer. */
-.badge.badge-soft { background-color: color-mix(in oklab, var(--badge-color, var(--color-base-content)) 15%, var(--color-base-100)); border-color: transparent; }
-.badge.am-pill { @apply border-(--p-bd,var(--color-base-300)) bg-(--p-bg,var(--color-base-200)) font-semibold text-(--p-fg,var(--color-base-content)); }
-.menu-active .cmdk-tag { background: color-mix(in oklab, currentColor 22%, transparent); color: inherit; }
-.menu-active .cmdk-sub { color: inherit; opacity: .85; }
 @keyframes fade { from { opacity: 0; } }

@@ -48,9 +48,9 @@
     if (!ctrl) return;
     const inDock = !dock.hidden;
     if (inDock) {
-      ctrl.innerHTML = '<button type="button" class="btn btn-xs rounded-full" data-dock-act="full">Full view</button><button type="button" class="btn btn-xs rounded-full" data-dock-act="hide">Hide</button>';
+      ctrl.innerHTML = '<button type="button" class="btn btn-xs btn-ghost" data-dock-act="full">Full view</button><button type="button" class="btn btn-xs btn-ghost" data-dock-act="hide">Hide</button>';
     } else {
-      ctrl.innerHTML = '<button type="button" class="btn btn-xs rounded-full" data-dock-act="dock">Dock bottom</button>';
+      ctrl.innerHTML = '<button type="button" class="btn btn-xs btn-ghost" data-dock-act="dock">Dock bottom</button>';
     }
   }
 
@@ -73,9 +73,9 @@
   }
 
   function drawBar() {
-    bar.innerHTML = [...T.values()].map(({ tab }) => '<span class="' + (tab.id === cur ? "ttab on" : "ttab") + '" data-id="' + E(tab.id) + '">'
-      + '<button class="sel" aria-pressed="' + (tab.id === cur) + '">' + E(tab.project) + " · " + E(tab.kind) + "</button>"
-      + '<button class="x" aria-label="Close tab ' + E(tab.project) + " " + E(tab.kind) + '">✕</button></span>').join("");
+    bar.innerHTML = [...T.values()].map(({ tab }) => '<span role="tab" class="tab gap-2 whitespace-nowrap' + (tab.id === cur ? " tab-active" : "") + '" data-id="' + E(tab.id) + '" aria-selected="' + (tab.id === cur) + '">'
+      + '<button type="button" class="sel">' + E(tab.project) + " · " + E(tab.kind) + "</button>"
+      + '<button type="button" class="x opacity-50 hover:opacity-100" aria-label="Close tab ' + E(tab.project) + " " + E(tab.kind) + '">✕</button></span>').join("");
     tp.hidden = !T.size;
     document.getElementById("tnone").hidden = !!T.size || !up;
     if (launchBox) launchBox.hidden = !up;
@@ -94,7 +94,7 @@
 
   function add(tab) {
     const el = document.createElement("div");
-    el.className = "tv"; el.hidden = true; tx.appendChild(el);
+    el.className = "h-full"; el.hidden = true; tx.appendChild(el);
     const term = new Terminal({
       fontFamily: "SF Mono, ui-monospace, Menlo, monospace",
       fontSize: 13,
@@ -175,7 +175,7 @@
   }
 
   bar.addEventListener("click", (e) => {
-    const t = e.target.closest(".ttab");
+    const t = e.target.closest("[data-id]");
     if (!t) return;
     e.target.closest(".x") ? kill(t.dataset.id) : focus(t.dataset.id, !dock.hidden);
   });
