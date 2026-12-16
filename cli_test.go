@@ -73,28 +73,6 @@ func TestBriefCap(t *testing.T) {
 	}
 }
 
-func TestHookStop(t *testing.T) {
-	dir := t.TempDir()
-	sh(dir, "git", "init", "-q")
-	store := openLookout(dir)
-	_ = initProject(dir, strings.NewReader(""), &strings.Builder{})
-	now := time.Date(2026, 12, 8, 9, 0, 0, 0, time.UTC)
-	log := func() []LogEntry {
-		b, _ := os.ReadFile(filepath.Join(dir, ".lookout", "log.md"))
-		return ParseLog(string(b))
-	}
-
-	if _ = stopLog(store, "", now); len(log()) != 0 {
-		t.Fatal("logged with only .lookout/ changes")
-	}
-	_ = os.WriteFile(filepath.Join(dir, "a.go"), nil, 0o644)
-	_ = stopLog(store, "", now)
-	_ = stopLog(store, "", now) // same state: no duplicate
-	if l := log(); len(l) != 1 || l[0].Text != "changed: a.go" || l[0].Agent != "claude" {
-		t.Fatalf("log = %+v", l)
-	}
-}
-
 func TestHookTrustedRoot(t *testing.T) {
 	root := t.TempDir()
 	inside := filepath.Join(root, "app")

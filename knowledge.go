@@ -27,13 +27,13 @@ var starterFiles = []struct{ name, body string }{
 
 // Task is one checkbox line in .lookout/tasks.md. The section it sits under gives its state.
 type Task struct {
-	ID     int // 0 when a hand-written line has no T<n> yet
-	Title  string
-	Owner  string   // without "@"
-	Labels []string // without "#"
-	Date   string   // YYYY-MM-DD, set on Done tasks
-	Done   bool     // checkbox ticked
-	Extra  []string // non-task lines after it (notes, sub-bullets), kept verbatim
+	ID     int      `json:"id"` // 0 when a hand-written line has no T<n> yet
+	Title  string   `json:"title"`
+	Owner  string   `json:"owner,omitempty"`  // without "@"
+	Labels []string `json:"labels,omitempty"` // without "#"
+	Date   string   `json:"date,omitempty"`   // YYYY-MM-DD, set on Done tasks
+	Done   bool     `json:"done,omitempty"`   // checkbox ticked
+	Extra  []string `json:"extra,omitempty"`  // non-task lines after it (notes, sub-bullets), kept verbatim
 }
 
 // Section is one "## Name" block of tasks.md, in file order.
@@ -215,9 +215,11 @@ func (f TaskFile) MaxID() int {
 
 // LogEntry is one line of .lookout/log.md: "2026-12-08 14:02 @claude T9 text".
 type LogEntry struct {
-	Date, Time, Agent string
-	Task              int // 0 if the line names no task
-	Text              string
+	Date  string `json:"date"`
+	Time  string `json:"time,omitempty"`
+	Agent string `json:"agent,omitempty"`
+	Task  int    `json:"task,omitempty"` // 0 if the line names no task
+	Text  string `json:"text"`
 }
 
 var logRe = regexp.MustCompile(`^(?:[-*]\s+)?(\d{4}-\d{2}-\d{2})(?:\s+(\d{1,2}:\d{2}))?\s+(?:@(\S+)\s+)?(?:T(\d+)\s+)?(.*)$`)
@@ -258,14 +260,16 @@ func at(s string) string {
 
 // Look is a project's .lookout/ state as the dashboard shows it. Nil when the folder has none.
 type Look struct {
-	Direction   string // first real line of direction.md
-	DirText     string // whole direction.md
-	Open, Doing []Task
-	Done7       int   // Done tasks dated in the last 7 days
-	Stale       []int // Doing task IDs with no log line in 3 days
-	Memory      string
-	Log         []LogEntry // last 10
-	Map         string     // structureMap, generated on each scan
+	Direction string     `json:"direction"` // first real line of direction.md
+	DirText   string     `json:"dirText"`   // whole direction.md
+	Open      []Task     `json:"open"`
+	Doing     []Task     `json:"doing"`
+	Done      []Task     `json:"done"`
+	Done7     int        `json:"done7"` // Done tasks dated in the last 7 days
+	Stale     []int      `json:"stale"` // Doing task IDs with no log line in 3 days
+	Memory    string     `json:"memory"`
+	Log       []LogEntry `json:"log"` // last 10
+	Map       string     `json:"map"` // structureMap, generated on each scan
 }
 
 type initFile struct {
@@ -333,6 +337,7 @@ func (s LookoutStore) Read(now time.Time) *Look {
 	}
 	week := now.AddDate(0, 0, -7).Format("2006-01-02")
 	if sec := tf.Section("Done"); sec != nil {
+		l.Done = sec.Tasks
 		for _, t := range sec.Tasks {
 			if t.Date >= week {
 				l.Done7++
@@ -554,6 +559,48 @@ func (s LookoutStore) CompleteTask(id int, fallbackAgent string, now time.Time) 
 		}
 		return t, logged, nil
 	})
+}
+
+func (s LookoutStore) ReopenTask(id int, fallbackAgent string, now time.Time) (Task, error) {
+	return s.mutateTasks(func(f *TaskFile) (Task, *LogEntry, error) {
+		t, ok := f.take(id)
+		if !ok {
+			return Task{}, nil, fmt.Errorf("no task T%d", id)
+		}
+		t.Done, t.Date = false, ""
+		sec := f.section("Open")
+		sec.Tasks = append(sec.Tasks, t)
+		logged := &LogEntry{
+			Date:  now.Format("2006-01-02"),
+			Time:  now.Format("15:04"),
+			Agent: ownerOr(t.Owner, fallbackAgent),
+			Task:  id,
+			Text:  "reopened: " + t.Title,
+		}
+		return t, logged, nil
+	})
+}
+
+// SaveDoc writes direction.md or memory.md in place under flock.
+func (s LookoutStore) SaveDoc(name, content string) error {
+	if name != "direction.md" && name != "memory.md" {
+		return fmt.Errorf("unsupported doc %q", name)
+	}
+	if err := os.MkdirAll(s.path(), 0o755); err != nil {
+		return err
+	}
+	fh, err := os.OpenFile(s.path(name), os.O_RDWR|os.O_CREATE, 0o644)
+	if err != nil {
+		return err
+	}
+	defer fh.Close()
+	if err := lockFile(fh); err != nil {
+		return err
+	}
+	if content != "" && !strings.HasSuffix(content, "\n") {
+		content += "\n"
+	}
+	return writeLocked(fh, content)
 }
 
 func ownerOr(owner, fallback string) string {

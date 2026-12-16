@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -86,10 +87,67 @@ func TestReadLook(t *testing.T) {
 	_ = os.WriteFile(filepath.Join(lk, "tasks.md"), []byte("## Open\n- [ ] T5 a\n## Doing\n- [ ] T1 old @claude\n- [ ] T2 new @agy\n## Done\n- [x] T3 x 2026-12-07\n- [x] T4 y 2026-11-01\n"), 0o644)
 	_ = os.WriteFile(filepath.Join(lk, "log.md"), []byte("2026-12-01 @claude T1 started: old\n2026-12-08 @agy T2 started: new\n"), 0o644)
 	l := openLookout(dir).Read(time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC))
-	if l.Direction != "Ship v1" || len(l.Open) != 1 || l.Done7 != 1 || !reflect.DeepEqual(l.Stale, []int{1}) {
+	if l.Direction != "Ship v1" || len(l.Open) != 1 || len(l.Done) != 2 || l.Done7 != 1 || !reflect.DeepEqual(l.Stale, []int{1}) {
 		t.Fatalf("look = %+v", l)
 	}
 	if openLookout(t.TempDir()).Read(time.Now()) != nil {
 		t.Fatal("look without .lookout/")
+	}
+}
+
+func TestReopenTask(t *testing.T) {
+	dir := t.TempDir()
+	store := openLookout(dir)
+	if _, err := store.Init(); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC)
+	added, err := store.AddTask("polish ui @claude #ui")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.CompleteTask(added.ID, "human", now); err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := store.ReopenTask(added.ID, "human", now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reopened.Done || reopened.Date != "" {
+		t.Fatalf("reopened = %+v", reopened)
+	}
+	l := store.Read(now)
+	if len(l.Open) != 1 || len(l.Done) != 0 || len(l.Log) != 2 || l.Log[1].Text != "reopened: polish ui" {
+		t.Fatalf("look after reopen = %+v", l)
+	}
+}
+
+func TestSaveDoc(t *testing.T) {
+	dir := t.TempDir()
+	store := openLookout(dir)
+	if err := store.SaveDoc("direction.md", "# Direction\n\nShip fast"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SaveDoc("memory.md", "# Memory\n\n- note"); err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range []string{"tasks.md", "../secret.md", "log.md"} {
+		if err := store.SaveDoc(bad, "x"); err == nil {
+			t.Fatalf("SaveDoc(%q) should fail", bad)
+		}
+	}
+	l := store.Read(time.Now())
+	if l.Direction != "Ship fast" || l.Memory != "# Memory\n\n- note" {
+		t.Fatalf("saved docs = %+v", l)
+	}
+}
+
+// The dashboard reads look.open and look.doing; a shared json tag silently drops both.
+func TestLookJSON(t *testing.T) {
+	b, _ := json.Marshal(Look{Open: []Task{{ID: 1}}, Doing: []Task{{ID: 2}}})
+	var m map[string][]Task
+	_ = json.Unmarshal(b, &m)
+	if len(m["open"]) != 1 || len(m["doing"]) != 1 {
+		t.Fatalf("Look JSON = %s", b)
 	}
 }

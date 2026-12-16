@@ -217,35 +217,7 @@ func hook(env cliEnv, event string) error {
 		}
 		return nil
 	case "stop":
-		return stopLog(store, env.agent, env.currentTime())
+		return nil // kept so existing Stop hook configs keep working; a changed-files log line only repeated git status
 	}
 	return fmt.Errorf("unknown hook %q (want start or stop)", event)
-}
-
-// stopLog appends one log line naming the changed files, unless nothing changed or the
-// last line already says the same (Stop fires after every turn).
-func stopLog(store LookoutStore, agent string, now time.Time) error {
-	var files []string
-	for _, f := range gitChangedFiles(store.dir) {
-		if !strings.HasPrefix(f, lookoutDir+"/") {
-			files = append(files, f)
-		}
-	}
-	if len(files) == 0 {
-		return nil
-	}
-	text := "changed: " + strings.Join(files[:min(5, len(files))], ", ")
-	if len(files) > 5 {
-		text += fmt.Sprintf(" (+%d more)", len(files)-5)
-	}
-	if agent == "" {
-		agent = "claude"
-	}
-	e := LogEntry{
-		Date:  now.Format("2006-01-02"),
-		Time:  now.Format("15:04"),
-		Agent: agent,
-		Text:  text,
-	}
-	return store.AppendLog(e, true)
 }

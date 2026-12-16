@@ -119,172 +119,6 @@ func renderMd(ps []P, loose []string, now time.Time) string {
 	return b.String()
 }
 
-func badge(t, c string) string { return `<span class="b ` + c + `">` + esc(t) + `</span>` }
-
-var slots = []string{"android", "bun", "cloudflare", "python", "firebase", "node"} // category slot per primary stack; others grey
-
-func lastLine(p P) string {
-	if p.LastDate == "" {
-		return ""
-	}
-	return `<div class="last">` + esc(p.Last) + `</div>`
-}
-
-func needsAttention(p P) bool { return p.Dirty > 0 || (p.Ahead != "" && p.Ahead != "0") }
-
-func card(p P) string {
-	k := 0
-	if len(p.Stack) > 0 {
-		k = bucketOf(slots, p.Stack[0]) + 1
-	}
-	initial := "?"
-	if p.Name != "" {
-		initial = string([]rune(p.Name)[0])
-	}
-	stk := strings.Join(p.Stack, " · ")
-	if stk == "" {
-		stk = "unknown stack"
-	}
-	att := ""
-	if needsAttention(p) {
-		att = ` data-att`
-	}
-	var b strings.Builder
-	fmt.Fprintf(&b, `<article data-q="%s" data-b="%s"%s%s>`+"\n", esc(strings.ToLower(p.Name+" "+p.Desc+" "+strings.Join(p.Stack, " "))), esc(p.Bucket), att, doingAttr(p.Look))
-	fmt.Fprintf(&b, `<header><span class="tile k%d" aria-hidden="true">%s</span><div><h3><button class="open" type="button">%s</button></h3><div class="stk">%s</div>%s</div><span class="ed num" title="Last edit">%s</span></header>`+"\n", k, esc(initial), esc(p.Name), esc(stk), lastLine(p), dayStr(p.Mtime))
-	if p.Look != nil && p.Look.Direction != "" {
-		b.WriteString(`<div class="dir">` + md(p.Look.Direction) + `</div>`)
-	}
-	b.WriteString(`<div class="flags">`)
-	if l := p.Look; l != nil {
-		b.WriteString(badge(fmt.Sprintf("%d open · %d doing · %d done 7d", len(l.Open), len(l.Doing), l.Done7), "s"))
-		if len(l.Stale) > 0 {
-			b.WriteString(badge(fmt.Sprintf("%d stale", len(l.Stale)), "w"))
-		}
-	}
-	for _, f := range flags(p) {
-		b.WriteString(badge(f, "w"))
-	}
-	if p.Shortcuts > 0 {
-		b.WriteString(badge(fmt.Sprintf("%d TODO/shortcut", p.Shortcuts), "m"))
-	}
-	b.WriteString(`</div>` + icon("caret-right", "chev") + "\n")
-	// full detail, shown in the slide-over panel
-	b.WriteString(`<div class="more" hidden>`)
-	if p.Desc != "" {
-		b.WriteString("<p>" + md(p.Desc) + "</p>")
-	}
-	b.WriteString("<dl><dt>Edited</dt><dd>" + dayStr(p.Mtime) + "</dd>")
-	if p.Git {
-		br, rm := p.Branch, p.Remote
-		if br == "" {
-			br = "none"
-		}
-		if rm == "" {
-			rm = "none"
-		}
-		b.WriteString("<dt>Branch</dt><dd>" + esc(br) + "</dd><dt>Remote</dt><dd>" + esc(rm) + "</dd>")
-	}
-	b.WriteString("</dl>")
-	if len(p.Commits) > 0 {
-		fmt.Fprintf(&b, `<h4>Recent commits</h4><ol class="commits">`)
-		for _, c := range p.Commits {
-			b.WriteString("<li>" + esc(c) + "</li>")
-		}
-		b.WriteString("</ol>")
-	}
-	b.WriteString(lookDetail(p.Look))
-	b.WriteString("</div>\n</article>")
-	return b.String()
-}
-
-// doingAttr maps owner to task ("claude": "T9 parser") so live.js can name the task a working agent holds.
-func doingAttr(l *Look) string {
-	if l == nil || len(l.Doing) == 0 {
-		return ""
-	}
-	m := map[string]string{}
-	for _, t := range l.Doing {
-		if t.Owner != "" {
-			m[t.Owner] = fmt.Sprintf("T%d %s", t.ID, t.Title)
-		}
-	}
-	j, _ := json.Marshal(m)
-	return ` data-doing="` + esc(string(j)) + `"`
-}
-
-func lookDetail(l *Look) string {
-	if l == nil {
-		return `<p class="hint">No <code>.lookout/</code> yet: run <code>lookout init</code> in this project to add direction, tasks and memory.</p>`
-	}
-	var b strings.Builder
-	if l.DirText != "" {
-		b.WriteString(`<h4>Direction</h4><div class="md">` + mdBlock(l.DirText) + `</div>`)
-	}
-	stale := map[int]bool{}
-	for _, id := range l.Stale {
-		stale[id] = true
-	}
-	for _, g := range []struct {
-		name string
-		ts   []Task
-	}{{"Doing", l.Doing}, {"Open", l.Open}} {
-		if len(g.ts) == 0 {
-			continue
-		}
-		fmt.Fprintf(&b, `<h4>%s <span class="num">%d</span></h4><ul class="tasks">`, g.name, len(g.ts))
-		for _, t := range g.ts {
-			b.WriteString("<li>")
-			if t.ID > 0 {
-				fmt.Fprintf(&b, `<span class="num">T%d</span> `, t.ID)
-			}
-			b.WriteString(md(t.Title))
-			if t.Owner != "" {
-				b.WriteString(" " + badge("@"+t.Owner, "s"))
-			}
-			for _, lb := range t.Labels {
-				b.WriteString(" " + badge("#"+lb, ""))
-			}
-			if stale[t.ID] {
-				b.WriteString(" " + badge("stale", "w"))
-			}
-			b.WriteString("</li>")
-		}
-		b.WriteString("</ul>")
-	}
-	if l.Memory != "" {
-		b.WriteString(`<h4>Memory</h4><div class="md">` + mdBlock(l.Memory) + `</div>`)
-	}
-	if l.Map != "" {
-		b.WriteString(`<h4>Structure</h4><pre class="map">` + esc(strings.TrimPrefix(l.Map, "## Structure\n")) + `</pre>`)
-	}
-	if len(l.Log) > 0 {
-		b.WriteString(`<h4>Log</h4><ol class="commits">`)
-		for i := len(l.Log) - 1; i >= 0; i-- {
-			b.WriteString("<li>" + md(l.Log[i].line()) + "</li>")
-		}
-		b.WriteString("</ol>")
-	}
-	return b.String()
-}
-
-// mdBlock renders a small markdown file: headings and bullets become lines, the rest inline md.
-func mdBlock(src string) string {
-	var b strings.Builder
-	for _, line := range strings.Split(src, "\n") {
-		t := strings.TrimSpace(line)
-		switch {
-		case t == "" || strings.HasPrefix(t, "# "):
-			continue // title repeats the section heading
-		case strings.HasPrefix(t, "#"):
-			b.WriteString("<h5>" + md(strings.TrimLeft(t, "# ")) + "</h5>")
-		default:
-			b.WriteString("<p>" + md(strings.TrimPrefix(strings.TrimPrefix(t, "- "), "* ")) + "</p>")
-		}
-	}
-	return b.String()
-}
-
 func bucketOf(list []string, s string) int {
 	for i, x := range list {
 		if x == s {
@@ -294,63 +128,18 @@ func bucketOf(list []string, s string) int {
 	return -1
 }
 
-// Body is the part of the page the live server re-sends when projects change.
-type Body struct {
-	Counts   string `json:"counts"`
-	Sections string `json:"sections"`
+func nonNilP(ps []P) []P {
+	if ps == nil {
+		return []P{}
+	}
+	return ps
 }
 
-func renderBody(ps []P, loose []string) Body {
-	att := 0
-	for _, p := range ps {
-		if needsAttention(p) {
-			att++
-		}
+func nonNilStr(ss []string) []string {
+	if ss == nil {
+		return []string{}
 	}
-	var c strings.Builder
-	widget := func(ic, tint, label, id string, n int) {
-		v := fmt.Sprint(n)
-		if n < 0 {
-			v = "-"
-		}
-		fmt.Fprintf(&c, `<div class="wdg">%s<b class="num"%s>%s</b><span>%s</span></div>`, icon(ic, tint), id, v, label)
-	}
-	c.WriteString(`<div class="wdgs">`)
-	widget("folder-fill", "t-blue", "Projects", "", len(ps))
-	widget("pencil-fill", "t-indigo", "Edited this week", "", len(inBucket(ps, "Active")))
-	widget("warning-fill", "t-orange", "Need attention", "", att)
-	widget("sparkle-fill", "t-green", "Agents working", ` id="wa"`, -1)
-	c.WriteString(`</div><div class="seg" role="group" aria-label="Show"><button type="button" data-f="" aria-pressed="true">All</button>`)
-	for _, b := range ORDER {
-		fmt.Fprintf(&c, `<button type="button" data-f="%s" aria-pressed="false">%s</button>`, b, b)
-	}
-	if att > 0 {
-		c.WriteString(`<button type="button" data-f="att" aria-pressed="false">Attention</button>`)
-	}
-	c.WriteString("</div>")
-	var s strings.Builder
-	if len(ps) == 0 {
-		s.WriteString(`<div class="empty">` + icon("folder-open", "") + `<h3>No projects found</h3><p>Every folder under the root counts as a project. Point <code>-root</code> at the folder that holds them.</p></div>`)
-	}
-	for _, b := range ORDER {
-		list := inBucket(ps, b)
-		if len(list) == 0 {
-			continue
-		}
-		fmt.Fprintf(&s, `<section class="group"><h2>%s <span class="num">%d</span></h2><div class="list">`, b, len(list))
-		for _, p := range list {
-			s.WriteString(card(p))
-		}
-		s.WriteString("</div></section>")
-	}
-	if len(loose) > 0 {
-		l := make([]string, len(loose))
-		for i, f := range loose {
-			l[i] = esc(f)
-		}
-		s.WriteString(`<p class="loose">Loose files at root: ` + strings.Join(l, ", ") + "</p>")
-	}
-	return Body{c.String(), s.String()}
+	return ss
 }
 
 //go:embed assets/app.js
@@ -364,34 +153,68 @@ type PageOptions struct {
 
 // renderHTML builds the full page. PageOptions fields are empty for the static file.
 func renderHTML(root string, ps []P, loose []string, now time.Time, opts PageOptions) string {
-	body := renderBody(ps, loose)
 	live := opts.Views != ""
-	mode, sub := "static", `Snapshot from <span class="num">`+now.Format("2006-01-02 15:04")+`</span>. Live view: <code>lookout serve</code>`
+	mode, sub := "static", `<span class="conn-static">snapshot `+now.Format("15:04")+`</span>`
 	if live {
 		mode, sub = "live", `<span id="conn" class="conn">connecting</span>`
 	}
+	agentsNav := ""
+	rescanBtn := ""
+	brandDot := ""
+	if live {
+		agentsNav = "\n" + `<a href="#agents" data-v="agents" title="Agents (4)">` + icon("sparkles", "") + `<span class="nav-lbl">Agents</span><b class="badge live-b" id="nb" hidden></b></a>`
+		rescanBtn = `<button type="button" class="rail-btn" id="rescan-btn" title="Rescan all projects">` + icon("refresh", "") + `</button>`
+		brandDot = `<span class="brand-dot" id="brand-dot" aria-hidden="true"></span>`
+	}
 	termsNav := ""
 	if opts.ShowTerms {
-		termsNav = "\n" + `<a href="#terms" data-v="terms">` + icon("terminal-window", "") + `<span>Terminals</span><b class="badge" id="nt" hidden></b></a>`
+		termsNav = "\n" + `<a href="#terms" data-v="terms" title="Terminals (5)">` + icon("terminal-window", "") + `<span class="nav-lbl">Terminals</span><b class="badge" id="nt" hidden></b></a>`
 	}
+	bootJSON, _ := json.Marshal(projectsPayload{
+		Root:      root,
+		Projects:  nonNilP(ps),
+		Loose:     nonNilStr(loose),
+		ScannedAt: now.UnixMilli(),
+	})
+	const themeInit = `<script>try{var t=localStorage.getItem("lookout-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>`
 	return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#1c1c1e" media="(prefers-color-scheme: dark)">
-<title>lookout</title><meta name="description" content="Every project and every coding agent, on one page.">` + manifestLink(live) + `
+<meta name="theme-color" content="#fafaf9" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141413" media="(prefers-color-scheme: dark)">
+<title>lookout</title><meta name="description" content="Every project and every coding agent, on one page.">` + manifestLink(live) + themeInit + `
 <style>
 ` + styleCSS + opts.ExtraCSS + `</style></head><body class="` + mode + `">
 <a class="skip" href="#main">Skip to content</a>
-<nav class="rail" aria-label="Views"><span class="brand">lookout</span>
-<a href="#projects" data-v="projects">` + icon("squares-four", "") + `<span>Projects</span></a>
-<a href="#agents" data-v="agents">` + icon("robot", "") + `<span>Agents</span><b class="badge" id="nb" hidden></b></a>` + termsNav + `
+<nav class="rail" aria-label="Views">
+<a class="brand-mark" href="#studio" title="lookout"><span>L</span>` + brandDot + `</a>
+<div class="rail-nav">
+<a href="#studio" data-v="studio" title="Studio (1)">` + icon("squares-four", "") + `<span class="nav-lbl">Studio</span></a>
+<a href="#projects" data-v="projects" title="Projects (2)">` + icon("grid", "") + `<span class="nav-lbl">Projects</span><b class="badge" id="np"></b></a>
+<a href="#tasks" data-v="tasks" title="Tasks (3)">` + icon("checklist", "") + `<span class="nav-lbl">Tasks</span><b class="badge" id="ntk" hidden></b><i class="stale-dot" id="ntk-stale" hidden title="Stale tasks"></i></a>` + agentsNav + termsNav + `
+</div>
+<div class="rail-foot">
+<button type="button" class="rail-btn" id="cmdk-btn" title="Spotlight (⌘K)">` + icon("command", "") + `</button>
+` + rescanBtn + `
+<button type="button" class="rail-btn" id="theme-btn" title="Appearance">` + icon("monitor", "") + `</button>
+</div>
 </nav>
 <main id="main" tabindex="-1">
-<header class="bar"><div class="ttl"><h1 id="vt">Projects</h1><p class="sub"><code>` + esc(root) + `</code> ` + sub + `</p></div>
-<label class="search">` + icon("search", "") + `<input id="q" type="search" placeholder="Filter by name, stack or description" aria-label="Filter projects" autocomplete="off"><kbd aria-hidden="true">/</kbd></label></header>
-<section class="view" id="v-projects" aria-labelledby="vt"><div class="hero" id="counts">` + body.Counts + `</div><div id="cards">` + body.Sections + `</div>
-<div class="empty" id="nomatch" hidden>` + icon("search", "") + `<h3>No matches</h3><p>No project matches this filter. Clear the search or pick another group.</p></div></section>
+<section class="view view-studio" id="v-studio" aria-label="Studio">
+<aside class="st-list" id="st-list">
+<div class="st-head">
+<div class="st-title-row"><div><h1 class="st-title">lookout</h1><div class="st-sub"><code>` + esc(root) + `</code> · ` + sub + `</div></div><button type="button" class="icon-btn" id="st-collapse" title="Collapse sidebar (⌘B)" aria-label="Collapse sidebar">` + icon("panel-left", "") + `</button></div>
+<label class="st-search">` + icon("search", "") + `<input id="st-q" type="search" placeholder="Search projects…" aria-label="Search projects" autocomplete="off"><kbd aria-hidden="true">/</kbd></label>
+<div class="st-pills" id="st-pills"></div>
+</div>
+<div class="st-items" id="st-items"></div>
+</aside>
+<div class="st-canvas" id="st-canvas"></div>
+</section>
+<section class="view view-page" id="v-projects" aria-label="Projects" hidden><div id="proj-root"></div></section>
+<section class="view view-page" id="v-tasks" aria-label="Tasks" hidden><div id="tasks-root"></div></section>
 ` + opts.Views + `
 </main>
-<div id="sheet" hidden><div class="scrim" data-close></div><aside role="dialog" aria-modal="true" aria-label="Project details" tabindex="-1"><button class="x" type="button" data-close aria-label="Close details">` + icon("x", "") + `</button><div id="shb"></div></aside></div>
+<div id="cmdk" hidden><div class="scrim" data-cmdk-close></div><div class="cmdk-box" role="dialog" aria-modal="true" aria-label="Spotlight Command Palette"><div class="cmdk-in">` + icon("search", "") + `<input id="cmdk-q" type="search" placeholder="Jump to project, task, session, or action…" autocomplete="off"><kbd>Esc</kbd></div><div id="cmdk-list" role="listbox"></div></div></div>
+<div id="toasts" aria-live="polite" aria-atomic="true"></div>
+<script id="boot" type="application/json">` + string(bootJSON) + `</script>
 <script>` + appJS + `</script>` + opts.Script + `</body></html>`
 }
 

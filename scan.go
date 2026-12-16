@@ -17,17 +17,21 @@ import (
 
 // P is one project folder under the root.
 type P struct {
-	Name, Desc             string
-	Stack                  []string
-	Mtime                  int64 // ms
-	Git                    bool
-	Branch, Last, LastDate string
-	Commits                []string
-	Dirty                  int
-	Ahead, Remote          string
-	Shortcuts              int
-	Bucket                 string
-	Look                   *Look // nil without .lookout/
+	Name      string   `json:"name"`
+	Desc      string   `json:"desc"`
+	Stack     []string `json:"stack"`
+	Mtime     int64    `json:"mtime"` // ms
+	Git       bool     `json:"git"`
+	Branch    string   `json:"branch"`
+	Last      string   `json:"last"`
+	LastDate  string   `json:"lastDate"`
+	Commits   []string `json:"commits"`
+	Dirty     int      `json:"dirty"`
+	Ahead     string   `json:"ahead"`
+	Remote    string   `json:"remote"`
+	Shortcuts int      `json:"shortcuts"`
+	Bucket    string   `json:"bucket"`
+	Look      *Look    `json:"look"` // nil without .lookout/
 }
 
 var ORDER = []string{"Active", "Recent", "Dormant", "Archive"}

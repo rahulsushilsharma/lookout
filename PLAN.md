@@ -79,7 +79,7 @@ Rules for agents:
 Hooks are shell commands run by the harness, so they cost no model tokens.
 
 - `SessionStart`: runs `lookout brief` and injects its output into the session, so the agent does not need to remember to.
-- `Stop`: appends a log line built from git state and changed files.
+- `Stop`: no-op since 2026-12-16 (a changed-files log line only repeated `git status`); kept so existing hook configs work.
 
 `lookout init` can print the hook config snippet. It never edits `settings.json` without asking.
 

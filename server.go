@@ -27,13 +27,20 @@ var (
 )
 
 // agentsView is the live agents screen; termsView is included only when termd is configured.
-const agentsView = `<section class="view" id="v-agents" aria-labelledby="vt" hidden><div id="sessions"><div class="sk"></div><div class="sk"></div><div class="sk"></div></div></section>`
+const agentsView = `<section class="view view-page" id="v-agents" aria-label="Agents" hidden><div id="sessions"><div class="sk"></div><div class="sk"></div><div class="sk"></div></div></section>`
 
 func termsView() string {
-	return `<section class="view" id="v-terms" aria-labelledby="vt" hidden>
+	return `<section class="view view-page" id="v-terms" aria-label="Terminals" hidden>
+<div class="term-launch" id="term-launch" hidden>
+<label class="tl-pick"><span>Project</span><select id="term-proj" aria-label="Project for new terminal"></select></label>
+<div class="tl-btns">
+<button type="button" class="btn-soft" data-tc="shell">` + icon("terminal", "") + `<span>Terminal</span></button>
+<button type="button" class="btn-soft" data-tc="claude">` + icon("sparkles", "") + `<span>Claude</span></button>
+<button type="button" class="btn-soft" data-tc="agy">` + icon("robot", "") + `<span>Agy</span></button>
+</div></div>
 <div class="empty" id="tdown" hidden>` + icon("plugs", "") + `<h3>Terminal tabs are off</h3><p>They need the optional <code>termd</code> daemon running on <code>-termd</code>.</p></div>
-<div class="empty" id="tnone">` + icon("terminal", "") + `<h3>No terminals open</h3><p>Open a project and start a terminal, claude or agy tab.</p></div>
-<div id="tp" hidden role="region" aria-label="Terminals"><div id="tabs" role="tablist"></div><div id="tx"></div></div></section>`
+<div class="empty" id="tnone">` + icon("terminal", "") + `<h3>No terminals open</h3><p>Pick a project above or open any project inspector to start a terminal, claude, or agy tab.</p></div>
+<div id="tp" hidden role="region" aria-label="Terminals"><div id="tp-head"><div id="tabs" role="tablist"></div><div class="tp-controls" id="tp-controls"></div></div><div id="tx"></div></div></section>`
 }
 
 const xterm = `<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/css/xterm.css" integrity="sha384-8Xk9wy/gzEDUKrXtrmCFa2bBuK3BpjpDuL/p0SeKQX19Khl/M+lHOgD/CyYf7efP" crossorigin="anonymous">
@@ -43,14 +50,21 @@ const xterm = `<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xterm/
 const manifest = `{"name":"lookout","short_name":"lookout","start_url":"/","display":"standalone","background_color":"#f5f5f7","theme_color":"#f5f5f7"}`
 
 type server struct {
-	root, termdURL, termdToken string
-	port                       int
-	live                       *Live
+	root, termdURL, termdToken, user string
+	port                             int
+	live                             *Live
 
 	mu      sync.Mutex
 	data    []P
 	loose   []string
 	clients map[chan []byte]bool
+}
+
+type projectsPayload struct {
+	Root      string   `json:"root"`
+	Projects  []P      `json:"projects"`
+	Loose     []string `json:"loose"`
+	ScannedAt int64    `json:"scannedAt"`
 }
 
 func (s *server) send(ev string, d any) {
@@ -73,10 +87,54 @@ func (s *server) rescan() {
 	s.mu.Unlock()
 }
 
-func (s *server) body() Body {
+func (s *server) projectsPayload() projectsPayload {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return renderBody(s.data, s.loose)
+	ps := make([]P, len(s.data))
+	copy(ps, s.data)
+	loose := make([]string, len(s.loose))
+	copy(loose, s.loose)
+	return projectsPayload{
+		Root:      s.root,
+		Projects:  ps,
+		Loose:     loose,
+		ScannedAt: time.Now().UnixMilli(),
+	}
+}
+
+func (s *server) projectDirSafe(name string) (string, error) {
+	if name == "" || strings.HasPrefix(name, ".") || filepath.Base(name) != name || strings.ContainsAny(name, `/\`) {
+		return "", fmt.Errorf("invalid project name %q", name)
+	}
+	dir := filepath.Join(s.root, name)
+	st, err := os.Stat(dir)
+	if err != nil || !st.IsDir() {
+		return "", fmt.Errorf("project %q not found", name)
+	}
+	resolvedRoot, err := filepath.EvalSymlinks(s.root)
+	if err != nil {
+		return "", err
+	}
+	resolvedDir, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		return "", err
+	}
+	if !strings.HasPrefix(resolvedDir, resolvedRoot+string(filepath.Separator)) {
+		return "", fmt.Errorf("invalid project path %q", name)
+	}
+	return resolvedDir, nil
+}
+
+func (s *server) afterProjectMutation(name string) (P, projectsPayload) {
+	s.refresh([]string{name})
+	payload := s.projectsPayload()
+	s.send("projects", payload)
+	for _, p := range payload.Projects {
+		if p.Name == name {
+			return p, payload
+		}
+	}
+	return P{}, payload
 }
 
 // refresh rescans only the projects agents touched.
@@ -153,11 +211,11 @@ func (s *server) loop(ctx context.Context) {
 			}
 			clear(dirty)
 			if s.refresh(names) {
-				s.send("cards", s.body())
+				s.send("projects", s.projectsPayload())
 			}
 		case <-slow.C:
 			s.rescan()
-			s.send("cards", s.body())
+			s.send("projects", s.projectsPayload())
 		}
 	}
 }
@@ -211,6 +269,50 @@ func isSafeTermdURL(raw string) bool {
 	return u.Scheme == "https" || isLoopbackHostname(h)
 }
 
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("content-type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+func writeJSONErr(w http.ResponseWriter, status int, msg string) {
+	writeJSON(w, status, map[string]string{"error": msg})
+}
+
+func requireWritePost(w http.ResponseWriter, r *http.Request) bool {
+	if r.Method != http.MethodPost {
+		writeJSONErr(w, http.StatusMethodNotAllowed, "method not allowed")
+		return false
+	}
+	if r.Header.Get("X-Lookout") != "1" {
+		writeJSONErr(w, http.StatusForbidden, "missing X-Lookout header")
+		return false
+	}
+	ct := strings.ToLower(r.Header.Get("Content-Type"))
+	if !strings.HasPrefix(ct, "application/json") {
+		writeJSONErr(w, http.StatusUnsupportedMediaType, "expected application/json")
+		return false
+	}
+	return true
+}
+
+func readJSONBody(w http.ResponseWriter, r *http.Request, dst any) bool {
+	r.Body = http.MaxBytesReader(w, r.Body, 256<<10)
+	dec := json.NewDecoder(r.Body)
+	if err := dec.Decode(dst); err != nil {
+		writeJSONErr(w, http.StatusBadRequest, "invalid json: "+err.Error())
+		return false
+	}
+	return true
+}
+
+func (s *server) actor() string {
+	if s.user != "" {
+		return s.user
+	}
+	return "human"
+}
+
 func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if !isLocalHost(r.Host, s.port) {
 		http.Error(w, "forbidden", http.StatusForbidden)
@@ -238,8 +340,205 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("content-type", "application/manifest+json")
 		fmt.Fprint(w, manifest)
 	case "/api/sessions":
-		w.Header().Set("content-type", "application/json")
-		json.NewEncoder(w).Encode(s.live.Recent())
+		writeJSON(w, http.StatusOK, s.live.Recent())
+	case "/api/projects":
+		writeJSON(w, http.StatusOK, s.projectsPayload())
+	case "/api/brief":
+		name := r.URL.Query().Get("project")
+		dir, err := s.projectDirSafe(name)
+		if err != nil {
+			writeJSONErr(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		full := r.URL.Query().Get("full") == "1"
+		b, err := openLookout(dir).Brief(full)
+		if err != nil {
+			writeJSONErr(w, http.StatusNotFound, err.Error())
+			return
+		}
+		w.Header().Set("content-type", "text/plain; charset=utf-8")
+		fmt.Fprint(w, b)
+	case "/api/rescan":
+		if !requireWritePost(w, r) {
+			return
+		}
+		s.rescan()
+		payload := s.projectsPayload()
+		s.send("projects", payload)
+		writeJSON(w, http.StatusOK, payload)
+	case "/api/init":
+		if !requireWritePost(w, r) {
+			return
+		}
+		var req struct {
+			Project string `json:"project"`
+		}
+		if !readJSONBody(w, r, &req) {
+			return
+		}
+		dir, err := s.projectDirSafe(req.Project)
+		if err != nil {
+			writeJSONErr(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		if _, err := openLookout(dir).Init(); err != nil {
+			writeJSONErr(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		p, payload := s.afterProjectMutation(req.Project)
+		writeJSON(w, http.StatusOK, map[string]any{"project": p, "payload": payload})
+	case "/api/tasks/add":
+		if !requireWritePost(w, r) {
+			return
+		}
+		var req struct {
+			Project string `json:"project"`
+			Raw     string `json:"raw"`
+		}
+		if !readJSONBody(w, r, &req) {
+			return
+		}
+		dir, err := s.projectDirSafe(req.Project)
+		if err != nil {
+			writeJSONErr(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		t, err := openLookout(dir).AddTask(req.Raw)
+		if err != nil {
+			writeJSONErr(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		p, payload := s.afterProjectMutation(req.Project)
+		writeJSON(w, http.StatusOK, map[string]any{"task": t, "project": p, "payload": payload})
+	case "/api/tasks/start":
+		if !requireWritePost(w, r) {
+			return
+		}
+		var req struct {
+			Project string `json:"project"`
+			ID      int    `json:"id"`
+			Owner   string `json:"owner"`
+		}
+		if !readJSONBody(w, r, &req) {
+			return
+		}
+		dir, err := s.projectDirSafe(req.Project)
+		if err != nil {
+			writeJSONErr(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		t, err := openLookout(dir).StartTask(req.ID, strings.TrimPrefix(strings.TrimSpace(req.Owner), "@"), s.actor(), time.Now())
+		if err != nil {
+			writeJSONErr(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		p, payload := s.afterProjectMutation(req.Project)
+		writeJSON(w, http.StatusOK, map[string]any{"task": t, "project": p, "payload": payload})
+	case "/api/tasks/done":
+		if !requireWritePost(w, r) {
+			return
+		}
+		var req struct {
+			Project string `json:"project"`
+			ID      int    `json:"id"`
+		}
+		if !readJSONBody(w, r, &req) {
+			return
+		}
+		dir, err := s.projectDirSafe(req.Project)
+		if err != nil {
+			writeJSONErr(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		t, err := openLookout(dir).CompleteTask(req.ID, s.actor(), time.Now())
+		if err != nil {
+			writeJSONErr(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		p, payload := s.afterProjectMutation(req.Project)
+		writeJSON(w, http.StatusOK, map[string]any{"task": t, "project": p, "payload": payload})
+	case "/api/tasks/reopen":
+		if !requireWritePost(w, r) {
+			return
+		}
+		var req struct {
+			Project string `json:"project"`
+			ID      int    `json:"id"`
+		}
+		if !readJSONBody(w, r, &req) {
+			return
+		}
+		dir, err := s.projectDirSafe(req.Project)
+		if err != nil {
+			writeJSONErr(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		t, err := openLookout(dir).ReopenTask(req.ID, s.actor(), time.Now())
+		if err != nil {
+			writeJSONErr(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		p, payload := s.afterProjectMutation(req.Project)
+		writeJSON(w, http.StatusOK, map[string]any{"task": t, "project": p, "payload": payload})
+	case "/api/doc":
+		if !requireWritePost(w, r) {
+			return
+		}
+		var req struct {
+			Project string `json:"project"`
+			File    string `json:"file"`
+			Content string `json:"content"`
+		}
+		if !readJSONBody(w, r, &req) {
+			return
+		}
+		dir, err := s.projectDirSafe(req.Project)
+		if err != nil {
+			writeJSONErr(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		if err := openLookout(dir).SaveDoc(req.File, req.Content); err != nil {
+			writeJSONErr(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		p, payload := s.afterProjectMutation(req.Project)
+		writeJSON(w, http.StatusOK, map[string]any{"project": p, "payload": payload})
+	case "/api/log":
+		if !requireWritePost(w, r) {
+			return
+		}
+		var req struct {
+			Project string `json:"project"`
+			Task    int    `json:"task"`
+			Text    string `json:"text"`
+		}
+		if !readJSONBody(w, r, &req) {
+			return
+		}
+		dir, err := s.projectDirSafe(req.Project)
+		if err != nil {
+			writeJSONErr(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		text := strings.TrimSpace(req.Text)
+		if text == "" {
+			writeJSONErr(w, http.StatusBadRequest, "log text is required")
+			return
+		}
+		now := time.Now()
+		entry := LogEntry{
+			Date:  now.Format("2006-01-02"),
+			Time:  now.Format("15:04"),
+			Agent: s.actor(),
+			Task:  req.Task,
+			Text:  text,
+		}
+		if err := openLookout(dir).AppendLog(entry, false); err != nil {
+			writeJSONErr(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		p, payload := s.afterProjectMutation(req.Project)
+		writeJSON(w, http.StatusOK, map[string]any{"project": p, "payload": payload})
 	case "/events":
 		fl, ok := w.(http.Flusher)
 		if !ok {
@@ -282,7 +581,7 @@ func serve(root, home string, port int, termdURL string, agySQL bool) error {
 	}
 	cfg := defaultLiveConfig(root, home)
 	cfg.AgySQL = agySQL
-	s := &server{root: root, termdURL: termdURL, termdToken: termdToken, port: port, live: newLive(cfg), clients: map[chan []byte]bool{}}
+	s := &server{root: root, termdURL: termdURL, termdToken: termdToken, user: os.Getenv("USER"), port: port, live: newLive(cfg), clients: map[chan []byte]bool{}}
 	s.rescan()
 	s.live.Poll()
 	ctx, cancel := context.WithCancel(context.Background())

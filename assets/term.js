@@ -1,25 +1,92 @@
 // Optional terminal tabs backed by termd (a separate local daemon). Tabs live in the daemon, so closing the panel,
-// switching tabs or reloading never restarts a session. Needs E() from live.js.
+// switching tabs or reloading never restarts a session.
 (() => {
+  const L = window.Lookout;
+  const E = L.esc;
   const T = new Map(); // id -> {tab, term, fit, el, ws}
-  let cur = null;
-  const tp = document.getElementById("tp"), tx = document.getElementById("tx"), bar = document.getElementById("tabs"), nt = document.getElementById("nt");
+  let cur = null, up = false;
+  let docked = localStorage.getItem("lookout-term-dock") === "1";
+  let dockHidden = false;
+  let dockHeight = Number(localStorage.getItem("lookout-term-h")) || 320;
+
+  const tp = document.getElementById("tp"), tx = document.getElementById("tx"), bar = document.getElementById("tabs");
+  const ctrl = document.getElementById("tp-controls"), nt = document.getElementById("nt");
+  const launchBox = document.getElementById("term-launch"), projSel = document.getElementById("term-proj");
+  const termsSection = document.getElementById("v-terms");
+
+  const dock = document.createElement("div");
+  dock.id = "term-dock";
+  dock.hidden = true;
+  dock.innerHTML = '<div class="dock-handle" title="Drag to resize terminal dock"></div><div class="dock-slot"></div>';
+  document.body.appendChild(dock);
+  const dockSlot = dock.querySelector(".dock-slot");
+  const dockHandle = dock.querySelector(".dock-handle");
+
   const api = (m, p, b) => fetch(TD.url + p, { method: m, headers: { "X-Token": TD.tok, "Content-Type": "application/json" }, body: b && JSON.stringify(b) })
     .then((r) => { if (!r.ok) throw new Error("termd " + r.status); return r.status === 204 ? null : r.json(); });
+
+  const xtermTheme = (mode) => mode === "dark"
+    ? { background: "#141413", foreground: "#f5f5f4", cursor: "#38bdf8", selectionBackground: "#334155" }
+    : { background: "#fafaf9", foreground: "#171717", cursor: "#11a8ff", selectionBackground: "#bae6fd" };
+
+  function syncProjectSelect(projects) {
+    if (!projSel) return;
+    const prev = projSel.value;
+    projSel.innerHTML = (projects || []).map((p) => `<option value="${E(p.name)}">${E(p.name)}</option>`).join("");
+    if (prev && [...projSel.options].some((o) => o.value === prev)) projSel.value = prev;
+  }
+
+  function refit() {
+    const s = T.get(cur);
+    if (!s) return;
+    if (location.hash === "#terms" || !dock.hidden) {
+      requestAnimationFrame(() => s.fit.fit());
+    }
+  }
+
+  function drawControls() {
+    if (!ctrl) return;
+    const inDock = !dock.hidden;
+    if (inDock) {
+      ctrl.innerHTML = '<button type="button" data-dock-act="full">Full view</button><button type="button" data-dock-act="hide">Hide</button>';
+    } else {
+      ctrl.innerHTML = '<button type="button" data-dock-act="dock">Dock bottom</button>';
+    }
+  }
+
+  function syncDock() {
+    const onTerms = location.hash === "#terms";
+    const showDock = docked && !dockHidden && T.size > 0 && !onTerms;
+    if (showDock) {
+      if (tp.parentElement !== dockSlot) dockSlot.appendChild(tp);
+      dock.style.setProperty("--dock-h", dockHeight + "px");
+      document.body.style.setProperty("--dock-h", dockHeight + "px");
+      dock.hidden = false;
+      document.body.classList.add("has-dock");
+    } else {
+      if (tp.parentElement !== termsSection) termsSection.appendChild(tp);
+      dock.hidden = true;
+      document.body.classList.remove("has-dock");
+    }
+    drawControls();
+    refit();
+  }
 
   function drawBar() {
     bar.innerHTML = [...T.values()].map(({ tab }) => '<span class="tab' + (tab.id === cur ? " on" : "") + '" data-id="' + E(tab.id) + '">'
       + '<button class="sel" aria-pressed="' + (tab.id === cur) + '">' + E(tab.project) + " · " + E(tab.kind) + "</button>"
       + '<button class="x" aria-label="Close tab ' + E(tab.project) + " " + E(tab.kind) + '">✕</button></span>').join("");
     tp.hidden = !T.size;
-    document.getElementById("tnone").hidden = !!T.size || document.body.classList.contains("termd-off");
+    document.getElementById("tnone").hidden = !!T.size || !up;
+    if (launchBox) launchBox.hidden = !up;
     nt.hidden = !T.size; nt.textContent = T.size;
+    syncDock();
   }
 
   function connect(s) {
     const ws = new WebSocket(TD.url.replace(/^http/, "ws") + "/tabs/" + s.tab.id + "/ws?t=" + TD.tok);
     ws.binaryType = "arraybuffer";
-    ws.onopen = () => { s.term.reset(); ws.send("\x01" + JSON.stringify([s.term.cols, s.term.rows])); }; // ring replays after reset
+    ws.onopen = () => { s.term.reset(); ws.send("\x01" + JSON.stringify([s.term.cols, s.term.rows])); };
     ws.onmessage = (e) => s.term.write(new Uint8Array(e.data));
     ws.onclose = () => { if (T.get(s.tab.id) === s) setTimeout(() => T.get(s.tab.id) === s && connect(s), 2000); };
     s.ws = ws;
@@ -28,8 +95,13 @@
   function add(tab) {
     const el = document.createElement("div");
     el.className = "tv"; el.hidden = true; tx.appendChild(el);
-    const term = new Terminal({ fontFamily: "SF Mono, ui-monospace, Menlo, monospace", fontSize: 13, cursorBlink: true, scrollback: 5000,
-      theme: { background: "#1e1e1e", foreground: "#f5f5f7", cursor: "#0a84ff", selectionBackground: "#3a4f6e" } });
+    const term = new Terminal({
+      fontFamily: "SF Mono, ui-monospace, Menlo, monospace",
+      fontSize: 13,
+      cursorBlink: true,
+      scrollback: 5000,
+      theme: xtermTheme(L.currentTheme()),
+    });
     const fit = new FitAddon.FitAddon();
     term.loadAddon(fit); term.open(el);
     const s = { tab, term, fit, el, ws: null };
@@ -37,12 +109,13 @@
     term.onResize(({ cols, rows }) => s.ws?.readyState === 1 && s.ws.send("\x01" + JSON.stringify([cols, rows])));
     T.set(tab.id, s);
     connect(s);
+    if (!cur) cur = tab.id;
     return s;
   }
 
-  function focus(id) {
+  function focus(id, stayPut = false) {
     cur = id;
-    if (location.hash !== "#terms") location.hash = "terms";
+    if (!stayPut && !docked && location.hash !== "#terms") location.hash = "terms";
     for (const [k, s] of T) s.el.hidden = k !== id;
     drawBar();
     const s = T.get(id);
@@ -54,44 +127,123 @@
     if (!s) return;
     T.delete(id); s.ws?.close(); s.term.dispose(); s.el.remove();
     api("DELETE", "/tabs/" + id).catch(() => {});
-    if (cur === id) { const next = [...T.keys()].pop(); next ? focus(next) : (cur = null, drawBar()); } else drawBar();
+    if (cur === id) {
+      const next = [...T.keys()].pop();
+      next ? focus(next, true) : (cur = null, drawBar());
+    } else drawBar();
+  }
+
+  async function launch(project, kind) {
+    if (!project) return;
+    try {
+      const tab = await api("POST", "/tabs", { project, kind });
+      if (docked && location.hash !== "#terms") {
+        dockHidden = false;
+        focus(add(tab).tab.id, true);
+      } else {
+        focus(add(tab).tab.id, false);
+      }
+    } catch {
+      setUp(false);
+      L.toast("Could not reach termd", "err");
+    }
+  }
+
+  function toggleDock() {
+    if (!T.size) return;
+    if (location.hash === "#terms") {
+      docked = true;
+      dockHidden = false;
+      localStorage.setItem("lookout-term-dock", "1");
+      location.hash = "studio";
+    } else if (docked && !dockHidden) {
+      dockHidden = true;
+    } else {
+      docked = true;
+      dockHidden = false;
+      localStorage.setItem("lookout-term-dock", "1");
+    }
+    syncDock();
   }
 
   function setUp(ok) {
+    up = ok;
     document.body.classList.toggle("termd-off", !ok);
     document.getElementById("tdown").hidden = ok;
     drawBar();
+    window.Lookout.setProjects?.({});
   }
 
   bar.addEventListener("click", (e) => {
     const t = e.target.closest(".tab");
     if (!t) return;
-    e.target.closest(".x") ? kill(t.dataset.id) : focus(t.dataset.id);
+    e.target.closest(".x") ? kill(t.dataset.id) : focus(t.dataset.id, !dock.hidden);
   });
-  const refit = () => { const s = T.get(cur); if (s && location.hash === "#terms") requestAnimationFrame(() => s.fit.fit()); };
-  addEventListener("resize", refit);
-  addEventListener("view", (e) => e.detail === "terms" && refit());
 
-  document.addEventListener("click", async (e) => {
-    const b = e.target.closest(".tb button");
+  ctrl?.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-dock-act]");
     if (!b) return;
-    b.disabled = true;
-    try { focus(add(await api("POST", "/tabs", { project: b.dataset.p, kind: b.dataset.c })).tab.id); }
-    catch { setUp(false); }
-    finally { b.disabled = false; }
+    const act = b.dataset.dockAct;
+    if (act === "dock") {
+      docked = true; dockHidden = false;
+      localStorage.setItem("lookout-term-dock", "1");
+      if (location.hash === "#terms") location.hash = "studio";
+      else syncDock();
+    } else if (act === "full") {
+      docked = false; dockHidden = false;
+      localStorage.setItem("lookout-term-dock", "0");
+      location.hash = "terms";
+    } else if (act === "hide") {
+      dockHidden = true;
+      syncDock();
+    }
   });
 
-  function addTb() {
-    document.querySelectorAll("#cards article").forEach((a) => {
-      if (a.querySelector(".tb")) return;
-      const n = a.querySelector("h3").textContent;
-      a.querySelector("header").insertAdjacentHTML("afterend", '<div class="tb">' + ["shell", "claude", "agy"].map((c) =>
-        '<button data-c="' + c + '" data-p="' + E(n) + '">' + (c === "shell" ? "terminal" : c) + "</button>").join("") + "</div>");
-    });
-  }
-  new MutationObserver(addTb).observe(document.getElementById("cards"), { childList: true });
-  addTb();
+  dockHandle.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    const startY = e.clientY, startH = dockHeight;
+    const onMove = (ev) => {
+      dockHeight = Math.max(200, Math.min(Math.round(window.innerHeight * 0.72), startH + (startY - ev.clientY)));
+      dock.style.setProperty("--dock-h", dockHeight + "px");
+      document.body.style.setProperty("--dock-h", dockHeight + "px");
+      refit();
+    };
+    const onUp = () => {
+      localStorage.setItem("lookout-term-h", String(dockHeight));
+      removeEventListener("pointermove", onMove);
+      removeEventListener("pointerup", onUp);
+    };
+    addEventListener("pointermove", onMove);
+    addEventListener("pointerup", onUp);
+  });
+
+  launchBox?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-tc]");
+    if (btn && projSel?.value) launch(projSel.value, btn.dataset.tc);
+  });
+
+  addEventListener("resize", refit);
+  addEventListener("view", () => syncDock());
+  addEventListener("lookout-projects", (e) => syncProjectSelect(e.detail));
+  addEventListener("lookout-theme", (e) => {
+    const th = xtermTheme(e.detail);
+    for (const s of T.values()) s.term.options.theme = th;
+  });
+
+  window.LookoutTerm = {
+    isUp: () => up,
+    launch,
+    toggleDock,
+    hasTabs: () => T.size > 0,
+    isDocked: () => !dock.hidden,
+  };
+  syncProjectSelect(L.getProjects());
 
   if (!TD.tok) { setUp(false); return; }
-  api("GET", "/tabs").then((list) => { setUp(true); list.forEach(add); drawBar(); }).catch(() => setUp(false));
+  api("GET", "/tabs").then((list) => {
+    setUp(true);
+    list.forEach(add);
+    if (cur) for (const [k, s] of T) s.el.hidden = k !== cur;
+    drawBar();
+  }).catch(() => setUp(false));
 })();
