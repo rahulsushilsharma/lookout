@@ -1,6 +1,7 @@
 # Tasks
 
 ## Open
+- [ ] T6 research on the studio page so that we can add some 3d animations and better visualize the project ,tasks , brain , sessions and agents working @claude
 
 ## Doing
 
