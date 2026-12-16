@@ -9,6 +9,11 @@ import (
 	"time"
 )
 
+//go:generate bun run css
+
+//go:embed assets/ui.css
+var uiCSS string
+
 //go:embed assets/style.css
 var styleCSS string
 
@@ -181,7 +186,7 @@ func renderHTML(root string, ps []P, loose []string, now time.Time, opts PageOpt
 <meta name="theme-color" content="#fafaf9" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#141413" media="(prefers-color-scheme: dark)">
 <title>lookout</title><link rel="icon" href="data:,"><meta name="description" content="Every project and every coding agent, on one page.">` + manifestLink(live) + themeInit + `
 <style>
-` + styleCSS + opts.ExtraCSS + `</style></head><body class="` + mode + `">
+` + uiCSS + styleCSS + opts.ExtraCSS + `</style></head><body class="` + mode + `">
 <a class="skip" href="#main">Skip to content</a>
 <nav class="rail" aria-label="Views">
 <a class="brand-mark" href="#studio" title="lookout"><span>L</span>` + brandDot + `</a>

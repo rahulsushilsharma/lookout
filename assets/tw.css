@@ -1,0 +1,23 @@
+@import "tailwindcss";
+@source "../*.go";
+@source "./*.js";
+@plugin "daisyui" {
+  themes: false;
+}
+/* Themes keep lookout's warm neutrals + sky accent. */
+@plugin "daisyui/theme" {
+  name: "light"; default: true; color-scheme: light;
+  --color-base-100: #ffffff; --color-base-200: #fafaf9; --color-base-300: #f4f3f1; --color-base-content: #171717;
+  --color-primary: #11a8ff; --color-primary-content: #ffffff;
+  --color-neutral: #57534e; --color-neutral-content: #fafaf9;
+  --color-success: #22c55e; --color-warning: #f59e0b; --color-error: #dc2626;
+  --radius-box: 0.9rem; --radius-field: 0.6rem; --radius-selector: 1rem;
+}
+@plugin "daisyui/theme" {
+  name: "dark"; prefersdark: true; color-scheme: dark;
+  --color-base-100: #1e1e1c; --color-base-200: #141413; --color-base-300: #262624; --color-base-content: #f5f5f4;
+  --color-primary: #38bdf8; --color-primary-content: #0c0a09;
+  --color-neutral: #a8a29e; --color-neutral-content: #141413;
+  --color-success: #4ade80; --color-warning: #fbbf24; --color-error: #f87171;
+  --radius-box: 0.9rem; --radius-field: 0.6rem; --radius-selector: 1rem;
+}
