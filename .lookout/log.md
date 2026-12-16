@@ -28,3 +28,5 @@
 2026-12-16 20:09 @claude T6 done: research on the studio page so that we can add some 3d animations and better visualize the project ,tasks , brain , sessions and agents working
 2026-12-16 20:15 @claude T8 started: research 3D models for Scene view
 2026-12-16 20:15 @claude T8 done: research 3D models for Scene view
+2026-12-16 21:18 @claude T9 started: fix CI: Windows build step env, Linux runner check
+2026-12-16 21:18 @claude T9 done: fix CI: Windows build step env, Linux runner check
