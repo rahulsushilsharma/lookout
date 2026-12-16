@@ -167,13 +167,13 @@ func renderHTML(root string, ps []P, loose []string, now time.Time, opts PageOpt
 	rescanBtn := ""
 	brandDot := ""
 	if live {
-		agentsNav = "\n" + `<a href="#agents" data-v="agents" title="Agents (4)">` + icon("sparkles", "") + `<span class="nav-lbl">Agents</span><b class="badge live-b" id="nb" hidden></b></a>`
+		agentsNav = "\n" + `<a href="#agents" data-v="agents" title="Agents (4)">` + icon("sparkles", "") + `<span class="nav-lbl">Agents</span><b class="rail-badge live-b" id="nb" hidden></b></a>`
 		rescanBtn = `<button type="button" class="rail-btn" id="rescan-btn" title="Rescan all projects">` + icon("refresh", "") + `</button>`
 		brandDot = `<span class="brand-dot" id="brand-dot" aria-hidden="true"></span>`
 	}
 	termsNav := ""
 	if opts.ShowTerms {
-		termsNav = "\n" + `<a href="#terms" data-v="terms" title="Terminals (5)">` + icon("terminal-window", "") + `<span class="nav-lbl">Terminals</span><b class="badge" id="nt" hidden></b></a>`
+		termsNav = "\n" + `<a href="#terms" data-v="terms" title="Terminals (5)">` + icon("terminal-window", "") + `<span class="nav-lbl">Terminals</span><b class="rail-badge" id="nt" hidden></b></a>`
 	}
 	bootJSON, _ := json.Marshal(projectsPayload{
 		Root:      root,
@@ -192,8 +192,8 @@ func renderHTML(root string, ps []P, loose []string, now time.Time, opts PageOpt
 <a class="brand-mark" href="#studio" title="lookout"><span>L</span>` + brandDot + `</a>
 <div class="rail-nav">
 <a href="#studio" data-v="studio" title="Studio (1)">` + icon("squares-four", "") + `<span class="nav-lbl">Studio</span></a>
-<a href="#projects" data-v="projects" title="Projects (2)">` + icon("grid", "") + `<span class="nav-lbl">Projects</span><b class="badge" id="np"></b></a>
-<a href="#tasks" data-v="tasks" title="Tasks (3)">` + icon("checklist", "") + `<span class="nav-lbl">Tasks</span><b class="badge" id="ntk" hidden></b><i class="stale-dot" id="ntk-stale" hidden title="Stale tasks"></i></a>` + agentsNav + termsNav + `
+<a href="#projects" data-v="projects" title="Projects (2)">` + icon("grid", "") + `<span class="nav-lbl">Projects</span><b class="rail-badge" id="np"></b></a>
+<a href="#tasks" data-v="tasks" title="Tasks (3)">` + icon("checklist", "") + `<span class="nav-lbl">Tasks</span><b class="rail-badge" id="ntk" hidden></b><i class="stale-dot" id="ntk-stale" hidden title="Stale tasks"></i></a>` + agentsNav + termsNav + `
 </div>
 <div class="rail-foot">
 <button type="button" class="rail-btn" id="cmdk-btn" title="Spotlight (⌘K)">` + icon("command", "") + `</button>

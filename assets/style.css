@@ -111,8 +111,8 @@ i.ic svg{width:1em;height:1em;display:block}
   .rail-nav a:active,.rail-btn:active{transform:scale(.93)}
   .rail-nav a[aria-current]{background:var(--surface);color:var(--sky);box-shadow:var(--shadow-sm)}
   .nav-lbl{display:none}
-  .rail-nav .badge{position:absolute;top:4px;right:4px;min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:var(--ink);color:var(--surface);font-size:10px;font-weight:700;line-height:16px;text-align:center}
-  .rail-nav .badge.live-b{background:var(--green-fill);color:#fff}
+  .rail-nav .rail-badge{position:absolute;top:4px;right:4px;min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:var(--ink);color:var(--surface);font-size:10px;font-weight:700;line-height:16px;text-align:center}
+  .rail-nav .rail-badge.live-b{background:var(--green-fill);color:#fff}
   .stale-dot{position:absolute;bottom:6px;right:6px;width:6px;height:6px;border-radius:50%;background:var(--amber-fill)}
   .rail-foot{margin-top:auto;display:flex;flex-direction:column;gap:6px;align-items:center}
   .rail-btn.spin i{animation:spin .7s linear infinite}
@@ -124,8 +124,8 @@ i.ic svg{width:1em;height:1em;display:block}
   .rail-nav a{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 10px;border-radius:12px;color:var(--ink-2);font-size:10px;font-weight:500}
   .rail-nav a i{font-size:20px}
   .rail-nav a[aria-current]{color:var(--sky);background:var(--sky-soft)}
-  .rail-nav .badge{position:absolute;top:0;right:2px;min-width:15px;height:15px;padding:0 4px;border-radius:999px;background:var(--sky);color:#fff;font-size:9.5px;font-weight:700;line-height:15px;text-align:center}
-  .rail-nav .badge.live-b{background:var(--green-fill)}
+  .rail-nav .rail-badge{position:absolute;top:0;right:2px;min-width:15px;height:15px;padding:0 4px;border-radius:999px;background:var(--sky);color:#fff;font-size:9.5px;font-weight:700;line-height:15px;text-align:center}
+  .rail-nav .rail-badge.live-b{background:var(--green-fill)}
   .stale-dot{display:none}
 }
 @keyframes spin{to{transform:rotate(360deg)}}
@@ -349,13 +349,13 @@ body.static .live-only{display:none!important}
 /* Toast Stack */
 #toasts{position:fixed;right:20px;bottom:20px;z-index:var(--z-toast);display:flex;flex-direction:column;gap:8px;pointer-events:none}
 @media(max-width:859px){#toasts{bottom:86px;right:12px;left:12px}}
-.toast{padding:10px 16px;border-radius:999px;background:var(--surface);border:1px solid var(--border);box-shadow:var(--shadow-float);font-size:13px;font-weight:600;display:flex;align-items:center;gap:8px;pointer-events:auto}
-.toast.err{border-color:color-mix(in srgb,var(--red) 45%,var(--border));color:var(--red)}
-.toast.ok i{color:var(--green)}
+.lo-toast{padding:10px 16px;border-radius:999px;background:var(--surface);border:1px solid var(--border);box-shadow:var(--shadow-float);font-size:13px;font-weight:600;display:flex;align-items:center;gap:8px;pointer-events:auto}
+.lo-toast.err{border-color:color-mix(in srgb,var(--red) 45%,var(--border));color:var(--red)}
+.lo-toast.ok i{color:var(--green)}
 
 @media(prefers-reduced-motion:no-preference){
   .view:not([hidden]){animation:fade .2s var(--ease)}
-  .toast{animation:rise .25s var(--spring)}
+  .lo-toast{animation:rise .25s var(--spring)}
 }
 @keyframes rise{from{opacity:0;transform:translateY(8px)}}
 @keyframes fade{from{opacity:0}}

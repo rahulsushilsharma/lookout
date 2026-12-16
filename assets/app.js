@@ -121,7 +121,7 @@
     const box = $("#toasts");
     if (!box) return;
     const el = document.createElement("div");
-    el.className = "toast " + kind;
+    el.className = "lo-toast " + kind;
     el.innerHTML = (kind === "err" ? "⚠ " : '<i class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 13l4 4L19 7"/></svg></i>') + "<span>" + esc(msg) + "</span>";
     box.appendChild(el);
     setTimeout(() => el.remove(), 2500);
