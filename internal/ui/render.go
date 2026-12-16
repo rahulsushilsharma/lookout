@@ -1,4 +1,4 @@
-package main
+package ui
 
 import (
 	_ "embed"
@@ -6,12 +6,28 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/rahulsushilsharma/lookout/internal/project"
 )
 
-//go:generate bun run css
+//go:generate bun run --cwd ../.. css
 
 //go:embed assets/ui.css
 var uiCSS string
+
+//go:embed assets/app.js
+var appJS string
+
+var (
+	//go:embed assets/live.js
+	LiveJS []byte
+	//go:embed assets/term.js
+	TermJS []byte
+	//go:embed assets/scene.js
+	SceneJS []byte
+	//go:embed assets/three.min.js
+	ThreeJS []byte // bun run three
+)
 
 var escaper = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;")
 
@@ -24,7 +40,7 @@ func dayStr(ms int64) string {
 	return time.UnixMilli(ms).UTC().Format("2006-01-02")
 }
 
-func flags(p P) []string {
+func flags(p project.Project) []string {
 	f := []string{}
 	if !p.Git {
 		f = append(f, "no git")
@@ -41,8 +57,8 @@ func flags(p P) []string {
 	return f
 }
 
-func inBucket(ps []P, b string) []P {
-	out := []P{}
+func inBucket(ps []project.Project, b string) []project.Project {
+	out := []project.Project{}
 	for _, p := range ps {
 		if p.Bucket == b {
 			out = append(out, p)
@@ -51,10 +67,10 @@ func inBucket(ps []P, b string) []P {
 	return out
 }
 
-func renderMd(ps []P, loose []string, now time.Time) string {
+func RenderMarkdown(ps []project.Project, loose []string, now time.Time) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# Projects status\n\nGenerated %s. Regenerate: `lookout status`\n", now.Format("2006-01-02 15:04"))
-	for _, bk := range ORDER {
+	for _, bk := range project.Order {
 		list := inBucket(ps, bk)
 		if len(list) == 0 {
 			continue
@@ -86,7 +102,7 @@ func renderMd(ps []P, loose []string, now time.Time) string {
 				}
 				b.WriteString("\n")
 				for _, t := range l.Doing {
-					b.WriteString("  - Doing: " + t.body() + "\n")
+					b.WriteString("  - Doing: " + t.Body() + "\n")
 				}
 			}
 		}
@@ -97,9 +113,9 @@ func renderMd(ps []P, loose []string, now time.Time) string {
 	return b.String()
 }
 
-func nonNilP(ps []P) []P {
+func nonNilP(ps []project.Project) []project.Project {
 	if ps == nil {
-		return []P{}
+		return []project.Project{}
 	}
 	return ps
 }
@@ -110,9 +126,6 @@ func nonNilStr(ss []string) []string {
 	}
 	return ss
 }
-
-//go:embed assets/app.js
-var appJS string
 
 // PageOptions configures the live-mode additions embedded into renderHTML.
 type PageOptions struct {
@@ -145,8 +158,8 @@ const xterm = `<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xterm/
 <script src="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/lib/xterm.js" integrity="sha384-M169f14mRZOXm3hD/v2Ti0ThIT/RnAQagXA9nlE15yHAtrW19gdePJh/HaTzUOe/" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/@xterm/addon-fit@0.10.0/lib/addon-fit.js" integrity="sha384-iF+jqbuti4XlB64clWgFWYEscb+UnSRv3VgVikGYZu+otNFnSHr7y7NcKfBnGizn" crossorigin="anonymous"></script>`
 
-// renderHTML builds the full page. PageOptions is zero-valued for the static file.
-func renderHTML(root string, ps []P, loose []string, now time.Time, opts PageOptions) string {
+// RenderHTML builds the full page. PageOptions is zero-valued for the static file.
+func RenderHTML(root string, ps []project.Project, loose []string, now time.Time, opts PageOptions) string {
 	live := opts.Live
 	showTerms := live && opts.TermdToken != ""
 	mode, conn := "static", `<span class="inline-flex items-center gap-1.5 whitespace-nowrap"><span class="status"></span>snapshot `+now.Format("15:04")+`</span>`
@@ -177,7 +190,7 @@ func renderHTML(root string, ps []P, loose []string, now time.Time, opts PageOpt
 	for _, t := range []string{"light", "dark", "nord", "dim", "cupcake", "business", "sunset"} {
 		themes += `<label class="flex cursor-pointer items-center gap-2 rounded-field px-3 py-1.5 hover:bg-base-200"><input type="radio" name="theme" class="theme-controller radio radio-xs" value="` + t + `" aria-label="` + t + `">` + t + `</label>`
 	}
-	bootJSON, _ := json.Marshal(projectsPayload{
+	bootJSON, _ := json.Marshal(project.Payload{
 		Root:      root,
 		Projects:  nonNilP(ps),
 		Loose:     nonNilStr(loose),

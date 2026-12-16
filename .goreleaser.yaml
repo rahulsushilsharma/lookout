@@ -3,7 +3,8 @@ version: 2
 project_name: lookout
 
 builds:
-  - env:
+  - main: ./cmd/lookout
+    env:
       - CGO_ENABLED=0
     goos:
       - linux

@@ -1,4 +1,4 @@
-package main
+package server
 
 import (
 	"bytes"
@@ -10,11 +10,14 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/rahulsushilsharma/lookout/internal/live"
+	"github.com/rahulsushilsharma/lookout/internal/ui"
 )
 
 func TestServerHostAndOrigin(t *testing.T) {
 	dir := t.TempDir()
-	s := newServer(dir, "", "", "", 4321, newLive(defaultLiveConfig(dir, dir)))
+	s := New(dir, "", "", "", 4321, live.New(live.DefaultConfig(dir, dir)))
 
 	cases := []struct {
 		name   string
@@ -65,7 +68,7 @@ func TestIsSafeTermdURL(t *testing.T) {
 
 func TestPageOfflineAndTermsHidden(t *testing.T) {
 	dir := t.TempDir()
-	s := newServer(dir, "", "", "", 4321, newLive(defaultLiveConfig(dir, dir)))
+	s := New(dir, "", "", "", 4321, live.New(live.DefaultConfig(dir, dir)))
 
 	getPage := func() string {
 		req := httptest.NewRequest(http.MethodGet, "/", nil)
@@ -97,29 +100,11 @@ func TestPageOfflineAndTermsHidden(t *testing.T) {
 	}
 
 	// Static HTML: no CDN requests and no Terminals tab.
-	static := renderHTML(dir, nil, nil, time.Now(), PageOptions{})
+	static := ui.RenderHTML(dir, nil, nil, time.Now(), ui.PageOptions{})
 	for _, banned := range []string{"cdn.jsdelivr.net", `href="#terms"`} {
 		if strings.Contains(static, banned) {
 			t.Errorf("static HTML unexpectedly contains %q", banned)
 		}
-	}
-}
-
-func TestDefaultRoot(t *testing.T) {
-	t.Setenv("LOOKOUT_ROOT", "")
-	t.Setenv("DASH_ROOT", "")
-	if got := defaultRoot(); got != "" {
-		t.Fatalf("empty env: got %q", got)
-	}
-
-	t.Setenv("DASH_ROOT", "/legacy")
-	if got := defaultRoot(); got != "/legacy" {
-		t.Fatalf("fallback env: got %q, want /legacy", got)
-	}
-
-	t.Setenv("LOOKOUT_ROOT", "/modern")
-	if got := defaultRoot(); got != "/modern" {
-		t.Fatalf("LOOKOUT_ROOT: got %q, want /modern", got)
 	}
 }
 
@@ -129,7 +114,7 @@ func TestInteractiveAPIs(t *testing.T) {
 	if err := os.Mkdir(projDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	s := newServer(root, "", "", "tester", 4321, newLive(defaultLiveConfig(root, root)))
+	s := New(root, "", "", "tester", 4321, live.New(live.DefaultConfig(root, root)))
 	s.ws.Rescan()
 
 	doReq := func(method, path string, body any) *httptest.ResponseRecorder {
@@ -183,7 +168,7 @@ func TestInteractiveAPIs(t *testing.T) {
 func TestInteractiveAPISecurity(t *testing.T) {
 	root := t.TempDir()
 	_ = os.Mkdir(filepath.Join(root, "alpha"), 0o755)
-	s := newServer(root, "", "", "", 4321, newLive(defaultLiveConfig(root, root)))
+	s := New(root, "", "", "", 4321, live.New(live.DefaultConfig(root, root)))
 
 	// Missing X-Lookout header -> 403
 	r := httptest.NewRequest(http.MethodPost, "/api/rescan", strings.NewReader(`{}`))

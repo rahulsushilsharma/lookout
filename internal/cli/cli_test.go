@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"bytes"
@@ -9,6 +9,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/rahulsushilsharma/lookout/internal/knowledge"
 )
 
 func TestCLIFlow(t *testing.T) {
@@ -20,15 +22,15 @@ func TestCLIFlow(t *testing.T) {
 	now := time.Date(2026, 12, 8, 14, 2, 0, 0, time.UTC)
 	run := func(cwd, stdin, agent, cmd string, args ...string) (string, error) {
 		var out bytes.Buffer
-		err := runCLI(cliEnv{
-			root:        root,
-			trustedRoot: root,
-			cwd:         cwd,
-			user:        "tester",
-			agent:       agent,
-			now:         func() time.Time { return now },
-			in:          strings.NewReader(stdin),
-			out:         &out,
+		err := Run(Env{
+			Root:        root,
+			TrustedRoot: root,
+			Cwd:         cwd,
+			User:        "tester",
+			Agent:       agent,
+			Now:         func() time.Time { return now },
+			In:          strings.NewReader(stdin),
+			Out:         &out,
 		}, cmd, args)
 		return out.String(), err
 	}
@@ -51,7 +53,7 @@ func TestCLIFlow(t *testing.T) {
 	}
 	wg.Wait()
 	read := func(n string) string { b, _ := os.ReadFile(filepath.Join(dir, ".lookout", n)); return string(b) }
-	f := ParseTasks(read("tasks.md"))
+	f := knowledge.ParseTasks(read("tasks.md"))
 	if f.MaxID() != 20 || len(f.Section("Open").Tasks) != 20 {
 		t.Fatalf("lost or duplicate IDs:\n%s", read("tasks.md"))
 	}
@@ -69,7 +71,7 @@ func TestCLIFlow(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	f = ParseTasks(read("tasks.md"))
+	f = knowledge.ParseTasks(read("tasks.md"))
 	if d := f.Section("Done").Tasks; len(d) != 1 || d[0].Owner != "claude" || d[0].Date != "2026-12-08" || !d[0].Done {
 		t.Fatalf("done = %+v", d)
 	}
@@ -88,27 +90,27 @@ func TestCLIFlow(t *testing.T) {
 func TestBriefCap(t *testing.T) {
 	dir := t.TempDir()
 	var out bytes.Buffer
-	env := cliEnv{cwd: dir, user: "tester", now: time.Now, in: strings.NewReader(""), out: &out}
-	if err := runCLI(env, "init", nil); err != nil {
+	env := Env{Cwd: dir, User: "tester", Now: time.Now, In: strings.NewReader(""), Out: &out}
+	if err := Run(env, "init", nil); err != nil {
 		t.Fatal(err)
 	}
 	big := strings.Repeat("a fact line\n", 2000)
 	_ = os.WriteFile(filepath.Join(dir, ".lookout", "memory.md"), []byte(big), 0o644)
-	_ = runCLI(env, "task", []string{"add", "keep me"})
-	_ = runCLI(env, "task", []string{"start", "1", "@claude"})
+	_ = Run(env, "task", []string{"add", "keep me"})
+	_ = Run(env, "task", []string{"start", "1", "@claude"})
 
 	out.Reset()
-	if err := runCLI(env, "brief", nil); err != nil {
+	if err := Run(env, "brief", nil); err != nil {
 		t.Fatal(err)
 	}
 	b := out.String()
-	if len(b) > briefCap+200 || !strings.Contains(b, "--full") ||
+	if len(b) > knowledge.BriefCap+200 || !strings.Contains(b, "--full") ||
 		!strings.Contains(b, "T1 keep me") || !strings.Contains(b, "started: keep me") || !strings.Contains(b, "Not set yet") {
 		t.Fatalf("cap wrong: %d bytes\n%s", len(b), b)
 	}
 
 	out.Reset()
-	if err := runCLI(env, "brief", []string{"--full"}); err != nil {
+	if err := Run(env, "brief", []string{"--full"}); err != nil {
 		t.Fatal(err)
 	}
 	if out.Len() < len(big) {
@@ -127,20 +129,20 @@ func TestHookTrustedRoot(t *testing.T) {
 
 	// Outside trustedRoot: hook start must be silent.
 	var out strings.Builder
-	if err := hook(cliEnv{trustedRoot: root, cwd: outside, out: &out, now: time.Now}, "start"); err != nil || out.Len() != 0 {
+	if err := hook(Env{TrustedRoot: root, Cwd: outside, Out: &out, Now: time.Now}, "start"); err != nil || out.Len() != 0 {
 		t.Fatalf("outside root leaked brief: err=%v out=%q", err, out.String())
 	}
 
 	// Inside trustedRoot: hook start emits brief.
 	out.Reset()
-	if err := hook(cliEnv{trustedRoot: root, cwd: inside, out: &out, now: time.Now}, "start"); err != nil || !strings.Contains(out.String(), "secret-dir") {
+	if err := hook(Env{TrustedRoot: root, Cwd: inside, Out: &out, Now: time.Now}, "start"); err != nil || !strings.Contains(out.String(), "secret-dir") {
 		t.Fatalf("inside root failed: err=%v out=%q", err, out.String())
 	}
 }
 
 func TestStopNudge(t *testing.T) {
 	dir := t.TempDir()
-	store := openLookout(dir)
+	store := knowledge.Open(dir)
 	if _, err := store.Init(); err != nil {
 		t.Fatal(err)
 	}
@@ -149,7 +151,7 @@ func TestStopNudge(t *testing.T) {
 	}
 	run := func(stdin string) string {
 		var out bytes.Buffer
-		if err := hook(cliEnv{cwd: dir, in: strings.NewReader(stdin), out: &out, now: time.Now}, "stop"); err != nil {
+		if err := hook(Env{Cwd: dir, In: strings.NewReader(stdin), Out: &out, Now: time.Now}, "stop"); err != nil {
 			t.Fatal(err)
 		}
 		return out.String()

@@ -9,6 +9,12 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"github.com/rahulsushilsharma/lookout/internal/cli"
+	"github.com/rahulsushilsharma/lookout/internal/live"
+	"github.com/rahulsushilsharma/lookout/internal/project"
+	"github.com/rahulsushilsharma/lookout/internal/server"
+	"github.com/rahulsushilsharma/lookout/internal/ui"
 )
 
 func defaultRoot() string {
@@ -23,7 +29,7 @@ func main() {
 	port := flag.Int("port", 4321, "port for serve (always binds 127.0.0.1)")
 	out := flag.String("out", ".", "folder that status writes STATUS.md and index.html into")
 	var agySQL bool
-	registerAgySQLFlag(&agySQL)
+	live.RegisterAgySQLFlag(&agySQL)
 	termd := flag.String("termd", "http://127.0.0.1:4322", "termd URL for optional terminal tabs")
 	flag.Usage = func() {
 		fmt.Fprintln(os.Stderr, "usage: lookout [flags] [serve|status]\n\n  serve   live dashboard on http://127.0.0.1:PORT (default)\n  status  write STATUS.md and a static index.html\n  init [project]           create .lookout/ (never overwrites)\n  brief [project] [--full] print the project brief (~2k tokens)\n  task add \"<title>\" [@owner] [#label] | start <id> [@owner] | done <id>\n  hook start|stop          for Claude Code hooks; silent without .lookout/\n\nflags:")
@@ -46,26 +52,26 @@ func main() {
 
 	switch flag.Arg(0) {
 	case "", "serve":
-		log.Fatal(serve(abs, home, *port, *termd, agySQL))
+		log.Fatal(server.Serve(abs, home, *port, *termd, agySQL))
 	case "status":
 		now := time.Now()
-		ps, loose := scanRoot(abs, now)
-		must(os.WriteFile(filepath.Join(*out, "STATUS.md"), []byte(renderMd(ps, loose, now)), 0o600))
-		must(os.WriteFile(filepath.Join(*out, "index.html"), []byte(renderHTML(abs, ps, loose, now, PageOptions{})), 0o600))
+		ps, loose := project.ScanRoot(abs, now)
+		must(os.WriteFile(filepath.Join(*out, "STATUS.md"), []byte(ui.RenderMarkdown(ps, loose, now)), 0o600))
+		must(os.WriteFile(filepath.Join(*out, "index.html"), []byte(ui.RenderHTML(abs, ps, loose, now, ui.PageOptions{})), 0o600))
 		fmt.Printf("%d projects -> %s\n", len(ps), filepath.Join(*out, "index.html"))
 	case "init", "brief", "task", "hook":
 		cwd, _ := os.Getwd()
-		env := cliEnv{
-			root:        abs,
-			trustedRoot: trustedRoot,
-			cwd:         cwd,
-			user:        os.Getenv("USER"),
-			agent:       os.Getenv("LOOKOUT_AGENT"),
-			now:         time.Now,
-			in:          os.Stdin,
-			out:         os.Stdout,
+		env := cli.Env{
+			Root:        abs,
+			TrustedRoot: trustedRoot,
+			Cwd:         cwd,
+			User:        os.Getenv("USER"),
+			Agent:       os.Getenv("LOOKOUT_AGENT"),
+			Now:         time.Now,
+			In:          os.Stdin,
+			Out:         os.Stdout,
 		}
-		if err := runCLI(env, flag.Arg(0), flag.Args()[1:]); err != nil {
+		if err := cli.Run(env, flag.Arg(0), flag.Args()[1:]); err != nil {
 			fmt.Fprintln(os.Stderr, "lookout:", err)
 			os.Exit(1)
 		}

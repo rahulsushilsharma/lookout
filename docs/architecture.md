@@ -29,12 +29,12 @@ flowchart LR
     G[(git state)]
   end
 
-  subgraph Lookout["lookout binary"]
-    CLI["cli.go<br/>init · brief · task add/start/done · hook"]
-    KN["knowledge.go<br/>tasks.md parser + Format (flock)"]
-    SC["scan.go + structure.go<br/>projects, git, structure map"]
-    LV["live.go + agy_*.go<br/>session tailer"]
-    SV["server.go<br/>/api/* · /events (SSE)"]
+  subgraph Lookout["lookout binary (cmd/lookout)"]
+    CLI["internal/cli<br/>init · brief · task add/start/done · hook"]
+    KN["internal/knowledge<br/>tasks.md parser + Format (flock)"]
+    SC["internal/project + internal/repo<br/>projects, git, structure map"]
+    LV["internal/live<br/>session tailer (+ agy_sqlite)"]
+    SV["internal/server + internal/ui<br/>/api/* · /events (SSE) · HTML"]
   end
 
   CC -- loads --> SK

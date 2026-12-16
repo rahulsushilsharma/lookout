@@ -16,12 +16,12 @@ Dashboard monitoring reads these files only and never calls a model, so it costs
 Download a prebuilt binary from [GitHub Releases](https://github.com/rahulsushilsharma/lookout/releases), or install with Go (1.22+):
 
 ```sh
-go install github.com/rahulsushilsharma/lookout@latest
+go install github.com/rahulsushilsharma/lookout/cmd/lookout@latest
 ```
 
-Or build from source: `CGO_ENABLED=0 go build .` (no cgo; add `-tags agysqlite` if you want the optional `-agy-sqlite` flag).
+Or build from source: `CGO_ENABLED=0 go build ./cmd/lookout` (no cgo; add `-tags agysqlite` if you want the optional `-agy-sqlite` flag).
 
-The dashboard CSS (`assets/ui.css`) is generated from `assets/tw.css` with Tailwind CSS and daisyUI, and committed, so `go build` needs no JavaScript tooling. After changing classes in `assets/*.js`, the Go templates or `assets/tw.css`, run `bun install` once, then `bun run css` (or `bun run css:watch` while you work), and commit the new `assets/ui.css`.
+The dashboard CSS (`internal/ui/assets/ui.css`) is generated from `internal/ui/assets/tw.css` with Tailwind CSS and daisyUI, and committed, so `go build` needs no JavaScript tooling. After changing classes in `internal/ui/assets/*.js`, the Go templates or `internal/ui/assets/tw.css`, run `bun install` once, then `bun run css` (or `bun run css:watch` while you work), and commit the new `internal/ui/assets/ui.css`.
 
 ## Use
 

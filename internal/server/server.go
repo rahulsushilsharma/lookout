@@ -1,8 +1,7 @@
-package main
+package server
 
 import (
 	"context"
-	_ "embed"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -16,44 +15,38 @@ import (
 	"strings"
 	"sync"
 	"time"
-)
 
-var (
-	//go:embed assets/live.js
-	liveJS []byte
-	//go:embed assets/term.js
-	termJS []byte
-	//go:embed assets/scene.js
-	sceneJS []byte
-	//go:embed assets/three.min.js
-	threeJS []byte // bun run three
+	"github.com/rahulsushilsharma/lookout/internal/knowledge"
+	"github.com/rahulsushilsharma/lookout/internal/live"
+	"github.com/rahulsushilsharma/lookout/internal/project"
+	"github.com/rahulsushilsharma/lookout/internal/ui"
 )
 
 const manifest = `{"name":"lookout","short_name":"lookout","start_url":"/","display":"standalone","background_color":"#f5f5f7","theme_color":"#f5f5f7"}`
 
-type server struct {
+type Server struct {
 	termdURL, termdToken, user string
 	port                       int
-	ws                         *Workspace
-	live                       *Live
+	ws                         *project.Workspace
+	live                       *live.Live
 
 	mu      sync.Mutex
 	clients map[chan []byte]bool
 }
 
-func newServer(root, termdURL, termdToken, user string, port int, live *Live) *server {
-	return &server{
+func New(root, termdURL, termdToken, user string, port int, l *live.Live) *Server {
+	return &Server{
 		termdURL:   termdURL,
 		termdToken: termdToken,
 		user:       user,
 		port:       port,
-		ws:         newWorkspace(root, nil),
-		live:       live,
+		ws:         project.NewWorkspace(root, nil),
+		live:       l,
 		clients:    map[chan []byte]bool{},
 	}
 }
 
-func (s *server) send(ev string, d any) {
+func (s *Server) send(ev string, d any) {
 	b, _ := json.Marshal(d)
 	m := []byte("event: " + ev + "\ndata: " + string(b) + "\n\n")
 	s.mu.Lock()
@@ -66,7 +59,7 @@ func (s *server) send(ev string, d any) {
 	}
 }
 
-func (s *server) loop(ctx context.Context) {
+func (s *Server) loop(ctx context.Context) {
 	fast, mid, slow := time.NewTicker(1500*time.Millisecond), time.NewTicker(10*time.Second), time.NewTicker(5*time.Minute)
 	defer fast.Stop()
 	defer mid.Stop()
@@ -114,9 +107,9 @@ func (s *server) loop(ctx context.Context) {
 	}
 }
 
-func (s *server) page() string {
+func (s *Server) page() string {
 	snap := s.ws.Snapshot()
-	return renderHTML(snap.Root, snap.Projects, snap.Loose, time.Now(), PageOptions{
+	return ui.RenderHTML(snap.Root, snap.Projects, snap.Loose, time.Now(), ui.PageOptions{
 		Live:       true,
 		TermdURL:   s.termdURL,
 		TermdToken: s.termdToken,
@@ -195,7 +188,7 @@ func readJSONBody(w http.ResponseWriter, r *http.Request, dst any) bool {
 	return true
 }
 
-func (s *server) actor() string {
+func (s *Server) actor() string {
 	if s.user != "" {
 		return s.user
 	}
@@ -203,11 +196,11 @@ func (s *server) actor() string {
 }
 
 func handleProjectPost[Req any](
-	s *server,
+	s *Server,
 	w http.ResponseWriter,
 	r *http.Request,
 	projectOf func(Req) string,
-	fn func(LookoutStore, Req) (map[string]any, int, error),
+	fn func(knowledge.Store, Req) (map[string]any, int, error),
 ) {
 	if !requireWritePost(w, r) {
 		return
@@ -239,7 +232,7 @@ func handleProjectPost[Req any](
 	writeJSON(w, http.StatusOK, resp)
 }
 
-func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if !isLocalHost(r.Host, s.port) {
 		http.Error(w, "forbidden", http.StatusForbidden)
 		return
@@ -258,16 +251,16 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "/live.js", "/term.js":
 		w.Header().Set("content-type", "text/javascript")
 		if r.URL.Path == "/live.js" {
-			w.Write(liveJS)
+			w.Write(ui.LiveJS)
 		} else {
-			w.Write(termJS)
+			w.Write(ui.TermJS)
 		}
 	case "/scene.js", "/three.min.js":
 		w.Header().Set("content-type", "text/javascript")
 		if r.URL.Path == "/scene.js" {
-			w.Write(sceneJS)
+			w.Write(ui.SceneJS)
 		} else {
-			w.Write(threeJS)
+			w.Write(ui.ThreeJS)
 		}
 	case "/manifest.webmanifest":
 		w.Header().Set("content-type", "application/manifest+json")
@@ -301,7 +294,7 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		type initReq struct {
 			Project string `json:"project"`
 		}
-		handleProjectPost(s, w, r, func(q initReq) string { return q.Project }, func(store LookoutStore, _ initReq) (map[string]any, int, error) {
+		handleProjectPost(s, w, r, func(q initReq) string { return q.Project }, func(store knowledge.Store, _ initReq) (map[string]any, int, error) {
 			_, err := store.Init()
 			return nil, http.StatusInternalServerError, err
 		})
@@ -310,7 +303,7 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			Project string `json:"project"`
 			Raw     string `json:"raw"`
 		}
-		handleProjectPost(s, w, r, func(q addReq) string { return q.Project }, func(store LookoutStore, q addReq) (map[string]any, int, error) {
+		handleProjectPost(s, w, r, func(q addReq) string { return q.Project }, func(store knowledge.Store, q addReq) (map[string]any, int, error) {
 			t, err := store.AddTask(q.Raw)
 			return map[string]any{"task": t}, http.StatusBadRequest, err
 		})
@@ -320,7 +313,7 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			ID      int    `json:"id"`
 			Owner   string `json:"owner"`
 		}
-		handleProjectPost(s, w, r, func(q startReq) string { return q.Project }, func(store LookoutStore, q startReq) (map[string]any, int, error) {
+		handleProjectPost(s, w, r, func(q startReq) string { return q.Project }, func(store knowledge.Store, q startReq) (map[string]any, int, error) {
 			t, err := store.StartTask(q.ID, q.Owner, s.actor(), time.Now())
 			return map[string]any{"task": t}, http.StatusBadRequest, err
 		})
@@ -329,7 +322,7 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			Project string `json:"project"`
 			ID      int    `json:"id"`
 		}
-		handleProjectPost(s, w, r, func(q taskIDReq) string { return q.Project }, func(store LookoutStore, q taskIDReq) (map[string]any, int, error) {
+		handleProjectPost(s, w, r, func(q taskIDReq) string { return q.Project }, func(store knowledge.Store, q taskIDReq) (map[string]any, int, error) {
 			t, err := store.CompleteTask(q.ID, s.actor(), time.Now())
 			return map[string]any{"task": t}, http.StatusBadRequest, err
 		})
@@ -338,7 +331,7 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			Project string `json:"project"`
 			ID      int    `json:"id"`
 		}
-		handleProjectPost(s, w, r, func(q taskIDReq) string { return q.Project }, func(store LookoutStore, q taskIDReq) (map[string]any, int, error) {
+		handleProjectPost(s, w, r, func(q taskIDReq) string { return q.Project }, func(store knowledge.Store, q taskIDReq) (map[string]any, int, error) {
 			t, err := store.ReopenTask(q.ID, s.actor(), time.Now())
 			return map[string]any{"task": t}, http.StatusBadRequest, err
 		})
@@ -348,7 +341,7 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			File    string `json:"file"`
 			Content string `json:"content"`
 		}
-		handleProjectPost(s, w, r, func(q docReq) string { return q.Project }, func(store LookoutStore, q docReq) (map[string]any, int, error) {
+		handleProjectPost(s, w, r, func(q docReq) string { return q.Project }, func(store knowledge.Store, q docReq) (map[string]any, int, error) {
 			return nil, http.StatusBadRequest, store.SaveDoc(q.File, q.Content)
 		})
 	case "/api/log":
@@ -357,9 +350,9 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			Task    int    `json:"task"`
 			Text    string `json:"text"`
 		}
-		handleProjectPost(s, w, r, func(q logReq) string { return q.Project }, func(store LookoutStore, q logReq) (map[string]any, int, error) {
+		handleProjectPost(s, w, r, func(q logReq) string { return q.Project }, func(store knowledge.Store, q logReq) (map[string]any, int, error) {
 			err := store.Log(s.actor(), q.Task, q.Text, time.Now())
-			if errors.Is(err, errLogTextRequired) {
+			if errors.Is(err, knowledge.ErrLogTextRequired) {
 				return nil, http.StatusBadRequest, err
 			}
 			return nil, http.StatusInternalServerError, err
@@ -394,7 +387,7 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func serve(root, home string, port int, termdURL string, agySQL bool) error {
+func Serve(root, home string, port int, termdURL string, agySQL bool) error {
 	var termdToken string
 	if termdURL != "" {
 		if isSafeTermdURL(termdURL) {
@@ -404,9 +397,9 @@ func serve(root, home string, port int, termdURL string, agySQL bool) error {
 			log.Printf("warning: ignoring -termd token for non-loopback http URL %q", termdURL)
 		}
 	}
-	cfg := defaultLiveConfig(root, home)
+	cfg := live.DefaultConfig(root, home)
 	cfg.AgySQL = agySQL
-	s := newServer(root, termdURL, termdToken, os.Getenv("USER"), port, newLive(cfg))
+	s := New(root, termdURL, termdToken, os.Getenv("USER"), port, live.New(cfg))
 	s.ws.Rescan()
 	s.live.Poll()
 	ctx, cancel := context.WithCancel(context.Background())
