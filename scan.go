@@ -2,15 +2,12 @@ package main
 
 import (
 	"encoding/json"
-	"fmt"
 	"io/fs"
-	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 )
@@ -39,16 +36,6 @@ var ORDER = []string{"Active", "Recent", "Dormant", "Archive"}
 const day = 86400000
 
 var pruneDirs = map[string]bool{"node_modules": true, ".git": true, "build": true, ".gradle": true, ".venv": true}
-
-func sh(dir string, name string, args ...string) string {
-	cmd := exec.Command(name, args...)
-	cmd.Dir = dir
-	out, err := cmd.Output()
-	if err != nil {
-		return ""
-	}
-	return strings.TrimSpace(string(out))
-}
 
 func lastMtime(dir string) int64 {
 	var max int64
@@ -136,26 +123,6 @@ func stack(dir string) []string {
 	return s
 }
 
-var ghPrefix = regexp.MustCompile(`^.*github\.com[:/]`)
-
-func cleanRemote(raw string) string {
-	raw = strings.TrimSpace(raw)
-	if raw == "" {
-		return ""
-	}
-	if strings.Contains(raw, "://") {
-		if u, err := url.Parse(raw); err == nil {
-			u.User = nil
-			raw = u.String()
-		}
-	} else if at := strings.IndexByte(raw, '@'); at >= 0 && strings.IndexByte(raw[at+1:], ':') >= 0 {
-		if userColon := strings.IndexByte(raw[:at], ':'); userColon >= 0 {
-			raw = raw[:userColon] + raw[at:]
-		}
-	}
-	return strings.TrimSuffix(ghPrefix.ReplaceAllString(raw, ""), ".git")
-}
-
 func dateMs(d string) int64 {
 	t, err := time.Parse("2006-01-02", d)
 	if err != nil {
@@ -176,21 +143,13 @@ func lines(s string) []string {
 
 // scanProject scans one project folder.
 func scanProject(dir, name string, now time.Time) P {
-	_, err := os.Stat(filepath.Join(dir, ".git"))
-	git := err == nil
-	g := func(a ...string) string {
-		if !git {
-			return ""
-		}
-		return sh(dir, "git", a...)
-	}
+	gs := inspectGit(dir, true)
 	mtime := lastMtime(dir)
-	lastDate := g("log", "-1", "--format=%cs")
-	newest := max(mtime, dateMs(lastDate))
+	newest := max(mtime, dateMs(gs.LastDate))
 	age := float64(now.UnixMilli()-newest) / day
 	bucket := "Archive"
 	switch {
-	case !git && age > 180:
+	case !gs.IsRepo && age > 180:
 	case age <= 7:
 		bucket = "Active"
 	case age <= 30:
@@ -198,26 +157,13 @@ func scanProject(dir, name string, now time.Time) P {
 	case age <= 365:
 		bucket = "Dormant"
 	}
-	ahead := g("rev-list", "--count", "@{u}..HEAD")
-	if ahead == "" && g("remote") != "" {
-		ahead = "?"
-	}
-	shortcuts := 0
-	for _, l := range lines(g("grep", "-c", "-E", "shortcut:|TODO|FIXME")) {
-		n, _ := strconv.Atoi(l[strings.LastIndex(l, ":")+1:])
-		shortcuts += n
-	}
-	dirty := 0
-	if git {
-		dirty = len(gitChangedFiles(dir))
-	}
 	return P{
-		Name: name, Desc: describe(dir), Stack: stack(dir), Mtime: mtime, Git: git, Bucket: bucket,
-		Branch: g("branch", "--show-current"), Last: g("log", "-1", "--format=%s"), LastDate: lastDate,
-		Commits: lines(g("log", "-5", "--format=%cs  %s")), Dirty: dirty,
-		Ahead:     ahead,
-		Remote:    cleanRemote(g("remote", "get-url", "origin")),
-		Shortcuts: shortcuts,
+		Name: name, Desc: describe(dir), Stack: stack(dir), Mtime: mtime, Git: gs.IsRepo, Bucket: bucket,
+		Branch: gs.Branch, Last: gs.LastSubject, LastDate: gs.LastDate,
+		Commits: gs.Commits, Dirty: len(gs.Changed),
+		Ahead:     gs.Ahead,
+		Remote:    gs.Remote,
+		Shortcuts: gs.Shortcuts,
 		Look:      openLookout(dir).Read(now),
 	}
 }
@@ -241,64 +187,7 @@ func scanRoot(root string, now time.Time) (projects []P, loose []string) {
 	return projects, loose
 }
 
-// gitChangedFiles returns paths from `git status --porcelain`.
-// Calls exec.Command directly because sh() trims leading spaces, corrupting column 1 (e.g. " M file").
-func gitChangedFiles(dir string) []string {
-	cmd := exec.Command("git", "status", "--porcelain")
-	cmd.Dir = dir
-	out, err := cmd.Output()
-	if err != nil {
-		return nil
-	}
-	raw := strings.TrimRight(string(out), "\r\n")
-	if raw == "" {
-		return nil
-	}
-	var files []string
-	for _, line := range strings.Split(raw, "\n") {
-		if len(line) < 4 {
-			continue
-		}
-		f := strings.TrimSpace(line[3:])
-		if _, after, ok := strings.Cut(f, " -> "); ok {
-			f = after
-		}
-		f = strings.Trim(f, `"`)
-		if f != "" {
-			files = append(files, f)
-		}
-	}
-	return files
-}
-
-func gitBriefSummary(dir string) string {
-	if _, err := os.Stat(filepath.Join(dir, ".git")); err != nil {
-		return ""
-	}
-	branch := sh(dir, "git", "branch", "--show-current")
-	if branch == "" {
-		branch = "detached"
-	}
-	var meta []string
-	if dirty := len(gitChangedFiles(dir)); dirty > 0 {
-		meta = append(meta, fmt.Sprintf("%d uncommitted", dirty))
-	}
-	if ahead := sh(dir, "git", "rev-list", "--count", "@{u}..HEAD"); ahead != "" && ahead != "0" {
-		meta = append(meta, ahead+" unpushed")
-	}
-	state := "clean"
-	if len(meta) > 0 {
-		state = strings.Join(meta, ", ")
-	}
-	var b strings.Builder
-	fmt.Fprintf(&b, "## Git\nbranch: %s (%s)\n", branch, state)
-	for _, c := range lines(sh(dir, "git", "log", "-5", "--format=%cs  %s")) {
-		b.WriteString("- " + c + "\n")
-	}
-	return b.String()
-}
-
-func bucketIdx(b string) int { return bucketOf(ORDER, b) }
+func bucketIdx(b string) int { return slices.Index(ORDER, b) }
 
 func sortProjects(ps []P) {
 	newest := func(p P) int64 { return max(p.Mtime, dateMs(p.LastDate)) }

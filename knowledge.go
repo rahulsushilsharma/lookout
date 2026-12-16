@@ -18,6 +18,8 @@ const (
 	briefCap    = 8000 // keeps the brief near 2k tokens (~4 chars per token)
 )
 
+var errLogTextRequired = errors.New("log text is required")
+
 var starterFiles = []struct{ name, body string }{
 	{"direction.md", "# Direction\n\n## Goal\n(one or two lines: what this project is for)\n\n## Current focus\n(what matters now)\n\n## Out of scope\n(what not to do)\n"},
 	{"tasks.md", "# Tasks\n\n## Open\n\n## Doing\n\n## Done\n"},
@@ -293,6 +295,12 @@ func (s LookoutStore) Exists() bool {
 	return err == nil && st.IsDir()
 }
 
+func (s LookoutStore) HasDoingTask() bool {
+	tf := ParseTasks(s.readFile("tasks.md"))
+	sec := tf.Section("Doing")
+	return sec != nil && len(sec.Tasks) > 0
+}
+
 func (s LookoutStore) readFile(name string) string {
 	b, _ := os.ReadFile(s.path(name))
 	return strings.TrimSpace(string(b))
@@ -433,7 +441,25 @@ func (s LookoutStore) Brief(full bool) (string, error) {
 	return b.String(), nil
 }
 
-func (s LookoutStore) AppendLog(e LogEntry, dedupeLast bool) error {
+func newLogEntry(now time.Time, agent string, task int, text string) LogEntry {
+	return LogEntry{
+		Date:  now.Format("2006-01-02"),
+		Time:  now.Format("15:04"),
+		Agent: agent,
+		Task:  task,
+		Text:  text,
+	}
+}
+
+func (s LookoutStore) Log(actor string, task int, text string, now time.Time) error {
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return errLogTextRequired
+	}
+	return s.AppendLog(newLogEntry(now, actor, task, text))
+}
+
+func (s LookoutStore) AppendLog(e LogEntry) error {
 	fh, err := os.OpenFile(s.path("log.md"), os.O_RDWR|os.O_CREATE, 0o644)
 	if err != nil {
 		return err
@@ -443,16 +469,7 @@ func (s LookoutStore) AppendLog(e LogEntry, dedupeLast bool) error {
 		return err
 	}
 	needNL := false
-	if dedupeLast {
-		old, err := io.ReadAll(fh)
-		if err != nil {
-			return err
-		}
-		if l := ParseLog(string(old)); len(l) > 0 && l[len(l)-1].Text == e.Text {
-			return nil
-		}
-		needNL = len(old) > 0 && old[len(old)-1] != '\n'
-	} else if st, err := fh.Stat(); err == nil && st.Size() > 0 {
+	if st, err := fh.Stat(); err == nil && st.Size() > 0 {
 		if _, err := fh.Seek(-1, io.SeekEnd); err == nil {
 			var last [1]byte
 			if n, _ := fh.Read(last[:]); n == 1 && last[0] != '\n' {
@@ -499,7 +516,7 @@ func (s LookoutStore) mutateTasks(fn func(*TaskFile) (Task, *LogEntry, error)) (
 		return Task{}, err
 	}
 	if logged != nil {
-		if err := s.AppendLog(*logged, false); err != nil {
+		if err := s.AppendLog(*logged); err != nil {
 			return Task{}, err
 		}
 	}
@@ -525,20 +542,14 @@ func (s LookoutStore) StartTask(id int, owner, fallbackAgent string, now time.Ti
 		if !ok {
 			return Task{}, nil, fmt.Errorf("no task T%d", id)
 		}
-		if owner != "" {
+		if owner = strings.TrimPrefix(strings.TrimSpace(owner), "@"); owner != "" {
 			t.Owner = owner
 		}
 		t.Done, t.Date = false, ""
 		sec := f.section("Doing")
 		sec.Tasks = append(sec.Tasks, t)
-		logged := &LogEntry{
-			Date:  now.Format("2006-01-02"),
-			Time:  now.Format("15:04"),
-			Agent: ownerOr(t.Owner, fallbackAgent),
-			Task:  id,
-			Text:  "started: " + t.Title,
-		}
-		return t, logged, nil
+		logged := newLogEntry(now, ownerOr(t.Owner, fallbackAgent), id, "started: "+t.Title)
+		return t, &logged, nil
 	})
 }
 
@@ -551,14 +562,8 @@ func (s LookoutStore) CompleteTask(id int, fallbackAgent string, now time.Time) 
 		t.Done, t.Date = true, now.Format("2006-01-02")
 		sec := f.section("Done")
 		sec.Tasks = append(sec.Tasks, t)
-		logged := &LogEntry{
-			Date:  t.Date,
-			Time:  now.Format("15:04"),
-			Agent: ownerOr(t.Owner, fallbackAgent),
-			Task:  id,
-			Text:  "done: " + t.Title,
-		}
-		return t, logged, nil
+		logged := newLogEntry(now, ownerOr(t.Owner, fallbackAgent), id, "done: "+t.Title)
+		return t, &logged, nil
 	})
 }
 
@@ -572,14 +577,8 @@ func (s LookoutStore) ReopenTask(id int, actor string, now time.Time) (Task, err
 		t.Done, t.Date = false, ""
 		sec := f.section("Open")
 		sec.Tasks = append(sec.Tasks, t)
-		logged := &LogEntry{
-			Date:  now.Format("2006-01-02"),
-			Time:  now.Format("15:04"),
-			Agent: ownerOr(actor, t.Owner),
-			Task:  id,
-			Text:  "reopened: " + t.Title,
-		}
-		return t, logged, nil
+		logged := newLogEntry(now, ownerOr(actor, t.Owner), id, "reopened: "+t.Title)
+		return t, &logged, nil
 	})
 }
 

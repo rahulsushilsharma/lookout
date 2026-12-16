@@ -37,6 +37,13 @@ func (e cliEnv) currentTime() time.Time {
 	return time.Now()
 }
 
+func (e cliEnv) fallbackAgent() string {
+	if e.agent != "" {
+		return e.agent
+	}
+	return e.user
+}
+
 // projectDir resolves the project for a CLI command: an explicit path, a folder under
 // root, or else the nearest parent of cwd that has .lookout/.
 func projectDir(root, cwd, arg string) (string, error) {
@@ -96,7 +103,7 @@ func runCLI(env cliEnv, cmd string, args []string) error {
 		if err != nil {
 			return err
 		}
-		msg, err := taskCmd(openLookout(dir), args[0], args[1:], env.user, env.currentTime())
+		msg, err := taskCmd(openLookout(dir), args[0], args[1:], env.fallbackAgent(), env.currentTime())
 		if err == nil {
 			fmt.Fprintln(env.out, msg)
 		}
@@ -167,7 +174,7 @@ func taskCmd(store LookoutStore, op string, args []string, fallbackAgent string,
 		}
 		owner := ""
 		if len(args) > 1 && strings.HasPrefix(args[1], "@") {
-			owner = args[1][1:]
+			owner = args[1]
 		}
 		t, err := store.StartTask(id, owner, fallbackAgent, now)
 		if err != nil {
@@ -193,7 +200,13 @@ func withinRoot(dir, trustedRoot string) bool {
 	if trustedRoot == "" {
 		return true
 	}
-	d, r := filepath.Clean(dir), filepath.Clean(trustedRoot)
+	resolve := func(p string) string {
+		if r, err := filepath.EvalSymlinks(p); err == nil {
+			return r
+		}
+		return filepath.Clean(p)
+	}
+	d, r := resolve(dir), resolve(trustedRoot)
 	return d == r || strings.HasPrefix(d, r+string(filepath.Separator))
 }
 
@@ -234,13 +247,12 @@ func stopNudge(env cliEnv, dir string, store LookoutStore) error {
 			return nil
 		}
 	}
-	tf := ParseTasks(store.readFile("tasks.md"))
-	if sec := tf.Section("Doing"); sec != nil && len(sec.Tasks) > 0 {
+	if store.HasDoingTask() {
 		return nil
 	}
 	dirty := false
-	for _, l := range strings.Split(sh(dir, "git", "status", "--porcelain"), "\n") {
-		if l != "" && !strings.Contains(l, ".lookout/") {
+	for _, f := range gitChangedFiles(dir) {
+		if f != lookoutDir && !strings.HasPrefix(f, lookoutDir+"/") {
 			dirty = true
 			break
 		}

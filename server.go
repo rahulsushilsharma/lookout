@@ -4,6 +4,7 @@ import (
 	"context"
 	_ "embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net"
@@ -28,48 +29,28 @@ var (
 	threeJS []byte // bun run three
 )
 
-// agentsView is the live agents screen; termsView is included only when termd is configured.
-const agentsView = `<section class="view mx-auto w-full max-w-6xl p-4 lg:p-8" id="v-agents" aria-label="Agents" hidden><div id="sessions"><div class="skeleton mb-2.5 h-[82px] rounded-2xl"></div><div class="skeleton mb-2.5 h-[82px] rounded-2xl"></div><div class="skeleton mb-2.5 h-[82px] rounded-2xl"></div></div></section>`
-
-// sceneView is the 3D overview; assets/scene.js fills it on first open.
-const sceneView = `<section class="view mx-auto flex h-[calc(100dvh-3.5rem)] w-full max-w-6xl flex-col gap-2 p-4 lg:p-8" id="v-scene" aria-label="Scene" hidden><div id="scene-root" class="flex min-h-0 flex-1 flex-col gap-2"><p class="text-base-content/75"><span data-count></span> · Drag to orbit, scroll to zoom, click a project to focus it. Amber: uncommitted changes. Blue: unpushed commits. Crystal: has .lookout/. Blocks: open tasks (neutral), doing (blue, red if stale), done this week (green); the crystal pulses on a new log line. Orbs: live agent sessions, bright while working, bigger with more context; click one for Agents.</p><p class="min-h-5 font-semibold" data-focus aria-live="polite"></p><div data-stage class="min-h-0 flex-1 overflow-hidden rounded-box border border-base-content/10 bg-base-200"><div class="skeleton h-full w-full"></div></div></div></section>`
-
-func termsView() string {
-	return `<section class="view mx-auto w-full max-w-6xl p-4 lg:p-8" id="v-terms" aria-label="Terminals" hidden>
-<div class="card card-border mb-4 flex-row flex-wrap items-center justify-between gap-2.5 bg-base-100 px-4 py-3" id="term-launch" hidden>
-<label class="flex items-center gap-2 text-[12.5px] font-semibold text-base-content/70"><span>Project</span><select class="select select-sm w-auto" id="term-proj" aria-label="Project for new terminal"></select></label>
-<div class="flex flex-wrap gap-1.5">
-<button type="button" class="btn btn-sm" data-tc="shell">` + icon("terminal", "") + `<span>Terminal</span></button>
-<button type="button" class="btn btn-sm" data-tc="claude">` + icon("sparkles", "") + `<span>Claude</span></button>
-<button type="button" class="btn btn-sm" data-tc="agy">` + icon("robot", "") + `<span>Agy</span></button>
-</div></div>
-<div class="flex flex-col items-center gap-1.5 px-5 py-14 text-center text-base-content/70 [&>i]:text-3xl [&_h3]:text-lg [&_h3]:font-bold [&_h3]:text-base-content [&_p]:max-w-[44ch]" id="tdown" hidden>` + icon("plugs", "") + `<h3>Terminal tabs are off</h3><p>They need the optional <code>termd</code> daemon running on <code>-termd</code>.</p></div>
-<div class="flex flex-col items-center gap-1.5 px-5 py-14 text-center text-base-content/70 [&>i]:text-3xl [&_h3]:text-lg [&_h3]:font-bold [&_h3]:text-base-content [&_p]:max-w-[44ch]" id="tnone">` + icon("terminal", "") + `<h3>No terminals open</h3><p>Pick a project above or open any project inspector to start a terminal, claude, or agy tab.</p></div>
-<div id="tp" class="card card-border grid h-[calc(100dvh-220px)] min-h-[340px] grid-rows-[auto_1fr] overflow-hidden bg-base-100" hidden role="region" aria-label="Terminals"><div class="flex items-center justify-between gap-2 border-b border-base-content/10 bg-base-200 px-2 py-1.5"><div id="tabs" class="tabs tabs-box tabs-sm min-w-0 flex-1 flex-nowrap overflow-x-auto bg-transparent p-0" role="tablist"></div><div class="flex shrink-0 items-center gap-1" id="tp-controls"></div></div><div id="tx" class="min-h-0 py-2 pl-3 [&>div]:h-full"></div></div></section>`
-}
-
-const xterm = `<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/css/xterm.css" integrity="sha384-8Xk9wy/gzEDUKrXtrmCFa2bBuK3BpjpDuL/p0SeKQX19Khl/M+lHOgD/CyYf7efP" crossorigin="anonymous">
-<script src="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/lib/xterm.js" integrity="sha384-M169f14mRZOXm3hD/v2Ti0ThIT/RnAQagXA9nlE15yHAtrW19gdePJh/HaTzUOe/" crossorigin="anonymous"></script>
-<script src="https://cdn.jsdelivr.net/npm/@xterm/addon-fit@0.10.0/lib/addon-fit.js" integrity="sha384-iF+jqbuti4XlB64clWgFWYEscb+UnSRv3VgVikGYZu+otNFnSHr7y7NcKfBnGizn" crossorigin="anonymous"></script>`
-
 const manifest = `{"name":"lookout","short_name":"lookout","start_url":"/","display":"standalone","background_color":"#f5f5f7","theme_color":"#f5f5f7"}`
 
 type server struct {
-	root, termdURL, termdToken, user string
-	port                             int
-	live                             *Live
+	termdURL, termdToken, user string
+	port                       int
+	ws                         *Workspace
+	live                       *Live
 
 	mu      sync.Mutex
-	data    []P
-	loose   []string
 	clients map[chan []byte]bool
 }
 
-type projectsPayload struct {
-	Root      string   `json:"root"`
-	Projects  []P      `json:"projects"`
-	Loose     []string `json:"loose"`
-	ScannedAt int64    `json:"scannedAt"`
+func newServer(root, termdURL, termdToken, user string, port int, live *Live) *server {
+	return &server{
+		termdURL:   termdURL,
+		termdToken: termdToken,
+		user:       user,
+		port:       port,
+		ws:         newWorkspace(root, nil),
+		live:       live,
+		clients:    map[chan []byte]bool{},
+	}
 }
 
 func (s *server) send(ev string, d any) {
@@ -85,104 +66,13 @@ func (s *server) send(ev string, d any) {
 	}
 }
 
-func (s *server) rescan() {
-	ps, loose := scanRoot(s.root, time.Now())
-	s.mu.Lock()
-	s.data, s.loose = ps, loose
-	s.mu.Unlock()
-}
-
-func (s *server) projectsPayload() projectsPayload {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	ps := make([]P, len(s.data))
-	copy(ps, s.data)
-	loose := make([]string, len(s.loose))
-	copy(loose, s.loose)
-	return projectsPayload{
-		Root:      s.root,
-		Projects:  ps,
-		Loose:     loose,
-		ScannedAt: time.Now().UnixMilli(),
-	}
-}
-
-func (s *server) projectDirSafe(name string) (string, error) {
-	if name == "" || strings.HasPrefix(name, ".") || filepath.Base(name) != name || strings.ContainsAny(name, `/\`) {
-		return "", fmt.Errorf("invalid project name %q", name)
-	}
-	dir := filepath.Join(s.root, name)
-	st, err := os.Stat(dir)
-	if err != nil || !st.IsDir() {
-		return "", fmt.Errorf("project %q not found", name)
-	}
-	resolvedRoot, err := filepath.EvalSymlinks(s.root)
-	if err != nil {
-		return "", err
-	}
-	resolvedDir, err := filepath.EvalSymlinks(dir)
-	if err != nil {
-		return "", err
-	}
-	if !strings.HasPrefix(resolvedDir, resolvedRoot+string(filepath.Separator)) {
-		return "", fmt.Errorf("invalid project path %q", name)
-	}
-	return resolvedDir, nil
-}
-
-func (s *server) afterProjectMutation(name string) (P, projectsPayload) {
-	s.refresh([]string{name})
-	payload := s.projectsPayload()
-	s.send("projects", payload)
-	for _, p := range payload.Projects {
-		if p.Name == name {
-			return p, payload
-		}
-	}
-	return P{}, payload
-}
-
-// refresh rescans only the projects agents touched.
-func (s *server) refresh(names []string) bool {
-	if len(names) == 0 {
-		return false
-	}
-	now := time.Now()
-	fresh := map[string]P{}
-	for _, n := range names {
-		if n == "" || strings.HasPrefix(n, ".") || filepath.Base(n) != n {
-			continue
-		}
-		dir := filepath.Join(s.root, n)
-		if st, err := os.Stat(dir); err == nil && st.IsDir() {
-			fresh[n] = scanProject(dir, n, now)
-		}
-	}
-	if len(fresh) == 0 {
-		return false
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for i, p := range s.data {
-		if f, ok := fresh[p.Name]; ok {
-			s.data[i] = f
-			delete(fresh, p.Name)
-		}
-	}
-	for _, f := range fresh {
-		s.data = append(s.data, f)
-	}
-	sortProjects(s.data)
-	return true
-}
-
 func (s *server) loop(ctx context.Context) {
 	fast, mid, slow := time.NewTicker(1500*time.Millisecond), time.NewTicker(10*time.Second), time.NewTicker(5*time.Minute)
 	defer fast.Stop()
 	defer mid.Stop()
 	defer slow.Stop()
 
-	agyEvents := s.live.WatchAgy(ctx)
+	agyEvents := s.live.Watch(ctx)
 	dirty := map[string]bool{}
 	pollAndBroadcast := func() {
 		changed, dirtyProjs := s.live.Poll()
@@ -215,28 +105,22 @@ func (s *server) loop(ctx context.Context) {
 				names = append(names, n)
 			}
 			clear(dirty)
-			if s.refresh(names) {
-				s.send("projects", s.projectsPayload())
+			if payload, ok := s.ws.Refresh(names); ok {
+				s.send("projects", payload)
 			}
 		case <-slow.C:
-			s.rescan()
-			s.send("projects", s.projectsPayload())
+			s.send("projects", s.ws.Rescan())
 		}
 	}
 }
 
 func (s *server) page() string {
-	v := agentsView + "\n" + sceneView
-	script := `<script src="/live.js"></script><script src="/scene.js"></script>`
-	showTerms := s.termdToken != ""
-	if showTerms {
-		v += "\n" + termsView()
-		tok, _ := json.Marshal(map[string]string{"url": s.termdURL, "tok": s.termdToken}) // json escapes < > &
-		script += xterm + `<script>const TD=` + string(tok) + `</script><script src="/term.js"></script>`
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return renderHTML(s.root, s.data, s.loose, time.Now(), PageOptions{Views: v, Script: script, ShowTerms: showTerms})
+	snap := s.ws.Snapshot()
+	return renderHTML(snap.Root, snap.Projects, snap.Loose, time.Now(), PageOptions{
+		Live:       true,
+		TermdURL:   s.termdURL,
+		TermdToken: s.termdToken,
+	})
 }
 
 func isLoopbackHostname(h string) bool {
@@ -318,6 +202,43 @@ func (s *server) actor() string {
 	return "human"
 }
 
+func handleProjectPost[Req any](
+	s *server,
+	w http.ResponseWriter,
+	r *http.Request,
+	projectOf func(Req) string,
+	fn func(LookoutStore, Req) (map[string]any, int, error),
+) {
+	if !requireWritePost(w, r) {
+		return
+	}
+	var req Req
+	if !readJSONBody(w, r, &req) {
+		return
+	}
+	name := projectOf(req)
+	store, err := s.ws.Open(name)
+	if err != nil {
+		writeJSONErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	extra, errStatus, err := fn(store, req)
+	if err != nil {
+		if errStatus == 0 {
+			errStatus = http.StatusBadRequest
+		}
+		writeJSONErr(w, errStatus, err.Error())
+		return
+	}
+	p, payload := s.ws.RefreshProject(name)
+	s.send("projects", payload)
+	resp := map[string]any{"project": p, "payload": payload}
+	for k, v := range extra {
+		resp[k] = v
+	}
+	writeJSON(w, http.StatusOK, resp)
+}
+
 func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if !isLocalHost(r.Host, s.port) {
 		http.Error(w, "forbidden", http.StatusForbidden)
@@ -354,16 +275,15 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "/api/sessions":
 		writeJSON(w, http.StatusOK, s.live.Recent())
 	case "/api/projects":
-		writeJSON(w, http.StatusOK, s.projectsPayload())
+		writeJSON(w, http.StatusOK, s.ws.Snapshot())
 	case "/api/brief":
-		name := r.URL.Query().Get("project")
-		dir, err := s.projectDirSafe(name)
+		store, err := s.ws.Open(r.URL.Query().Get("project"))
 		if err != nil {
 			writeJSONErr(w, http.StatusBadRequest, err.Error())
 			return
 		}
 		full := r.URL.Query().Get("full") == "1"
-		b, err := openLookout(dir).Brief(full)
+		b, err := store.Brief(full)
 		if err != nil {
 			writeJSONErr(w, http.StatusNotFound, err.Error())
 			return
@@ -374,183 +294,76 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if !requireWritePost(w, r) {
 			return
 		}
-		s.rescan()
-		payload := s.projectsPayload()
+		payload := s.ws.Rescan()
 		s.send("projects", payload)
 		writeJSON(w, http.StatusOK, payload)
 	case "/api/init":
-		if !requireWritePost(w, r) {
-			return
-		}
-		var req struct {
+		type initReq struct {
 			Project string `json:"project"`
 		}
-		if !readJSONBody(w, r, &req) {
-			return
-		}
-		dir, err := s.projectDirSafe(req.Project)
-		if err != nil {
-			writeJSONErr(w, http.StatusBadRequest, err.Error())
-			return
-		}
-		if _, err := openLookout(dir).Init(); err != nil {
-			writeJSONErr(w, http.StatusInternalServerError, err.Error())
-			return
-		}
-		p, payload := s.afterProjectMutation(req.Project)
-		writeJSON(w, http.StatusOK, map[string]any{"project": p, "payload": payload})
+		handleProjectPost(s, w, r, func(q initReq) string { return q.Project }, func(store LookoutStore, _ initReq) (map[string]any, int, error) {
+			_, err := store.Init()
+			return nil, http.StatusInternalServerError, err
+		})
 	case "/api/tasks/add":
-		if !requireWritePost(w, r) {
-			return
-		}
-		var req struct {
+		type addReq struct {
 			Project string `json:"project"`
 			Raw     string `json:"raw"`
 		}
-		if !readJSONBody(w, r, &req) {
-			return
-		}
-		dir, err := s.projectDirSafe(req.Project)
-		if err != nil {
-			writeJSONErr(w, http.StatusBadRequest, err.Error())
-			return
-		}
-		t, err := openLookout(dir).AddTask(req.Raw)
-		if err != nil {
-			writeJSONErr(w, http.StatusBadRequest, err.Error())
-			return
-		}
-		p, payload := s.afterProjectMutation(req.Project)
-		writeJSON(w, http.StatusOK, map[string]any{"task": t, "project": p, "payload": payload})
+		handleProjectPost(s, w, r, func(q addReq) string { return q.Project }, func(store LookoutStore, q addReq) (map[string]any, int, error) {
+			t, err := store.AddTask(q.Raw)
+			return map[string]any{"task": t}, http.StatusBadRequest, err
+		})
 	case "/api/tasks/start":
-		if !requireWritePost(w, r) {
-			return
-		}
-		var req struct {
+		type startReq struct {
 			Project string `json:"project"`
 			ID      int    `json:"id"`
 			Owner   string `json:"owner"`
 		}
-		if !readJSONBody(w, r, &req) {
-			return
-		}
-		dir, err := s.projectDirSafe(req.Project)
-		if err != nil {
-			writeJSONErr(w, http.StatusBadRequest, err.Error())
-			return
-		}
-		t, err := openLookout(dir).StartTask(req.ID, strings.TrimPrefix(strings.TrimSpace(req.Owner), "@"), s.actor(), time.Now())
-		if err != nil {
-			writeJSONErr(w, http.StatusBadRequest, err.Error())
-			return
-		}
-		p, payload := s.afterProjectMutation(req.Project)
-		writeJSON(w, http.StatusOK, map[string]any{"task": t, "project": p, "payload": payload})
+		handleProjectPost(s, w, r, func(q startReq) string { return q.Project }, func(store LookoutStore, q startReq) (map[string]any, int, error) {
+			t, err := store.StartTask(q.ID, q.Owner, s.actor(), time.Now())
+			return map[string]any{"task": t}, http.StatusBadRequest, err
+		})
 	case "/api/tasks/done":
-		if !requireWritePost(w, r) {
-			return
-		}
-		var req struct {
+		type taskIDReq struct {
 			Project string `json:"project"`
 			ID      int    `json:"id"`
 		}
-		if !readJSONBody(w, r, &req) {
-			return
-		}
-		dir, err := s.projectDirSafe(req.Project)
-		if err != nil {
-			writeJSONErr(w, http.StatusBadRequest, err.Error())
-			return
-		}
-		t, err := openLookout(dir).CompleteTask(req.ID, s.actor(), time.Now())
-		if err != nil {
-			writeJSONErr(w, http.StatusBadRequest, err.Error())
-			return
-		}
-		p, payload := s.afterProjectMutation(req.Project)
-		writeJSON(w, http.StatusOK, map[string]any{"task": t, "project": p, "payload": payload})
+		handleProjectPost(s, w, r, func(q taskIDReq) string { return q.Project }, func(store LookoutStore, q taskIDReq) (map[string]any, int, error) {
+			t, err := store.CompleteTask(q.ID, s.actor(), time.Now())
+			return map[string]any{"task": t}, http.StatusBadRequest, err
+		})
 	case "/api/tasks/reopen":
-		if !requireWritePost(w, r) {
-			return
-		}
-		var req struct {
+		type taskIDReq struct {
 			Project string `json:"project"`
 			ID      int    `json:"id"`
 		}
-		if !readJSONBody(w, r, &req) {
-			return
-		}
-		dir, err := s.projectDirSafe(req.Project)
-		if err != nil {
-			writeJSONErr(w, http.StatusBadRequest, err.Error())
-			return
-		}
-		t, err := openLookout(dir).ReopenTask(req.ID, s.actor(), time.Now())
-		if err != nil {
-			writeJSONErr(w, http.StatusBadRequest, err.Error())
-			return
-		}
-		p, payload := s.afterProjectMutation(req.Project)
-		writeJSON(w, http.StatusOK, map[string]any{"task": t, "project": p, "payload": payload})
+		handleProjectPost(s, w, r, func(q taskIDReq) string { return q.Project }, func(store LookoutStore, q taskIDReq) (map[string]any, int, error) {
+			t, err := store.ReopenTask(q.ID, s.actor(), time.Now())
+			return map[string]any{"task": t}, http.StatusBadRequest, err
+		})
 	case "/api/doc":
-		if !requireWritePost(w, r) {
-			return
-		}
-		var req struct {
+		type docReq struct {
 			Project string `json:"project"`
 			File    string `json:"file"`
 			Content string `json:"content"`
 		}
-		if !readJSONBody(w, r, &req) {
-			return
-		}
-		dir, err := s.projectDirSafe(req.Project)
-		if err != nil {
-			writeJSONErr(w, http.StatusBadRequest, err.Error())
-			return
-		}
-		if err := openLookout(dir).SaveDoc(req.File, req.Content); err != nil {
-			writeJSONErr(w, http.StatusBadRequest, err.Error())
-			return
-		}
-		p, payload := s.afterProjectMutation(req.Project)
-		writeJSON(w, http.StatusOK, map[string]any{"project": p, "payload": payload})
+		handleProjectPost(s, w, r, func(q docReq) string { return q.Project }, func(store LookoutStore, q docReq) (map[string]any, int, error) {
+			return nil, http.StatusBadRequest, store.SaveDoc(q.File, q.Content)
+		})
 	case "/api/log":
-		if !requireWritePost(w, r) {
-			return
-		}
-		var req struct {
+		type logReq struct {
 			Project string `json:"project"`
 			Task    int    `json:"task"`
 			Text    string `json:"text"`
 		}
-		if !readJSONBody(w, r, &req) {
-			return
-		}
-		dir, err := s.projectDirSafe(req.Project)
-		if err != nil {
-			writeJSONErr(w, http.StatusBadRequest, err.Error())
-			return
-		}
-		text := strings.TrimSpace(req.Text)
-		if text == "" {
-			writeJSONErr(w, http.StatusBadRequest, "log text is required")
-			return
-		}
-		now := time.Now()
-		entry := LogEntry{
-			Date:  now.Format("2006-01-02"),
-			Time:  now.Format("15:04"),
-			Agent: s.actor(),
-			Task:  req.Task,
-			Text:  text,
-		}
-		if err := openLookout(dir).AppendLog(entry, false); err != nil {
-			writeJSONErr(w, http.StatusInternalServerError, err.Error())
-			return
-		}
-		p, payload := s.afterProjectMutation(req.Project)
-		writeJSON(w, http.StatusOK, map[string]any{"project": p, "payload": payload})
+		handleProjectPost(s, w, r, func(q logReq) string { return q.Project }, func(store LookoutStore, q logReq) (map[string]any, int, error) {
+			err := store.Log(s.actor(), q.Task, q.Text, time.Now())
+			if errors.Is(err, errLogTextRequired) {
+				return nil, http.StatusBadRequest, err
+			}
+			return nil, http.StatusInternalServerError, err
+		})
 	case "/events":
 		fl, ok := w.(http.Flusher)
 		if !ok {
@@ -593,8 +406,8 @@ func serve(root, home string, port int, termdURL string, agySQL bool) error {
 	}
 	cfg := defaultLiveConfig(root, home)
 	cfg.AgySQL = agySQL
-	s := &server{root: root, termdURL: termdURL, termdToken: termdToken, user: os.Getenv("USER"), port: port, live: newLive(cfg), clients: map[chan []byte]bool{}}
-	s.rescan()
+	s := newServer(root, termdURL, termdToken, os.Getenv("USER"), port, newLive(cfg))
+	s.ws.Rescan()
 	s.live.Poll()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

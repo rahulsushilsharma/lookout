@@ -98,28 +98,50 @@ func statKey(p string) string {
 	return k
 }
 
-func (l *Live) pollAgySQL(b *pollBatch) {
-	entries, err := os.ReadDir(l.agyDir)
+type agySQLiteSource struct {
+	agyDir, agyBrain, home string
+	quiet                  time.Duration
+	now                    func() time.Time
+	state                  map[string]*agyState
+	driftWarned            bool
+}
+
+func newAgySQLiteSource(cfg LiveConfig) sessionSource {
+	return &agySQLiteSource{
+		agyDir:   cfg.AgyDir,
+		agyBrain: cfg.AgyBrain,
+		home:     cfg.Home,
+		quiet:    cfg.Quiet,
+		now:      cfg.Now,
+		state:    map[string]*agyState{},
+	}
+}
+
+func (a *agySQLiteSource) poll(l *Live, b *pollBatch) {
+	entries, err := os.ReadDir(a.agyDir)
 	if err != nil {
 		return
 	}
-	now := l.now()
+	now := a.now()
 	for _, e := range entries {
 		f := e.Name()
 		if !strings.HasSuffix(f, ".db") {
 			continue
 		}
-		p := filepath.Join(l.agyDir, f)
+		p := filepath.Join(a.agyDir, f)
 		id := strings.TrimSuffix(f, ".db")
 		// prefer agy's own JSONL transcript: named fields, no DB lock, no protobuf field numbers
-		if tp := filepath.Join(l.agyBrain, id, ".system_generated/logs/transcript.jsonl"); fileExists(tp) {
+		if tp := filepath.Join(a.agyBrain, id, ".system_generated/logs/transcript.jsonl"); fileExists(tp) {
 			if ls := l.readNew(tp); len(ls) > 0 {
-				l.agyTranscript(b, p, id, ls)
+				s := l.applyAgyTranscript(b, id, ls)
+				if s.Project == "?" {
+					a.projectFromDB(l, s, p)
+				}
 			}
 			continue
 		}
 		key := statKey(p)
-		st := l.agy[f]
+		st := a.state[f]
 		if st != nil && st.key == key {
 			continue
 		}
@@ -127,7 +149,7 @@ func (l *Live) pollAgySQL(b *pollBatch) {
 			st.pend, st.since = key, now
 			continue
 		}
-		if st != nil && now.Sub(st.since) < l.quiet {
+		if st != nil && now.Sub(st.since) < a.quiet {
 			continue
 		}
 		if st == nil { // first sight: skip DBs idle for a day
@@ -136,11 +158,11 @@ func (l *Live) pollAgySQL(b *pollBatch) {
 				continue
 			}
 			if now.Sub(info.ModTime()) > 24*time.Hour {
-				l.agy[f] = &agyState{key: key, idx: -1}
+				a.state[f] = &agyState{key: key, idx: -1}
 				continue
 			}
 		}
-		idx, err := l.readAgy(b, p, id, st)
+		idx, err := a.readAgy(l, b, p, id, st)
 		if err != nil {
 			// keep state so a broken or busy DB is retried only when it changes, not every poll
 			log.Printf("agy %s: %v", f, err)
@@ -149,18 +171,18 @@ func (l *Live) pollAgySQL(b *pollBatch) {
 				idx = st.idx
 			}
 		}
-		l.agy[f] = &agyState{key: key, idx: idx}
+		a.state[f] = &agyState{key: key, idx: idx}
 	}
 }
 
-func (l *Live) readAgy(b *pollBatch, p, id string, st *agyState) (int64, error) {
+func (a *agySQLiteSource) readAgy(l *Live, b *pollBatch, p, id string, st *agyState) (int64, error) {
 	db, err := openAgy(p)
 	if err != nil {
 		return 0, err
 	}
 	defer db.Close()
 	s := l.sess("agy", id)
-	l.agyProject(s, db)
+	a.project(l, s, db)
 	idx := int64(-1)
 	var rows *sql.Rows
 	if st != nil && st.idx >= 0 {
@@ -175,8 +197,8 @@ func (l *Live) readAgy(b *pollBatch, p, id string, st *agyState) (int64, error) 
 	defer rows.Close()
 	seen, decoded := 0, 0
 	defer func() {
-		if seen >= 10 && decoded == 0 && !l.agyDriftWarned {
-			l.agyDriftWarned = true
+		if seen >= 10 && decoded == 0 && !a.driftWarned {
+			a.driftWarned = true
 			log.Printf("agy: no steps decoded in %s; Antigravity format may have changed", id)
 		}
 	}()
@@ -235,8 +257,8 @@ func openAgy(p string) (*sql.DB, error) {
 	return sql.Open("sqlite", "file:"+p+"?mode=ro&_pragma=busy_timeout(500)")
 }
 
-// agyProject sets s.Project once, from the shortest existing home path in the DB's metadata.
-func (l *Live) agyProject(s *Session, db *sql.DB) {
+// project sets s.Project once, from the shortest existing home path in the DB's metadata.
+func (a *agySQLiteSource) project(l *Live, s *Session, db *sql.DB) {
 	if s.Project != "?" {
 		return
 	}
@@ -246,7 +268,7 @@ func (l *Live) agyProject(s *Session, db *sql.DB) {
 	}
 	var dirs []string
 	for _, d := range homePath.FindAllString(string(meta), -1) {
-		if fi, err := os.Stat(d); err == nil && fi.IsDir() && d != l.home {
+		if fi, err := os.Stat(d); err == nil && fi.IsDir() && d != a.home {
 			dirs = append(dirs, d)
 		}
 	}
@@ -256,23 +278,20 @@ func (l *Live) agyProject(s *Session, db *sql.DB) {
 	}
 }
 
-func (l *Live) agyProjectFromDB(s *Session, dbPath string) {
+func (a *agySQLiteSource) projectFromDB(l *Live, s *Session, dbPath string) {
 	if db, err := openAgy(dbPath); err == nil {
-		l.agyProject(s, db)
+		a.project(l, s, db)
 		db.Close()
 	}
 }
 
-// WatchAgy emits a signal after writes to l.agyDir settle, or returns nil when -agy-sqlite is off or watching fails.
-func (l *Live) WatchAgy(ctx context.Context) <-chan struct{} {
-	if !l.agySQL {
-		return nil
-	}
+// watch emits a signal after writes to a.agyDir settle, or returns nil when watching fails.
+func (a *agySQLiteSource) watch(ctx context.Context) <-chan struct{} {
 	w, err := fsnotify.NewWatcher()
 	if err != nil {
 		return nil
 	}
-	if err := w.Add(l.agyDir); err != nil {
+	if err := w.Add(a.agyDir); err != nil {
 		w.Close()
 		return nil
 	}
@@ -302,7 +321,7 @@ func (l *Live) WatchAgy(ctx context.Context) <-chan struct{} {
 					default:
 					}
 				}
-				settle.Reset(l.quiet + 50*time.Millisecond)
+				settle.Reset(a.quiet + 50*time.Millisecond)
 			case _, ok := <-w.Errors:
 				if !ok {
 					return

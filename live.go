@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -66,22 +67,25 @@ func defaultLiveConfig(root, home string) LiveConfig {
 	}
 }
 
+type sessionSource interface {
+	poll(l *Live, b *pollBatch)
+}
+
+type watchingSource interface {
+	sessionSource
+	watch(ctx context.Context) <-chan struct{}
+}
+
 // Live holds session state. Poll runs under pollMu and publishes snapshots under snapMu so
 // HTTP reads via Recent never stall on disk I/O or SQLite busy timeouts.
 type Live struct {
-	root, home string
-	claudeDir  string
-	agyDir     string
-	agyBrain   string
-	agySQL     bool // read agy's internal SQLite too; off by default, transcripts cover the rest
-	quiet      time.Duration
-	now        func() time.Time
+	root    string
+	now     func() time.Time
+	sources []sessionSource
 
-	pollMu         sync.Mutex
-	sessions       map[string]*Session
-	files          map[string]*tail
-	agy            map[string]*agyState
-	agyDriftWarned bool
+	pollMu   sync.Mutex
+	sessions map[string]*Session
+	tailer   fileTailer
 
 	snapMu    sync.RWMutex
 	published map[string]Session
@@ -105,18 +109,21 @@ func newLive(cfg LiveConfig) *Live {
 	if cfg.Now == nil {
 		cfg.Now = time.Now
 	}
+	sources := []sessionSource{&claudeSource{dir: cfg.ClaudeDir}}
+	var agySrc sessionSource
+	if cfg.AgySQL {
+		agySrc = newAgySQLiteSource(cfg)
+	}
+	if agySrc == nil {
+		agySrc = &agyTranscriptSource{brainDir: cfg.AgyBrain}
+	}
+	sources = append(sources, agySrc)
 	return &Live{
 		root:      cfg.Root,
-		home:      cfg.Home,
-		claudeDir: cfg.ClaudeDir,
-		agyDir:    cfg.AgyDir,
-		agyBrain:  cfg.AgyBrain,
-		agySQL:    cfg.AgySQL,
-		quiet:     cfg.Quiet,
 		now:       cfg.Now,
+		sources:   sources,
 		sessions:  map[string]*Session{},
-		files:     map[string]*tail{},
-		agy:       map[string]*agyState{},
+		tailer:    fileTailer{files: map[string]*tail{}, now: cfg.Now},
 		published: map[string]Session{},
 	}
 }
@@ -293,22 +300,27 @@ type tail struct {
 	skipFirst bool
 }
 
+type fileTailer struct {
+	files map[string]*tail
+	now   func() time.Time
+}
+
 // readNew returns complete lines added to file since the last call.
-func (l *Live) readNew(file string) []string {
+func (ft *fileTailer) readNew(file string) []string {
 	st, err := os.Stat(file)
 	if err != nil {
 		return nil
 	}
 	size := st.Size()
-	tl := l.files[file]
+	tl := ft.files[file]
 	if tl == nil {
 		// first sight: files touched in the last 24h are read whole, so token totals cover the session; older ones from the end
 		tl = &tail{off: size}
-		if l.now().Sub(st.ModTime()) < 24*time.Hour {
+		if ft.now().Sub(st.ModTime()) < 24*time.Hour {
 			tl.off = 0
 		}
 		tl.skipFirst = tl.off > 0 && tl.off < size
-		l.files[file] = tl
+		ft.files[file] = tl
 	}
 	if size < tl.off { // truncated
 		tl.off, tl.partial = 0, ""
@@ -338,13 +350,21 @@ func (l *Live) readNew(file string) []string {
 	return lines(strings.Join(ls[:len(ls)-1], "\n"))
 }
 
-func (l *Live) pollClaude(b *pollBatch) {
-	dirs, err := os.ReadDir(l.claudeDir)
+func (l *Live) readNew(file string) []string {
+	return l.tailer.readNew(file)
+}
+
+type claudeSource struct {
+	dir string
+}
+
+func (c *claudeSource) poll(l *Live, b *pollBatch) {
+	dirs, err := os.ReadDir(c.dir)
 	if err != nil {
 		return
 	}
 	for _, d := range dirs {
-		dir := filepath.Join(l.claudeDir, d.Name())
+		dir := filepath.Join(c.dir, d.Name())
 		entries, err := os.ReadDir(dir)
 		if err != nil {
 			continue
@@ -433,16 +453,16 @@ done:
 
 var writeTool = regexp.MustCompile(`write|edit|replace`)
 
-func (l *Live) pollAgy(b *pollBatch) {
-	if l.agySQL {
-		l.pollAgySQL(b)
-		return
-	}
-	ids, _ := os.ReadDir(l.agyBrain)
+type agyTranscriptSource struct {
+	brainDir string
+}
+
+func (a *agyTranscriptSource) poll(l *Live, b *pollBatch) {
+	ids, _ := os.ReadDir(a.brainDir)
 	for _, d := range ids {
-		if tp := filepath.Join(l.agyBrain, d.Name(), ".system_generated/logs/transcript.jsonl"); d.IsDir() && fileExists(tp) {
+		if tp := filepath.Join(a.brainDir, d.Name(), ".system_generated/logs/transcript.jsonl"); d.IsDir() && fileExists(tp) {
 			if ls := l.readNew(tp); len(ls) > 0 {
-				l.agyTranscript(b, "", d.Name(), ls)
+				l.applyAgyTranscript(b, d.Name(), ls)
 			}
 		}
 	}
@@ -467,15 +487,9 @@ func (l *Live) agyTool(s *Session, t int64, name string, a map[string]any) {
 
 var userReq = regexp.MustCompile(`(?s)<USER_REQUEST>\s*(.*?)\s*</USER_REQUEST>`)
 
-// agyTranscript applies new lines of brain/<id>/.system_generated/logs/transcript.jsonl.
-// With -agy-sqlite, dbPath names the session's DB, opened once to find the project when the transcript gives none.
-func (l *Live) agyTranscript(b *pollBatch, dbPath, id string, ls []string) {
+// applyAgyTranscript applies new lines of brain/<id>/.system_generated/logs/transcript.jsonl.
+func (l *Live) applyAgyTranscript(b *pollBatch, id string, ls []string) *Session {
 	s := l.sess("agy", id)
-	defer func() {
-		if s.Project == "?" && dbPath != "" {
-			l.agyProjectFromDB(s, dbPath)
-		}
-	}()
 	for _, line := range ls {
 		var st struct {
 			Type      string `json:"type"`
@@ -540,6 +554,19 @@ func (l *Live) agyTranscript(b *pollBatch, dbPath, id string, ls []string) {
 		}
 		l.touch(b, s, t)
 	}
+	return s
+}
+
+// Watch emits a signal when a configured watching source sees activity, or returns nil.
+func (l *Live) Watch(ctx context.Context) <-chan struct{} {
+	for _, src := range l.sources {
+		if ws, ok := src.(watchingSource); ok {
+			if ch := ws.watch(ctx); ch != nil {
+				return ch
+			}
+		}
+	}
+	return nil
 }
 
 // Poll reads any new agent log entries and returns the changed sessions and dirty project names.
@@ -550,8 +577,9 @@ func (l *Live) Poll() (changed []Session, dirtyProjects []string) {
 	}
 
 	l.pollMu.Lock()
-	l.pollClaude(b)
-	l.pollAgy(b)
+	for _, src := range l.sources {
+		src.poll(l, b)
+	}
 
 	changed = make([]Session, 0, len(b.changed))
 	for id := range b.changed {

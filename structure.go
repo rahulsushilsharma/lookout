@@ -36,7 +36,7 @@ const (
 // structureMap describes a project from its files, never stored: stack, top-level dirs,
 // entry points and main symbols per code file. Git-tracked files when it is a repo.
 func structureMap(dir string) string {
-	files := lines(sh(dir, "git", "ls-files", "--cached", "--others", "--exclude-standard"))
+	files := gitTrackedFiles(dir)
 	if len(files) == 0 {
 		_ = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
 			if err != nil || len(files) > 5000 {

@@ -8,124 +8,130 @@ import (
 	"time"
 )
 
-func TestMd(t *testing.T) {
-	cases := map[string]string{
-		"<script>x</script>":             "&lt;script&gt;x&lt;/script&gt;",
-		"[a](javascript:alert(1))":       "[a](javascript:alert(1))",
-		"[a](https://x.io)":              `<a href="https://x.io" target="_blank" rel="noopener">a</a>`,
-		"`c` **b** *i*":                  "<code>c</code> <b>b</b> <i>i</i>",
-		"a *b*c":                         "a *b*c",
-		`[x](https://a.io/"onmouseover)`: `<a href="https://a.io/&quot;onmouseover" target="_blank" rel="noopener">x</a>`,
+func newTestLive(t *testing.T, root string, now time.Time) (*Live, string, string) {
+	t.Helper()
+	dir := t.TempDir()
+	claudeDir := filepath.Join(dir, "claude")
+	agyBrain := filepath.Join(dir, "agybrain")
+	cfg := defaultLiveConfig(root, dir)
+	cfg.ClaudeDir = claudeDir
+	cfg.AgyBrain = agyBrain
+	cfg.Now = func() time.Time { return now }
+	return newLive(cfg), claudeDir, agyBrain
+}
+
+func TestLiveClaudeAndSubagents(t *testing.T) {
+	now := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	l, claudeDir, _ := newTestLive(t, "/p", now)
+
+	projDir := filepath.Join(claudeDir, "proj")
+	subDir := filepath.Join(projDir, "x", "subagents")
+	if err := os.MkdirAll(subDir, 0o755); err != nil {
+		t.Fatal(err)
 	}
-	for in, want := range cases {
-		if got := md(in); got != want {
-			t.Errorf("md(%q) = %q, want %q", in, got, want)
+
+	mainLines := strings.Join([]string{
+		`{"type":"user","timestamp":"2026-01-01T11:00:00.000Z","cwd":"/p/app/src","message":{"content":"fix   the bug"}}`,
+		`{"type":"assistant","timestamp":"2026-01-01T11:00:01.000Z","message":{"id":"m1","model":"claude-x","content":[{"type":"tool_use","name":"Edit","input":{"file_path":"/p/app/a.go"}}],"usage":{"input_tokens":3,"output_tokens":5,"cache_read_input_tokens":10,"cache_creation_input_tokens":2}}}`,
+		`{"type":"assistant","timestamp":"2026-01-01T11:00:02.000Z","message":{"id":"m1","model":"claude-x","content":[{"type":"tool_use","name":"Read","input":{}}],"usage":{"input_tokens":3,"output_tokens":5,"cache_read_input_tokens":10,"cache_creation_input_tokens":2}}}`,
+		`{"type":"assistant","timestamp":"2026-01-01T11:00:03.000Z","message":{"id":"m2","model":"claude-x","content":[],"usage":{"input_tokens":3,"output_tokens":5,"cache_read_input_tokens":10,"cache_creation_input_tokens":2}}}`,
+		`not json`,
+	}, "\n") + "\n"
+	if err := os.WriteFile(filepath.Join(projDir, "x.jsonl"), []byte(mainLines), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	subLine := `{"type":"assistant","timestamp":"2026-01-01T11:00:04.000Z","cwd":"/p/app","message":{"id":"sm1","model":"claude-sub","content":[{"type":"text","text":"hi"}],"usage":{"input_tokens":10,"output_tokens":4,"cache_read_input_tokens":20,"cache_creation_input_tokens":5}}}` + "\n"
+	if err := os.WriteFile(filepath.Join(subDir, "agent-1.jsonl"), []byte(subLine), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	changed, dirty := l.Poll()
+	if len(changed) != 1 || len(dirty) != 1 || dirty[0] != "app" {
+		t.Fatalf("Poll() = changed:%d dirty:%v", len(changed), dirty)
+	}
+	rec := l.Recent()
+	if len(rec) != 1 {
+		t.Fatalf("Recent() = %+v", rec)
+	}
+	s := rec[0]
+	wantTokens := Tokens{In: 16, Out: 14, CacheRead: 40, CacheWrite: 9}
+	if s.Project != "app" || s.Prompt != "fix the bug" || s.Model != "claude-x" || s.Tokens != wantTokens {
+		t.Fatalf("session mismatch: %+v", s)
+	}
+	if len(s.Actions) != 3 {
+		t.Fatalf("actions = %+v", s.Actions)
+	}
+	seenActions := map[string]bool{}
+	for _, a := range s.Actions {
+		seenActions[a.A] = true
+	}
+	for _, want := range []string{"Edit: /p/app/a.go", "Read: ", "↳ 💬 hi"} {
+		if !seenActions[want] {
+			t.Fatalf("missing action %q in %+v", want, s.Actions)
 		}
+	}
+	if len(s.Files) != 1 || s.Files[0] != "app/a.go" {
+		t.Fatalf("files = %+v", s.Files)
 	}
 }
 
-func TestClaudeLine(t *testing.T) {
-	l := newLive(defaultLiveConfig("/p", "/h"))
-	b := &pollBatch{changed: map[string]bool{}, dirtyProjects: map[string]bool{}}
-	s := newSession("claude", "x")
-	l.claudeLine(b, s, `{"type":"user","timestamp":"2026-01-01T00:00:00.000Z","cwd":"/p/app/src","message":{"content":"fix   the bug"}}`)
-	l.claudeLine(b, s, `{"type":"assistant","timestamp":"2026-01-01T00:00:01.000Z","message":{"content":[{"type":"tool_use","name":"Edit","input":{"file_path":"/p/app/a.go"}}]}}`)
-	l.claudeLine(b, s, `not json`)
-	if s.Project != "app" || s.Prompt != "fix the bug" || len(s.Actions) != 1 || s.Actions[0].A != "Edit: /p/app/a.go" || s.Files[0] != "app/a.go" {
-		t.Fatalf("%+v", s)
-	}
-	if !b.dirtyProjects["app"] || !b.changed["x"] {
-		t.Fatal("not marked changed")
-	}
-}
+func TestLiveAgyTranscriptAndProjectMapping(t *testing.T) {
+	now := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
+	l, _, agyBrain := newTestLive(t, "/p", now)
 
-func TestProjectOf(t *testing.T) {
-	l := newLive(defaultLiveConfig("/p", "/h"))
-	for in, want := range map[string]string{"/p/a/b": "a", "/p": "(projects root)", "/elsewhere/z": "z"} {
-		if got := l.projectOf(in); got != want {
-			t.Errorf("%s: %s", in, got)
-		}
+	logDir := filepath.Join(agyBrain, "c1", ".system_generated", "logs")
+	if err := os.MkdirAll(logDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	transcript := strings.Join([]string{
+		`{"type":"USER_INPUT","created_at":"2026-12-08T07:26:07Z","content":"<USER_REQUEST>\nfix   it\n</USER_REQUEST>\n<ADDITIONAL_METADATA>x</ADDITIONAL_METADATA>"}`,
+		`{"type":"PLANNER_RESPONSE","created_at":"2026-12-08T07:26:08Z","tool_calls":[{"name":"edit_file","args":{"Path":"\"/p/app/a.go\""}},{"name":"update_steps","args":{"steps":"[{\"title\":\"one\",\"status\":\"done\"},{\"title\":\"two\",\"status\":\"todo\"}]"}}]}`,
+		`{"type":"PLANNER_RESPONSE","created_at":"2026-12-08T07:26:09Z","model":"m1","input_tokens":100,"cache_read_tokens":50,"output_tokens":7,"content":"all   done"}`,
+		`garbage`,
+	}, "\n") + "\n"
+	if err := os.WriteFile(filepath.Join(logDir, "transcript.jsonl"), []byte(transcript), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	changed, dirty := l.Poll()
+	if len(changed) != 1 || len(dirty) != 1 || dirty[0] != "app" {
+		t.Fatalf("Poll() = changed:%d dirty:%v", len(changed), dirty)
+	}
+	s := l.Recent()[0]
+	if s.Prompt != "fix it" || len(s.Actions) != 3 || s.Actions[0].A != "edit_file: /p/app/a.go" ||
+		s.Actions[1].A != "update_steps: two" || s.Actions[2].A != "💬 all done" ||
+		s.Files[0] != "app/a.go" || s.Project != "app" || s.Model != "m1" ||
+		s.Tokens != (Tokens{In: 100, CacheRead: 50, Out: 7}) {
+		t.Fatalf("session = %+v", s)
+	}
+
+	// Root and external cwd mapping through Claude log lines.
+	l2, claudeDir2, _ := newTestLive(t, "/p", now)
+	projDir := filepath.Join(claudeDir2, "misc")
+	_ = os.MkdirAll(projDir, 0o755)
+	_ = os.WriteFile(filepath.Join(projDir, "r1.jsonl"), []byte(`{"type":"assistant","timestamp":"2026-12-08T10:00:00Z","cwd":"/p","message":{"content":[{"type":"text","text":"root"}]}}`+"\n"), 0o600)
+	_ = os.WriteFile(filepath.Join(projDir, "r2.jsonl"), []byte(`{"type":"assistant","timestamp":"2026-12-08T10:01:00Z","cwd":"/elsewhere/z","message":{"content":[{"type":"text","text":"ext"}]}}`+"\n"), 0o600)
+	l2.Poll()
+	projects := map[string]bool{}
+	for _, rs := range l2.Recent() {
+		projects[rs.Project] = true
+	}
+	if !projects["(projects root)"] || !projects["z"] {
+		t.Fatalf("project mapping = %+v", projects)
 	}
 	if got := clip(strings.Repeat("é", 5), 3); got != "ééé" {
 		t.Error(got)
 	}
 }
 
-func TestAgyTranscript(t *testing.T) {
-	l := newLive(defaultLiveConfig("/p", "/h"))
-	b := &pollBatch{changed: map[string]bool{}, dirtyProjects: map[string]bool{}}
-	l.agyTranscript(b, "/nonexistent.db", "c1", []string{
-		`{"type":"USER_INPUT","created_at":"2026-12-08T07:26:07Z","content":"<USER_REQUEST>\nfix   it\n</USER_REQUEST>\n<ADDITIONAL_METADATA>x</ADDITIONAL_METADATA>"}`,
-		`{"type":"PLANNER_RESPONSE","created_at":"2026-12-08T07:26:08Z","tool_calls":[{"name":"edit_file","args":{"Path":"\"/p/app/a.go\""}},{"name":"update_steps","args":{"steps":"[{\"title\":\"one\",\"status\":\"done\"},{\"title\":\"two\",\"status\":\"todo\"}]"}}]}`,
-		`{"type":"PLANNER_RESPONSE","created_at":"2026-12-08T07:26:09Z","model":"m1","input_tokens":100,"cache_read_tokens":50,"output_tokens":7,"content":"all   done"}`,
-		`garbage`,
-	})
-	s := l.sessions["c1"]
-	if s.Prompt != "fix it" || len(s.Actions) != 3 || s.Actions[0].A != "edit_file: /p/app/a.go" || s.Actions[1].A != "update_steps: two" || s.Actions[2].A != "💬 all done" || s.Files[0] != "app/a.go" ||
-		s.Project != "app" || s.Model != "m1" || s.Tokens != (Tokens{In: 100, CacheRead: 50, Out: 7}) {
-		t.Fatalf("%+v", s)
-	}
-}
-
-func TestClaudeTokensOncePerMessage(t *testing.T) {
-	l := newLive(defaultLiveConfig("/p", "/h"))
-	b := &pollBatch{changed: map[string]bool{}, dirtyProjects: map[string]bool{}}
-	s := newSession("claude", "x")
-	u := `"usage":{"input_tokens":3,"output_tokens":5,"cache_read_input_tokens":10,"cache_creation_input_tokens":2}`
-	l.claudeLine(b, s, `{"type":"assistant","message":{"id":"m1","model":"claude-x","content":[{"type":"text","text":"a"}],`+u+`}}`)
-	l.claudeLine(b, s, `{"type":"assistant","message":{"id":"m1","model":"claude-x","content":[{"type":"tool_use","name":"Read","input":{}}],`+u+`}}`)
-	l.claudeLine(b, s, `{"type":"assistant","message":{"id":"m2","model":"claude-x","content":[],`+u+`}}`)
-	if s.Tokens != (Tokens{In: 6, Out: 10, CacheRead: 20, CacheWrite: 4}) || s.Model != "claude-x" {
-		t.Fatalf("%+v", s)
-	}
-}
-
-func TestCleanRemote(t *testing.T) {
-	cases := map[string]string{
-		"https://user:ghp_secret@github.com/a/b.git": "a/b",
-		"https://user:secret@gitlab.com/a/b.git":     "https://gitlab.com/a/b",
-		"user:secret@gitlab.com:a/b.git":             "user@gitlab.com:a/b",
-		"git@gitlab.com:a/b.git":                     "git@gitlab.com:a/b",
-		"git@github.com:a/b.git":                     "a/b",
-	}
-	for in, want := range cases {
-		if got := cleanRemote(in); got != want {
-			t.Errorf("cleanRemote(%q) = %q, want %q", in, got, want)
-		}
-	}
-}
-
-func TestPollSubagentsTokens(t *testing.T) {
-	dir := t.TempDir()
-	sub := filepath.Join(dir, "subagents")
-	if err := os.MkdirAll(sub, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	line := `{"type":"assistant","timestamp":"2026-12-08T10:00:00Z","cwd":"/p/app","message":{"id":"m1","model":"claude-sub","content":[{"type":"text","text":"hi"}],"usage":{"input_tokens":10,"output_tokens":4,"cache_read_input_tokens":20,"cache_creation_input_tokens":5}}}` + "\n"
-	if err := os.WriteFile(filepath.Join(sub, "agent-1.jsonl"), []byte(line), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	l := newLive(defaultLiveConfig("/p", dir))
-	b := &pollBatch{changed: map[string]bool{}, dirtyProjects: map[string]bool{}}
-	l.pollSubagents(b, sub, "parent-1")
-	s := l.sessions["parent-1"]
-	if s == nil || s.Tokens != (Tokens{In: 10, Out: 4, CacheRead: 20, CacheWrite: 5}) || s.Model != "claude-sub" {
-		t.Fatalf("subagent tokens not merged: %+v", s)
-	}
-}
-
 func TestPollPublishesRecent(t *testing.T) {
-	dir := t.TempDir()
-	claudeDir := filepath.Join(dir, "claude", "proj")
-	if err := os.MkdirAll(claudeDir, 0o755); err != nil {
+	now := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
+	l, claudeDir, _ := newTestLive(t, "/p", now)
+	projDir := filepath.Join(claudeDir, "proj")
+	if err := os.MkdirAll(projDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	now := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
-	cfg := defaultLiveConfig("/p", dir)
-	cfg.ClaudeDir = filepath.Join(dir, "claude")
-	cfg.AgyBrain = filepath.Join(dir, "agybrain")
-	cfg.Now = func() time.Time { return now }
-	l := newLive(cfg)
 
 	// Empty initially: Recent returns non-nil empty slice.
 	if got := l.Recent(); got == nil || len(got) != 0 {
@@ -134,7 +140,7 @@ func TestPollPublishesRecent(t *testing.T) {
 
 	writeSess := func(id, ts string) {
 		line := `{"type":"assistant","timestamp":"` + ts + `","cwd":"/p/app","message":{"id":"m1","content":[{"type":"text","text":"hi"}]}}` + "\n"
-		if err := os.WriteFile(filepath.Join(claudeDir, id+".jsonl"), []byte(line), 0o600); err != nil {
+		if err := os.WriteFile(filepath.Join(projDir, id+".jsonl"), []byte(line), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}

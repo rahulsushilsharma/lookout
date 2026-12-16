@@ -14,12 +14,7 @@ import (
 
 func TestServerHostAndOrigin(t *testing.T) {
 	dir := t.TempDir()
-	s := &server{
-		root:    dir,
-		port:    4321,
-		live:    newLive(defaultLiveConfig(dir, dir)),
-		clients: map[chan []byte]bool{},
-	}
+	s := newServer(dir, "", "", "", 4321, newLive(defaultLiveConfig(dir, dir)))
 
 	cases := []struct {
 		name   string
@@ -70,12 +65,7 @@ func TestIsSafeTermdURL(t *testing.T) {
 
 func TestPageOfflineAndTermsHidden(t *testing.T) {
 	dir := t.TempDir()
-	s := &server{
-		root:    dir,
-		port:    4321,
-		live:    newLive(defaultLiveConfig(dir, dir)),
-		clients: map[chan []byte]bool{},
-	}
+	s := newServer(dir, "", "", "", 4321, newLive(defaultLiveConfig(dir, dir)))
 
 	getPage := func() string {
 		req := httptest.NewRequest(http.MethodGet, "/", nil)
@@ -139,14 +129,8 @@ func TestInteractiveAPIs(t *testing.T) {
 	if err := os.Mkdir(projDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	s := &server{
-		root:    root,
-		user:    "tester",
-		port:    4321,
-		live:    newLive(defaultLiveConfig(root, root)),
-		clients: map[chan []byte]bool{},
-	}
-	s.rescan()
+	s := newServer(root, "", "", "tester", 4321, newLive(defaultLiveConfig(root, root)))
+	s.ws.Rescan()
 
 	doReq := func(method, path string, body any) *httptest.ResponseRecorder {
 		var r *http.Request
@@ -199,12 +183,7 @@ func TestInteractiveAPIs(t *testing.T) {
 func TestInteractiveAPISecurity(t *testing.T) {
 	root := t.TempDir()
 	_ = os.Mkdir(filepath.Join(root, "alpha"), 0o755)
-	s := &server{
-		root:    root,
-		port:    4321,
-		live:    newLive(defaultLiveConfig(root, root)),
-		clients: map[chan []byte]bool{},
-	}
+	s := newServer(root, "", "", "", 4321, newLive(defaultLiveConfig(root, root)))
 
 	// Missing X-Lookout header -> 403
 	r := httptest.NewRequest(http.MethodPost, "/api/rescan", strings.NewReader(`{}`))

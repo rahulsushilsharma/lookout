@@ -5,7 +5,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -13,22 +12,42 @@ import (
 )
 
 func TestCLIFlow(t *testing.T) {
-	dir := t.TempDir()
-	store := openLookout(dir)
-	var out strings.Builder
-	if err := initProject(dir, strings.NewReader("n\n"), &out); err != nil {
+	root := t.TempDir()
+	dir := filepath.Join(root, "alpha")
+	if err := os.Mkdir(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 12, 8, 14, 2, 0, 0, time.UTC)
+	run := func(cwd, stdin, agent, cmd string, args ...string) (string, error) {
+		var out bytes.Buffer
+		err := runCLI(cliEnv{
+			root:        root,
+			trustedRoot: root,
+			cwd:         cwd,
+			user:        "tester",
+			agent:       agent,
+			now:         func() time.Time { return now },
+			in:          strings.NewReader(stdin),
+			out:         &out,
+		}, cmd, args)
+		return out.String(), err
+	}
+
+	if _, err := run(dir, "n\n", "", "init"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "CLAUDE.md")); err == nil {
 		t.Fatal("CLAUDE.md written without consent")
 	}
-	now := time.Date(2026, 12, 8, 14, 2, 0, 0, time.UTC)
 
 	// concurrent adds must get distinct IDs
 	var wg sync.WaitGroup
 	for i := 0; i < 20; i++ {
 		wg.Add(1)
-		go func() { defer wg.Done(); _, _ = taskCmd(store, "add", []string{"job", "#x"}, "tester", now) }()
+		go func() {
+			defer wg.Done()
+			_, _ = run(dir, "", "", "task", "add", "job", "#x")
+		}()
 	}
 	wg.Wait()
 	read := func(n string) string { b, _ := os.ReadFile(filepath.Join(dir, ".lookout", n)); return string(b) }
@@ -36,23 +55,31 @@ func TestCLIFlow(t *testing.T) {
 	if f.MaxID() != 20 || len(f.Section("Open").Tasks) != 20 {
 		t.Fatalf("lost or duplicate IDs:\n%s", read("tasks.md"))
 	}
-	if _, err := taskCmd(store, "start", []string{"T3", "@claude"}, "tester", now); err != nil {
+	if _, err := run(dir, "", "", "task", "start", "T3", "@claude"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := taskCmd(store, "done", []string{"3"}, "tester", now); err != nil {
+	if _, err := run(dir, "", "", "task", "done", "3"); err != nil {
 		t.Fatal(err)
 	}
+	// LOOKOUT_AGENT should be used as fallback agent when task has no @owner.
+	if _, err := run(dir, "", "agy", "task", "add", "agent job"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := run(dir, "", "agy", "task", "start", "T21"); err != nil {
+		t.Fatal(err)
+	}
+
 	f = ParseTasks(read("tasks.md"))
 	if d := f.Section("Done").Tasks; len(d) != 1 || d[0].Owner != "claude" || d[0].Date != "2026-12-08" || !d[0].Done {
 		t.Fatalf("done = %+v", d)
 	}
-	if got := read("log.md"); !strings.Contains(got, "2026-12-08 14:02 @claude T3 done: job\n") {
+	if got := read("log.md"); !strings.Contains(got, "2026-12-08 14:02 @claude T3 done: job\n") || !strings.Contains(got, "2026-12-08 14:02 @agy T21 started: agent job\n") {
 		t.Fatalf("log:\n%s", got)
 	}
-	if _, err := taskCmd(store, "done", []string{"T99"}, "tester", now); err == nil {
+	if _, err := run(dir, "", "", "task", "done", "T99"); err == nil {
 		t.Fatal("missing task accepted")
 	}
-	b, err := store.Brief(false)
+	b, err := run(root, "", "", "brief", "alpha")
 	if err != nil || !strings.Contains(b, "## Tasks: Open") || strings.Contains(b, "## Tasks: Done") {
 		t.Fatalf("brief err=%v\n%s", err, b)
 	}
@@ -60,17 +87,31 @@ func TestCLIFlow(t *testing.T) {
 
 func TestBriefCap(t *testing.T) {
 	dir := t.TempDir()
-	store := openLookout(dir)
-	_ = initProject(dir, strings.NewReader(""), &strings.Builder{})
+	var out bytes.Buffer
+	env := cliEnv{cwd: dir, user: "tester", now: time.Now, in: strings.NewReader(""), out: &out}
+	if err := runCLI(env, "init", nil); err != nil {
+		t.Fatal(err)
+	}
 	big := strings.Repeat("a fact line\n", 2000)
 	_ = os.WriteFile(filepath.Join(dir, ".lookout", "memory.md"), []byte(big), 0o644)
-	_, _ = taskCmd(store, "add", []string{"keep me"}, "tester", time.Now())
-	_, _ = taskCmd(store, "start", []string{"1", "@claude"}, "tester", time.Now())
-	if b, _ := store.Brief(false); len(b) > briefCap+200 || !strings.Contains(b, "--full") ||
+	_ = runCLI(env, "task", []string{"add", "keep me"})
+	_ = runCLI(env, "task", []string{"start", "1", "@claude"})
+
+	out.Reset()
+	if err := runCLI(env, "brief", nil); err != nil {
+		t.Fatal(err)
+	}
+	b := out.String()
+	if len(b) > briefCap+200 || !strings.Contains(b, "--full") ||
 		!strings.Contains(b, "T1 keep me") || !strings.Contains(b, "started: keep me") || !strings.Contains(b, "Not set yet") {
 		t.Fatalf("cap wrong: %d bytes\n%s", len(b), b)
 	}
-	if b, _ := store.Brief(true); len(b) < len(big) {
+
+	out.Reset()
+	if err := runCLI(env, "brief", []string{"--full"}); err != nil {
+		t.Fatal(err)
+	}
+	if out.Len() < len(big) {
 		t.Fatal("--full truncated")
 	}
 }
@@ -94,32 +135,6 @@ func TestHookTrustedRoot(t *testing.T) {
 	out.Reset()
 	if err := hook(cliEnv{trustedRoot: root, cwd: inside, out: &out, now: time.Now}, "start"); err != nil || !strings.Contains(out.String(), "secret-dir") {
 		t.Fatalf("inside root failed: err=%v out=%q", err, out.String())
-	}
-}
-
-func TestGitChangedFilesAndSummary(t *testing.T) {
-	dir := t.TempDir()
-	sh(dir, "git", "init", "-q")
-	sh(dir, "git", "config", "user.email", "test@example.com")
-	sh(dir, "git", "config", "user.name", "Tester")
-
-	// Tracked file, committed, then modified in working tree (" M tracked.txt") + untracked file ("?? untracked.txt").
-	_ = os.WriteFile(filepath.Join(dir, "tracked.txt"), []byte("v1\n"), 0o644)
-	sh(dir, "git", "add", "tracked.txt")
-	sh(dir, "git", "commit", "-q", "-m", "initial")
-
-	_ = os.WriteFile(filepath.Join(dir, "tracked.txt"), []byte("v2\n"), 0o644)
-	_ = os.WriteFile(filepath.Join(dir, "untracked.txt"), []byte("new\n"), 0o644)
-
-	got := gitChangedFiles(dir)
-	want := []string{"tracked.txt", "untracked.txt"}
-	if !reflect.DeepEqual(got, want) {
-		t.Fatalf("gitChangedFiles = %v, want %v", got, want)
-	}
-
-	sum := gitBriefSummary(dir)
-	if !strings.Contains(sum, "## Git\nbranch: ") || !strings.Contains(sum, "(2 uncommitted)") || !strings.Contains(sum, "initial") {
-		t.Fatalf("gitBriefSummary unexpected:\n%s", sum)
 	}
 }
 
