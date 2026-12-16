@@ -40,7 +40,7 @@
       <div class="row">
         <span class="dot ${st}" aria-hidden="true"></span>
         <a class="proj" href="#p/${encodeURIComponent(s.project)}">${E(s.project)}</a>
-        <span class="tag sky">${E(s.agent)}</span>
+        <span class="badge badge-sm badge-soft font-semibold badge-primary">${E(s.agent)}</span>
         <span class="ago" data-ts="${s.last}">${st}, ${L.ago(s.last)}</span>
       </div>
       ${s.prompt ? `<p class="p">“${E(s.prompt)}”</p>` : ""}

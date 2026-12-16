@@ -216,12 +216,12 @@
       <div class="task-body">
         <div class="task-title">${t.id ? `<span class="num" style="color:var(--ink-3);margin-right:6px">T${t.id}</span>` : ""}${mdInline(t.title)}</div>
         <div class="task-meta">
-          ${showProject ? `<button type="button" class="tag sky" style="border:0" data-open-proj="${esc(t.project)}">${esc(t.project)}</button>` : ""}
-          ${t.owner ? `<span class="tag sky">@${esc(t.owner)}</span>` : ""}
-          ${(t.labels || []).map((l) => `<span class="tag">#${esc(l)}</span>`).join("")}
-          ${t.stale ? `<span class="tag amber">stale</span>` : ""}
-          ${t.date ? `<span class="tag">${esc(t.date)}</span>` : ""}
-          ${activeAgent ? `<span class="tag mint">● ${esc(activeAgent.agent)} live</span>` : ""}
+          ${showProject ? `<button type="button" class="badge badge-sm badge-soft font-semibold badge-primary cursor-pointer" data-open-proj="${esc(t.project)}">${esc(t.project)}</button>` : ""}
+          ${t.owner ? `<span class="badge badge-sm badge-soft font-semibold badge-primary">@${esc(t.owner)}</span>` : ""}
+          ${(t.labels || []).map((l) => `<span class="badge badge-sm badge-soft font-semibold">#${esc(l)}</span>`).join("")}
+          ${t.stale ? `<span class="badge badge-sm badge-soft font-semibold badge-warning">stale</span>` : ""}
+          ${t.date ? `<span class="badge badge-sm badge-soft font-semibold">${esc(t.date)}</span>` : ""}
+          ${activeAgent ? `<span class="badge badge-sm badge-soft font-semibold badge-success">● ${esc(activeAgent.agent)} live</span>` : ""}
         </div>
       </div>
       ${isLive && t.id ? `<div class="task-acts">
@@ -251,7 +251,7 @@
       <div>${shown.length ? shown.map((f) => {
         const [left, right] = f.split(/:\s(.+)/);
         const isEntry = left.includes(" (entry)");
-        return `<div class="map-row"><div class="map-file"><span>${esc(left.replace(" (entry)", ""))}</span>${isEntry ? `<span class="tag sky">entry</span>` : ""}</div>${right ? `<div class="map-syms">${esc(right)}</div>` : ""}</div>`;
+        return `<div class="map-row"><div class="map-file"><span>${esc(left.replace(" (entry)", ""))}</span>${isEntry ? `<span class="badge badge-sm badge-soft font-semibold badge-primary">entry</span>` : ""}</div>${right ? `<div class="map-syms">${esc(right)}</div>` : ""}</div>`;
       }).join("") : `<div class="am-pad st-desc">No matching files.</div>`}</div>
     </div>`;
   }
@@ -292,7 +292,7 @@
         const cur = sessList[0]?.actions?.[sessList[0].actions.length - 1]?.a || "working";
         const on = state.studio.selected === p.name ? " on" : "";
         html += `<button type="button" class="st-row live-card am-mint${on}" data-select-proj="${esc(p.name)}">
-          <div class="st-r1"><span class="p-dot pulse"></span><span class="st-name">${esc(p.name)}</span><span class="tag mint">${esc(sessList.map((s) => s.agent).join(" · "))}</span></div>
+          <div class="st-r1"><span class="p-dot live"></span><span class="st-name">${esc(p.name)}</span><span class="badge badge-sm badge-soft font-semibold badge-success">${esc(sessList.map((s) => s.agent).join(" · "))}</span></div>
           <div class="st-r2"><span class="st-desc">${esc(cur)}</span></div>
         </button>`;
       }
@@ -310,7 +310,7 @@
         const busy = workMap.has(p.name);
         html += `<button type="button" class="st-row ${scale}${on}" data-select-proj="${esc(p.name)}">
           <div class="st-r1">
-            <span class="p-dot${busy ? " pulse" : ""}"></span>
+            <span class="${busy ? "p-dot live" : "p-dot"}"></span>
             <span class="st-name">${esc(p.name)}</span>
             <span class="st-time num">${ago(p.mtime)}</span>
           </div>
@@ -375,9 +375,9 @@
         <div class="ws-title-row">
           <div class="ws-title ${scale}">
             <h2>${esc(p.name)}</h2>
-            ${p.stack?.length ? `<span class="am-pill">${esc(p.stack.join(" · "))}</span>` : ""}
-            ${p.dirty > 0 ? `<span class="tag amber">${p.dirty} dirty</span>` : ""}
-            ${p.ahead && p.ahead !== "0" ? `<span class="tag amber">${esc(p.ahead)} unpushed</span>` : ""}
+            ${p.stack?.length ? `<span class="am-pill badge badge-sm">${esc(p.stack.join(" · "))}</span>` : ""}
+            ${p.dirty > 0 ? `<span class="badge badge-sm badge-soft font-semibold badge-warning">${p.dirty} dirty</span>` : ""}
+            ${p.ahead && p.ahead !== "0" ? `<span class="badge badge-sm badge-soft font-semibold badge-warning">${esc(p.ahead)} unpushed</span>` : ""}
           </div>
         </div>
         <div class="ws-sub">
@@ -405,7 +405,7 @@
           ${workingSessions.map((s) => {
             const cur = s.actions?.[s.actions.length - 1]?.a || "working";
             const claim = (look?.doing || []).find((t) => t.owner === s.agent);
-            return `<div class="am-block-line"><span class="tag mint">${esc(s.agent)}</span>${claim ? `<span class="tag">T${claim.id}</span>` : ""}<span>${esc(cur)}</span></div>`;
+            return `<div class="am-block-line"><span class="badge badge-sm badge-soft font-semibold badge-success">${esc(s.agent)}</span>${claim ? `<span class="badge badge-sm badge-soft font-semibold">T${claim.id}</span>` : ""}<span>${esc(cur)}</span></div>`;
           }).join("")}
         </div>`);
       }
@@ -446,7 +446,7 @@
         rightCol.push(`<section><div class="sec-h"><h4>Work Log</h4><button type="button" class="btn-pill btn-sm" data-ws-tab="brain">Brain →</button></div>
           <div class="am-card">
             ${isLive ? `<form class="todo-add" id="sh-add-log"><input id="sh-log-text" type="text" placeholder="+ Quick log note…" autocomplete="off"><button type="submit" class="btn-pill btn-sm">Log</button></form>` : ""}
-            ${look.log?.length ? `<ol class="log-list">${look.log.slice(-5).reverse().map((e) => `<li><span class="c-date">${esc(e.date)}</span><span class="c-msg">${e.agent ? `<span class="tag sky">@${esc(e.agent)}</span> ` : ""}${mdInline(e.text)}</span></li>`).join("")}</ol>` : `<div class="am-pad st-desc">No log entries yet.</div>`}
+            ${look.log?.length ? `<ol class="log-list">${look.log.slice(-5).reverse().map((e) => `<li><span class="c-date">${esc(e.date)}</span><span class="c-msg">${e.agent ? `<span class="badge badge-sm badge-soft font-semibold badge-primary">@${esc(e.agent)}</span> ` : ""}${mdInline(e.text)}</span></li>`).join("")}</ol>` : `<div class="am-pad st-desc">No log entries yet.</div>`}
           </div>
         </section>`);
       }
@@ -476,7 +476,7 @@
           : `<section><div class="sec-h"><h4>Memory</h4>${isLive ? `<button type="button" class="btn-pill btn-sm" data-doc-edit="memory.md">Edit</button>` : ""}</div><div class="am-card am-pad md">${mdBlock(look.memory) || `<p class="st-desc">No memory notes yet.</p>`}</div></section>`;
         bodyHTML = `<div class="ws-grid">
           <div class="ws-col">${memBlock}<section><div class="sec-h"><h4>Structure Map</h4></div>${renderStructureMap(look.map)}</section></div>
-          <div class="ws-col"><section><div class="sec-h"><h4>Work Log</h4></div><div class="am-card">${isLive ? `<form class="todo-add" id="sh-add-log"><input id="sh-log-text" type="text" placeholder="+ Append log note…" autocomplete="off"><button type="submit" class="btn-pill btn-sm">Log</button></form>` : ""}${look.log?.length ? `<ol class="log-list">${look.log.slice().reverse().map((e) => `<li><span class="c-date">${esc(e.date)}${e.time ? " " + esc(e.time) : ""}</span><span class="c-msg">${e.agent ? `<span class="tag sky">@${esc(e.agent)}</span> ` : ""}${e.task ? `<span class="tag">T${e.task}</span> ` : ""}${mdInline(e.text)}</span></li>`).join("")}</ol>` : `<div class="am-pad st-desc">No log entries yet.</div>`}</div></section></div>
+          <div class="ws-col"><section><div class="sec-h"><h4>Work Log</h4></div><div class="am-card">${isLive ? `<form class="todo-add" id="sh-add-log"><input id="sh-log-text" type="text" placeholder="+ Append log note…" autocomplete="off"><button type="submit" class="btn-pill btn-sm">Log</button></form>` : ""}${look.log?.length ? `<ol class="log-list">${look.log.slice().reverse().map((e) => `<li><span class="c-date">${esc(e.date)}${e.time ? " " + esc(e.time) : ""}</span><span class="c-msg">${e.agent ? `<span class="badge badge-sm badge-soft font-semibold badge-primary">@${esc(e.agent)}</span> ` : ""}${e.task ? `<span class="badge badge-sm badge-soft font-semibold">T${e.task}</span> ` : ""}${mdInline(e.text)}</span></li>`).join("")}</ol>` : `<div class="am-pad st-desc">No log entries yet.</div>`}</div></section></div>
         </div>`;
       }
     } else if (tab === "sessions") {
@@ -548,16 +548,16 @@
         const cur = ws?.[0]?.actions?.[ws[0].actions.length - 1]?.a;
         const sub = p.look?.direction || p.desc || p.last || "No description yet";
         const doingN = p.look?.doing?.length || 0, openN = p.look?.open?.length || 0;
-        return `<button type="button" class="bento-card ${scale}" data-open-proj="${esc(p.name)}">
+        return `<button type="button" class="bento-card card card-border bg-base-100 ${scale}" data-open-proj="${esc(p.name)}">
           <div class="bento-top">
-            <span class="bento-name"><span class="p-dot${ws ? " pulse" : ""}"></span>${esc(p.name)}</span>
-            ${p.stack?.length ? `<span class="am-pill">${esc(p.stack[0])}</span>` : ""}
+            <span class="bento-name"><span class="${ws ? "p-dot live" : "p-dot"}"></span>${esc(p.name)}</span>
+            ${p.stack?.length ? `<span class="am-pill badge badge-sm">${esc(p.stack[0])}</span>` : ""}
           </div>
           <div class="bento-desc">${esc(sub)}</div>
           ${ws ? `<div class="bento-live">● ${esc(ws[0].agent)}: ${esc(cur || "working")}</div>` : ""}
           <div class="bento-foot">
             <span>${p.git && p.branch ? `<code>${esc(p.branch)}</code> · ` : ""}${ago(p.mtime)} ago</span>
-            <span>${p.dirty > 0 ? `<span class="tag amber">${p.dirty} dirty</span>` : (doingN || openN ? `<span class="tag sky">${doingN ? doingN + " doing · " : ""}${openN} open</span>` : "")}</span>
+            <span>${p.dirty > 0 ? `<span class="badge badge-sm badge-soft font-semibold badge-warning">${p.dirty} dirty</span>` : (doingN || openN ? `<span class="badge badge-sm badge-soft font-semibold badge-primary">${doingN ? doingN + " doing · " : ""}${openN} open</span>` : "")}</span>
           </div>
         </button>`;
       }).join("")}</div>` : `<div class="empty"><h3>No matching projects</h3><p>Try clearing a filter pill above.</p></div>`}`;

@@ -21,3 +21,48 @@
   --color-success: #4ade80; --color-warning: #fbbf24; --color-error: #f87171;
   --radius-box: 0.9rem; --radius-field: 0.6rem; --radius-selector: 1rem;
 }
+
+/* Lookout layout pieces with no daisyUI equivalent. */
+@layer components {
+  .view-page { @apply mx-auto max-w-[1200px] px-4 pt-5 pb-10 min-[860px]:px-10 min-[860px]:pt-8 min-[860px]:pb-16; }
+  .page-head { @apply mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-3.5; }
+  .page-head h1 { @apply m-0 text-3xl leading-tight font-bold tracking-tight; }
+  .page-prose { @apply mt-1.5 text-[14.5px] text-base-content/70; }
+  .pill-bar { @apply mb-5 flex flex-wrap items-center gap-1.5; }
+  .pill-group { @apply inline-flex flex-wrap gap-0.5 rounded-full bg-base-300 p-0.5; }
+  .pill-btn { @apply cursor-pointer rounded-full border-0 bg-transparent transition hover:bg-base-content/5 hover:text-base-content px-2.5 py-1 text-[11.5px] font-medium whitespace-nowrap text-base-content/70 shadow-none; }
+  .pill-btn[aria-pressed="true"] { @apply bg-base-100 font-semibold text-base-content shadow-xs; }
+
+  .empty { @apply grid justify-items-center gap-1.5 px-5 py-14 text-center text-base-content/70; }
+  .empty h3 { @apply m-0 text-lg font-bold text-base-content; }
+  .empty p { @apply m-0 max-w-[44ch] text-[13.5px]; }
+
+  .p-dot { @apply size-2 shrink-0 rounded-full bg-(--p-dot,var(--color-base-content)/40); }
+  .p-dot.live { @apply bg-success ring-3 ring-success/20; }
+  .am-pill { @apply border-(--p-bd,var(--color-base-300)) bg-(--p-bg,var(--color-base-200)) font-semibold text-(--p-fg,var(--color-base-content)); }
+
+  /* Studio project list */
+  .st-items { @apply flex flex-1 flex-col gap-0.5 overflow-y-auto px-2.5 pt-1 pb-6; }
+  .st-grp { @apply mx-1.5 mt-3 mb-1 flex items-center justify-between text-[11px] font-semibold text-base-content/50; }
+  .st-row { @apply flex w-full min-w-0 flex-col gap-[3px] rounded-xl border-0 bg-transparent px-[11px] py-2.5 text-left transition hover:bg-base-content/5; }
+  .st-row.on { @apply bg-base-100 shadow-sm; }
+  .st-row.live-card { @apply mb-1 border border-(--p-bd) bg-(--p-bg); }
+  .st-row.live-card.on { @apply ring-2 ring-primary/15; }
+  .st-r1 { @apply flex max-w-full min-w-0 items-center gap-2; }
+  .st-name { @apply flex-1 truncate text-[13.5px] font-semibold; }
+  .st-time { @apply shrink-0 text-[11px] text-base-content/50; }
+  .st-r2 { @apply flex max-w-full min-w-0 items-center justify-between gap-2 pl-4; }
+  .st-desc { @apply min-w-0 flex-1 truncate text-xs text-base-content/70; }
+  .st-meta { @apply flex shrink-0 items-center gap-1.5 text-[11px] text-base-content/50; }
+  .st-flag { @apply font-semibold text-warning; }
+  .st-doing { @apply font-semibold text-primary; }
+
+  /* Projects gallery */
+  .bento-grid { @apply grid gap-4 grid-cols-[repeat(auto-fill,minmax(310px,1fr))]; }
+  .bento-card { @apply flex min-w-0 flex-col gap-2.5 rounded-[18px] px-5 py-[18px] text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-xl; }
+  .bento-top { @apply flex items-center justify-between gap-2.5; }
+  .bento-name { @apply flex items-center gap-2 text-base font-bold tracking-tight; }
+  .bento-desc { @apply line-clamp-2 min-h-[2.9em] text-[13.5px] leading-normal text-base-content/70; }
+  .bento-live { @apply max-w-full truncate rounded-lg bg-success/15 px-2.5 py-1.5 font-mono text-[11.5px] font-medium text-success; }
+  .bento-foot { @apply mt-auto flex items-center justify-between gap-2 pt-1.5 text-xs text-base-content/50; }
+}
