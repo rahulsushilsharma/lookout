@@ -34,9 +34,9 @@ func termsView() string {
 <div class="term-launch" id="term-launch" hidden>
 <label class="tl-pick"><span>Project</span><select id="term-proj" aria-label="Project for new terminal"></select></label>
 <div class="tl-btns">
-<button type="button" class="btn-pill" data-tc="shell">` + icon("terminal", "") + `<span>Terminal</span></button>
-<button type="button" class="btn-pill" data-tc="claude">` + icon("sparkles", "") + `<span>Claude</span></button>
-<button type="button" class="btn-pill" data-tc="agy">` + icon("robot", "") + `<span>Agy</span></button>
+<button type="button" class="btn btn-sm rounded-full" data-tc="shell">` + icon("terminal", "") + `<span>Terminal</span></button>
+<button type="button" class="btn btn-sm rounded-full" data-tc="claude">` + icon("sparkles", "") + `<span>Claude</span></button>
+<button type="button" class="btn btn-sm rounded-full" data-tc="agy">` + icon("robot", "") + `<span>Agy</span></button>
 </div></div>
 <div class="empty" id="tdown" hidden>` + icon("plugs", "") + `<h3>Terminal tabs are off</h3><p>They need the optional <code>termd</code> daemon running on <code>-termd</code>.</p></div>
 <div class="empty" id="tnone">` + icon("terminal", "") + `<h3>No terminals open</h3><p>Pick a project above or open any project inspector to start a terminal, claude, or agy tab.</p></div>

@@ -209,7 +209,7 @@ func renderHTML(root string, ps []P, loose []string, now time.Time, opts PageOpt
 <section class="view view-studio" id="v-studio" aria-label="Studio">
 <aside class="st-list" id="st-list">
 <div class="st-head">
-<div class="st-title-row"><div><h1 class="st-title">lookout</h1><div class="st-sub"><code>` + esc(root) + `</code> · ` + sub + `</div></div><button type="button" class="icon-btn" id="st-collapse" title="Collapse sidebar (⌘B)" aria-label="Collapse sidebar">` + icon("panel-left", "") + `</button></div>
+<div class="st-title-row"><div><h1 class="st-title">lookout</h1><div class="st-sub"><code>` + esc(root) + `</code> · ` + sub + `</div></div><button type="button" class="btn btn-circle btn-sm btn-ghost border-base-content/10 bg-base-100 shadow-xs" id="st-collapse" title="Collapse sidebar (⌘B)" aria-label="Collapse sidebar">` + icon("panel-left", "") + `</button></div>
 <label class="input input-sm w-full rounded-full bg-base-100 shadow-xs">` + icon("search", "") + `<input id="st-q" class="grow" type="search" placeholder="Search projects…" aria-label="Search projects" autocomplete="off"><kbd class="kbd kbd-xs" aria-hidden="true">/</kbd></label>
 <div class="st-pills" id="st-pills"></div>
 </div>

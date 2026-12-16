@@ -341,7 +341,7 @@
     if (!p) {
       const workN = [...workMap.values()].reduce((a, b) => a + b.length, 0);
       const attN = state.projects.filter(needsAttention).length;
-      canvas.innerHTML = `<div class="ws-topbar"><div class="ws-top-l"><button type="button" class="icon-btn ws-expand" id="st-expand" title="Show sidebar (⌘B)"><i class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></i></button></div></div>
+      canvas.innerHTML = `<div class="ws-topbar"><div class="ws-top-l"><button type="button" class="ws-expand hidden min-[860px]:in-[.st-collapsed]:inline-flex btn btn-circle btn-sm btn-ghost border-base-content/10 bg-base-100 shadow-xs" id="st-expand" title="Show sidebar (⌘B)"><i class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></i></button></div></div>
         <div class="briefing">
           <h2>Ready when you are.</h2>
           <p>${state.projects.length} projects indexed · ${workN ? `${workN} agent${workN > 1 ? "s" : ""} actively working` : "No active agents right now"} · ${attN} need attention.</p>
@@ -361,14 +361,14 @@
     const headerHTML = `
       <div class="ws-topbar">
         <div class="ws-top-l">
-          <button type="button" class="btn-pill btn-sm ws-back" id="ws-back">← Projects</button>
-          <button type="button" class="icon-btn ws-expand" id="st-expand" title="Show sidebar (⌘B)"><i class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></i></button>
+          <button type="button" class="ws-back btn btn-sm rounded-full min-[860px]:hidden" id="ws-back">← Projects</button>
+          <button type="button" class="ws-expand hidden min-[860px]:in-[.st-collapsed]:inline-flex btn btn-circle btn-sm btn-ghost border-base-content/10 bg-base-100 shadow-xs" id="st-expand" title="Show sidebar (⌘B)"><i class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></i></button>
         </div>
         <div class="ws-acts">
-          <button type="button" class="btn-pill btn-sm" data-copy-path="${esc(p.name)}">Copy Path</button>
-          ${isLive && look ? `<button type="button" class="btn-pill btn-sm" data-copy-brief="${esc(p.name)}">Copy Brief</button><button type="button" class="btn-pill btn-sm" data-copy-brief-full="${esc(p.name)}">Full Brief</button>` : ""}
-          ${isLive && !look ? `<button type="button" class="btn-sky btn-sm" data-init-proj="${esc(p.name)}">Initialize .lookout/</button>` : ""}
-          ${termsUp ? `<button type="button" class="btn-pill btn-sm" data-launch="${esc(p.name)}:shell">Terminal</button><button type="button" class="btn-pill btn-sm" data-launch="${esc(p.name)}:claude">Claude</button><button type="button" class="btn-pill btn-sm" data-launch="${esc(p.name)}:agy">Agy</button>` : ""}
+          <button type="button" class="btn btn-sm rounded-full" data-copy-path="${esc(p.name)}">Copy Path</button>
+          ${isLive && look ? `<button type="button" class="btn btn-sm rounded-full" data-copy-brief="${esc(p.name)}">Copy Brief</button><button type="button" class="btn btn-sm rounded-full" data-copy-brief-full="${esc(p.name)}">Full Brief</button>` : ""}
+          ${isLive && !look ? `<button type="button" class="btn btn-sm btn-primary rounded-full" data-init-proj="${esc(p.name)}">Initialize .lookout/</button>` : ""}
+          ${termsUp ? `<button type="button" class="btn btn-sm rounded-full" data-launch="${esc(p.name)}:shell">Terminal</button><button type="button" class="btn btn-sm rounded-full" data-launch="${esc(p.name)}:claude">Claude</button><button type="button" class="btn btn-sm rounded-full" data-launch="${esc(p.name)}:agy">Agy</button>` : ""}
         </div>
       </div>
       <div class="ws-head">
@@ -383,12 +383,12 @@
         <div class="ws-sub">
           <span>${esc(p.bucket)}</span>
           ${p.git && p.branch ? `<span>·</span><code>${esc(p.branch)}</code>` : ""}
-          ${rURL ? `<span>·</span><a class="remote-link" href="${esc(rURL)}" target="_blank" rel="noopener">${esc(p.remote)} ↗</a>` : (p.remote ? `<span>·</span><span>${esc(p.remote)}</span>` : "")}
+          ${rURL ? `<span>·</span><a class="link link-primary font-semibold no-underline hover:underline" href="${esc(rURL)}" target="_blank" rel="noopener">${esc(p.remote)} ↗</a>` : (p.remote ? `<span>·</span><span>${esc(p.remote)}</span>` : "")}
           <span>·</span><span>edited ${ago(p.mtime)} ago</span>
         </div>
-        <div class="ws-tabs" role="tablist">
+        <div class="tabs tabs-box tabs-sm w-max max-w-full overflow-x-auto rounded-full" role="tablist">
           ${[["workspace", "Workspace", null], ["tasks", "Tasks", taskCnt], ["brain", "Brain", null], ["sessions", "Sessions", sessions.length]].map(([id, lbl, cnt]) =>
-            `<button type="button" role="tab" aria-selected="${state.studio.tab === id}" data-ws-tab="${id}">${lbl}${cnt !== null ? `<span class="cnt">${cnt}</span>` : ""}</button>`
+            `<button type="button" class="tab rounded-full gap-1.5 text-[12.5px]" role="tab" aria-selected="${state.studio.tab === id}" data-ws-tab="${id}">${lbl}${cnt !== null ? `<span class="text-[11px] opacity-50">${cnt}</span>` : ""}</button>`
           ).join("")}
         </div>
       </div>`;
@@ -401,7 +401,7 @@
       const leftCol = [];
       if (workingSessions.length) {
         leftCol.push(`<div class="am-block am-mint">
-          <div class="am-block-top"><span>● Active right now</span><button type="button" class="btn-pill btn-sm" data-ws-tab="sessions">Sessions →</button></div>
+          <div class="am-block-top"><span>● Active right now</span><button type="button" class="btn btn-sm rounded-full" data-ws-tab="sessions">Sessions →</button></div>
           ${workingSessions.map((s) => {
             const cur = s.actions?.[s.actions.length - 1]?.a || "working";
             const claim = (look?.doing || []).find((t) => t.owner === s.agent);
@@ -412,18 +412,18 @@
 
       if (look) {
         if (state.studio.editingDoc === "direction.md") {
-          leftCol.push(`<div class="am-card"><div class="doc-edit"><textarea id="doc-ta">${esc(look.dirText || "")}</textarea><div class="doc-edit-bar"><button type="button" class="btn-pill btn-sm" data-doc-cancel>Cancel</button><button type="button" class="btn-sky btn-sm" data-doc-save="direction.md">Save Direction</button></div></div></div>`);
+          leftCol.push(`<div class="am-card"><div class="doc-edit"><textarea id="doc-ta">${esc(look.dirText || "")}</textarea><div class="doc-edit-bar"><button type="button" class="btn btn-sm rounded-full" data-doc-cancel>Cancel</button><button type="button" class="btn btn-sm btn-primary rounded-full" data-doc-save="direction.md">Save Direction</button></div></div></div>`);
         } else {
-          leftCol.push(`<section><div class="sec-h"><h4>Direction</h4>${isLive ? `<button type="button" class="btn-pill btn-sm" data-doc-edit="direction.md">Edit</button>` : ""}</div><div class="am-card am-pad md">${mdBlock(look.dirText) || `<p class="st-desc">No direction set yet.</p>`}</div></section>`);
+          leftCol.push(`<section><div class="sec-h"><h4>Direction</h4>${isLive ? `<button type="button" class="btn btn-sm rounded-full" data-doc-edit="direction.md">Edit</button>` : ""}</div><div class="am-card am-pad md">${mdBlock(look.dirText) || `<p class="st-desc">No direction set yet.</p>`}</div></section>`);
         }
 
         const activeTasks = [
           ...(look.doing || []).map((t) => ({ ...t, project: p.name, status: "doing", stale: stale.has(t.id) })),
           ...(look.open || []).map((t) => ({ ...t, project: p.name, status: "open", stale: false })),
         ];
-        leftCol.push(`<section><div class="sec-h"><h4>Tasks <span class="num">${activeTasks.length}</span></h4><button type="button" class="btn-pill btn-sm" data-ws-tab="tasks">All →</button></div>
+        leftCol.push(`<section><div class="sec-h"><h4>Tasks <span class="num">${activeTasks.length}</span></h4><button type="button" class="btn btn-sm rounded-full" data-ws-tab="tasks">All →</button></div>
           <div class="am-card">
-            ${isLive ? `<form class="todo-add" id="sh-add-task"><input id="sh-task-raw" type="text" placeholder="+ Add a task (e.g. fix auth @claude #bug)…" autocomplete="off"><button type="submit" class="btn-sky btn-sm">Add</button></form>` : ""}
+            ${isLive ? `<form class="todo-add" id="sh-add-task"><input id="sh-task-raw" type="text" placeholder="+ Add a task (e.g. fix auth @claude #bug)…" autocomplete="off"><button type="submit" class="btn btn-sm btn-primary rounded-full">Add</button></form>` : ""}
             ${activeTasks.length ? activeTasks.map((t) => taskRowHTML(t, false, workMap)).join("") : `<div class="am-pad st-desc">All clear — no open tasks.</div>`}
           </div>
         </section>`);
@@ -432,9 +432,9 @@
       }
 
       const rightCol = [];
-      rightCol.push(`<div class="kv">
-        <div class="kv-item"><span>Git State</span><b>${!p.git ? "No git" : (p.dirty ? p.dirty + " uncommitted" : "Clean")}${p.ahead && p.ahead !== "0" ? " · " + esc(p.ahead) + " unpushed" : ""}</b></div>
-        <div class="kv-item"><span>Code TODOs</span><b>${p.shortcuts || 0}</b></div>
+      rightCol.push(`<div class="stats w-full overflow-hidden rounded-2xl border border-base-content/10 bg-base-100">
+        <div class="stat px-3.5 py-2.5"><div class="stat-title text-[11px]">Git State</div><div class="stat-value text-[13px] font-semibold">${!p.git ? "No git" : (p.dirty ? p.dirty + " uncommitted" : "Clean")}${p.ahead && p.ahead !== "0" ? " · " + esc(p.ahead) + " unpushed" : ""}</div></div>
+        <div class="stat px-3.5 py-2.5"><div class="stat-title text-[11px]">Code TODOs</div><div class="stat-value text-[13px] font-semibold">${p.shortcuts || 0}</div></div>
       </div>`);
       if (p.commits?.length) {
         rightCol.push(`<section><div class="sec-h"><h4>Recent Commits</h4></div><div class="am-card"><ol class="commits">${p.commits.map((c) => {
@@ -443,9 +443,9 @@
         }).join("")}</ol></div></section>`);
       }
       if (look) {
-        rightCol.push(`<section><div class="sec-h"><h4>Work Log</h4><button type="button" class="btn-pill btn-sm" data-ws-tab="brain">Brain →</button></div>
+        rightCol.push(`<section><div class="sec-h"><h4>Work Log</h4><button type="button" class="btn btn-sm rounded-full" data-ws-tab="brain">Brain →</button></div>
           <div class="am-card">
-            ${isLive ? `<form class="todo-add" id="sh-add-log"><input id="sh-log-text" type="text" placeholder="+ Quick log note…" autocomplete="off"><button type="submit" class="btn-pill btn-sm">Log</button></form>` : ""}
+            ${isLive ? `<form class="todo-add" id="sh-add-log"><input id="sh-log-text" type="text" placeholder="+ Quick log note…" autocomplete="off"><button type="submit" class="btn btn-sm rounded-full">Log</button></form>` : ""}
             ${look.log?.length ? `<ol class="log-list">${look.log.slice(-5).reverse().map((e) => `<li><span class="c-date">${esc(e.date)}</span><span class="c-msg">${e.agent ? `<span class="badge badge-sm badge-soft font-semibold badge-primary">@${esc(e.agent)}</span> ` : ""}${mdInline(e.text)}</span></li>`).join("")}</ol>` : `<div class="am-pad st-desc">No log entries yet.</div>`}
           </div>
         </section>`);
@@ -461,7 +461,7 @@
       } else {
         const stale = new Set(look.stale || []);
         const mkGroup = (name, arr, status) => arr?.length ? `<section style="margin-bottom:20px"><div class="sec-h"><h4>${name} <span class="num">${arr.length}</span></h4></div><div class="am-card">${arr.map((t) => taskRowHTML({ ...t, project: p.name, status, stale: status === "doing" && stale.has(t.id) }, false, workMap)).join("")}</div></section>` : "";
-        bodyHTML = (isLive ? `<div class="am-card" style="margin-bottom:20px"><form class="todo-add" id="sh-add-task"><input id="sh-task-raw" type="text" placeholder='+ Add a task (e.g. "fix auth @claude #bug")…' autocomplete="off"><button type="submit" class="btn-sky btn-sm">Add Task</button></form></div>` : "")
+        bodyHTML = (isLive ? `<div class="am-card" style="margin-bottom:20px"><form class="todo-add" id="sh-add-task"><input id="sh-task-raw" type="text" placeholder='+ Add a task (e.g. "fix auth @claude #bug")…' autocomplete="off"><button type="submit" class="btn btn-sm btn-primary rounded-full">Add Task</button></form></div>` : "")
           + mkGroup("Doing", look.doing, "doing")
           + mkGroup("Open", look.open, "open")
           + mkGroup("Done", (look.done || []).slice(-12).reverse(), "done")
@@ -472,11 +472,11 @@
         bodyHTML = `<div class="empty"><h3>No .lookout/ yet</h3><p>Initialize <code>.lookout/</code> to store memory, structure map, and work log.</p></div>`;
       } else {
         const memBlock = state.studio.editingDoc === "memory.md"
-          ? `<div class="am-card"><div class="doc-edit"><textarea id="doc-ta">${esc(look.memory || "")}</textarea><div class="doc-edit-bar"><button type="button" class="btn-pill btn-sm" data-doc-cancel>Cancel</button><button type="button" class="btn-sky btn-sm" data-doc-save="memory.md">Save Memory</button></div></div></div>`
-          : `<section><div class="sec-h"><h4>Memory</h4>${isLive ? `<button type="button" class="btn-pill btn-sm" data-doc-edit="memory.md">Edit</button>` : ""}</div><div class="am-card am-pad md">${mdBlock(look.memory) || `<p class="st-desc">No memory notes yet.</p>`}</div></section>`;
+          ? `<div class="am-card"><div class="doc-edit"><textarea id="doc-ta">${esc(look.memory || "")}</textarea><div class="doc-edit-bar"><button type="button" class="btn btn-sm rounded-full" data-doc-cancel>Cancel</button><button type="button" class="btn btn-sm btn-primary rounded-full" data-doc-save="memory.md">Save Memory</button></div></div></div>`
+          : `<section><div class="sec-h"><h4>Memory</h4>${isLive ? `<button type="button" class="btn btn-sm rounded-full" data-doc-edit="memory.md">Edit</button>` : ""}</div><div class="am-card am-pad md">${mdBlock(look.memory) || `<p class="st-desc">No memory notes yet.</p>`}</div></section>`;
         bodyHTML = `<div class="ws-grid">
           <div class="ws-col">${memBlock}<section><div class="sec-h"><h4>Structure Map</h4></div>${renderStructureMap(look.map)}</section></div>
-          <div class="ws-col"><section><div class="sec-h"><h4>Work Log</h4></div><div class="am-card">${isLive ? `<form class="todo-add" id="sh-add-log"><input id="sh-log-text" type="text" placeholder="+ Append log note…" autocomplete="off"><button type="submit" class="btn-pill btn-sm">Log</button></form>` : ""}${look.log?.length ? `<ol class="log-list">${look.log.slice().reverse().map((e) => `<li><span class="c-date">${esc(e.date)}${e.time ? " " + esc(e.time) : ""}</span><span class="c-msg">${e.agent ? `<span class="badge badge-sm badge-soft font-semibold badge-primary">@${esc(e.agent)}</span> ` : ""}${e.task ? `<span class="badge badge-sm badge-soft font-semibold">T${e.task}</span> ` : ""}${mdInline(e.text)}</span></li>`).join("")}</ol>` : `<div class="am-pad st-desc">No log entries yet.</div>`}</div></section></div>
+          <div class="ws-col"><section><div class="sec-h"><h4>Work Log</h4></div><div class="am-card">${isLive ? `<form class="todo-add" id="sh-add-log"><input id="sh-log-text" type="text" placeholder="+ Append log note…" autocomplete="off"><button type="submit" class="btn btn-sm rounded-full">Log</button></form>` : ""}${look.log?.length ? `<ol class="log-list">${look.log.slice().reverse().map((e) => `<li><span class="c-date">${esc(e.date)}${e.time ? " " + esc(e.time) : ""}</span><span class="c-msg">${e.agent ? `<span class="badge badge-sm badge-soft font-semibold badge-primary">@${esc(e.agent)}</span> ` : ""}${e.task ? `<span class="badge badge-sm badge-soft font-semibold">T${e.task}</span> ` : ""}${mdInline(e.text)}</span></li>`).join("")}</ol>` : `<div class="am-pad st-desc">No log entries yet.</div>`}</div></section></div>
         </div>`;
       }
     } else if (tab === "sessions") {
@@ -601,7 +601,7 @@
       ${isLive && lookProjects.length ? `<div class="am-card" style="margin-bottom:20px"><form class="todo-add" id="global-add-task">
         <select id="gat-proj" aria-label="Project" style="font-weight:600;color:var(--sky)">${lookProjects.map((n) => `<option value="${esc(n)}"${tf.project === n ? " selected" : ""}>${esc(n)}</option>`).join("")}</select>
         <input id="gat-raw" type="text" placeholder='+ Add a task (e.g. "polish sidebar @claude #ui")…' autocomplete="off">
-        <button type="submit" class="btn-sky btn-sm">Add</button>
+        <button type="submit" class="btn btn-sm btn-primary rounded-full">Add</button>
       </form></div>` : ""}
       ${filtered.length === 0 ? `<div class="empty"><h3>No tasks match</h3><p>${lookProjects.length ? "Try switching status or owner pills." : "Initialize <code>.lookout/</code> in a project to track tasks here."}</p></div>`
         : [...byProj.entries()].map(([proj, ts]) => `<section class="tcard">
