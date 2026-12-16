@@ -247,7 +247,7 @@
     const shown = q ? files.filter((f) => f.toLowerCase().includes(q)) : files;
     return `<div class="am-card">
       ${meta.length ? `<div class="map-meta">${meta.map(esc).join(" · ")}</div>` : ""}
-      <input class="map-filter" id="map-q" type="search" value="${esc(state.studio.mapFilter)}" placeholder="Filter files & symbols…" autocomplete="off">
+      <input class="input input-ghost input-sm w-full rounded-none border-0 border-b border-base-content/10 bg-base-200 px-3.5 focus:bg-base-200" id="map-q" type="search" value="${esc(state.studio.mapFilter)}" placeholder="Filter files & symbols…" autocomplete="off">
       <div>${shown.length ? shown.map((f) => {
         const [left, right] = f.split(/:\s(.+)/);
         const isEntry = left.includes(" (entry)");
