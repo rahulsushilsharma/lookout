@@ -186,7 +186,7 @@
   const pageHead = (title, prose) => `<div class="mb-6"><h1 class="text-3xl font-bold tracking-tight">${title}</h1><p class="mt-1.5 text-[14.5px] text-base-content/70">${prose}</p></div>`;
   const aura = (html, cls = "block") => `<div class="aura text-primary ${cls}">${html}</div>`;
   const dot = (busy, c) => busy ? `<span class="status status-neutral"></span>` : `<span class="status status-${c}"></span>`;
-  const logList = (rows) => `<ul class="list">${rows.map(([date, msg]) => `<li class="list-row items-baseline py-2.5 text-[13px]"><span class="font-mono text-[11.5px] font-medium whitespace-nowrap text-base-content/50">${date}</span><span class="list-col-grow min-w-0 [overflow-wrap:anywhere]">${msg}</span></li>`).join("")}</ul>`;
+  const logList = (rows) => `<ul class="list">${rows.map(([date, msg]) => `<li class="list-row items-baseline py-2.5 text-[13px]"><span class="font-mono text-[11.5px] font-medium whitespace-nowrap text-base-content/70">${date}</span><span class="list-col-grow min-w-0 [overflow-wrap:anywhere]">${msg}</span></li>`).join("")}</ul>`;
 
   function updateRailBadges() {
     const tasks = allTasks();
@@ -226,7 +226,7 @@
     return `<li class="list-row items-start gap-3 py-3">
       <input type="checkbox" class="checkbox checkbox-primary checkbox-sm mt-0.5"${t.done ? " checked" : ""}${isLive && t.id ? ` data-task-toggle data-proj="${esc(t.project)}" data-id="${t.id}" data-op="${t.done ? "reopen" : "done"}"` : " disabled"} aria-label="${t.done ? "Reopen" : "Complete"} task${t.id ? " T" + t.id : ""}">
       <div class="list-col-grow flex min-w-0 flex-col gap-1">
-        <div class="leading-snug${t.done ? " text-base-content/50 line-through" : ""}">${t.id ? `<span class="tabular-nums mr-1.5 text-base-content/50">T${t.id}</span>` : ""}${mdInline(t.title)}</div>
+        <div class="leading-snug${t.done ? " text-base-content/70 line-through" : ""}">${t.id ? `<span class="tabular-nums mr-1.5 text-base-content/70">T${t.id}</span>` : ""}${mdInline(t.title)}</div>
         <div class="flex flex-wrap items-center gap-1.5">
           ${showProject ? `<button type="button" class="badge badge-sm badge-soft badge-primary cursor-pointer" data-open-proj="${esc(t.project)}">${esc(t.project)}</button>` : ""}
           ${t.owner ? `<span class="badge badge-sm badge-soft badge-primary">@${esc(t.owner)}</span>` : ""}
@@ -260,7 +260,7 @@
     return shown.length ? `<ul class="list">${shown.map((f) => {
       const [left, right] = f.split(/:\s(.+)/);
       const isEntry = left.includes(" (entry)");
-      return `<li class="list-row block py-2"><div class="flex items-center gap-1.5 font-mono text-xs font-semibold">${esc(left.replace(" (entry)", ""))}${isEntry ? `<span class="badge badge-xs badge-soft badge-primary">entry</span>` : ""}</div>${right ? `<div class="mt-0.5 font-mono text-[11.5px] text-base-content/50">${esc(right)}</div>` : ""}</li>`;
+      return `<li class="list-row block py-2"><div class="flex items-center gap-1.5 font-mono text-xs font-semibold">${esc(left.replace(" (entry)", ""))}${isEntry ? `<span class="badge badge-xs badge-soft badge-primary">entry</span>` : ""}</div>${right ? `<div class="mt-0.5 font-mono text-[11.5px] text-base-content/70">${esc(right)}</div>` : ""}</li>`;
     }).join("")}</ul>` : muted("No matching files.");
   }
 
@@ -418,7 +418,7 @@
         leftCol.push(`<section>${secH(`Tasks <span class="tabular-nums">${activeTasks.length}</span>`, `<button type="button" class="btn btn-xs btn-ghost" data-ws-tab="tasks">All →</button>`)}
           <div class="${TASK_CARD}">
             ${addForm("sh-add-task", "sh-task-raw", "+ Add a task (e.g. fix auth @claude #bug)…", "Add", true)}
-            ${activeTasks.length ? taskList(activeTasks.map((t) => taskRowHTML(t, false, workMap)).join("")) : muted("All clear — no open tasks.")}
+            ${activeTasks.length ? taskList(activeTasks.map((t) => taskRowHTML(t, false, workMap)).join("")) : muted("All clear, no open tasks.")}
           </div>
         </section>`);
       } else {
@@ -525,7 +525,7 @@
             </div>
             <p class="line-clamp-2 min-h-[2.9em] text-[13.5px] text-base-content/70">${esc(sub)}</p>
             ${ws ? `<div class="badge badge-ghost h-auto max-w-full justify-start truncate py-1 font-mono text-[11.5px]">${esc(ws[0].agent)}: ${esc(cur || "working")}</div>` : ""}
-            <div class="card-actions mt-auto items-center justify-between pt-1 text-xs text-base-content/50">
+            <div class="card-actions mt-auto items-center justify-between pt-1 text-xs text-base-content/70">
               <span>${p.git && p.branch ? `<code>${esc(p.branch)}</code> · ` : ""}${agoSuffix(p.mtime)}</span>
               ${p.dirty > 0 ? `<span class="badge badge-sm badge-soft badge-warning">${p.dirty} dirty</span>` : (doingN || openN ? `<span class="badge badge-sm badge-soft badge-primary">${doingN ? doingN + " doing · " : ""}${openN} open</span>` : "")}
             </div>
@@ -573,7 +573,7 @@
       </form>` : ""}
       ${filtered.length === 0 ? empty("No tasks match", lookProjects.length ? "Try switching the status or owner filter." : "Initialize <code>.lookout/</code> in a project to track tasks here.")
         : [...byProj.entries()].map(([proj, ts]) => `<section class="mb-5">
-            <div class="flex items-center justify-between px-1.5 pb-2"><button type="button" class="link link-hover inline-flex items-center gap-2 font-bold" data-open-proj="${esc(proj)}">${esc(proj)} <span class="tabular-nums font-medium text-base-content/50">${ts.length}</span></button></div>
+            <div class="flex items-center justify-between px-1.5 pb-2"><button type="button" class="link link-hover inline-flex items-center gap-2 font-bold" data-open-proj="${esc(proj)}">${esc(proj)} <span class="tabular-nums font-medium text-base-content/70">${ts.length}</span></button></div>
             <div class="${TASK_CARD}">${taskList(ts.map((t) => taskRowHTML(t, false, workMap)).join(""))}</div>
           </section>`).join("")}
     </div>`);

@@ -24,14 +24,14 @@
 
   function actionRowHTML(a) {
     const p = parseAction(a.a);
-    return `${p.sub ? `<span class="badge badge-xs badge-ghost uppercase">sub</span>` : ""}${p.tag ? `<span class="badge badge-xs badge-soft ${p.cls} shrink-0 uppercase">${E(p.tag)}</span>` : ""}<span class="min-w-0 flex-1">${L.mdInline(p.body)}</span>${a.t ? `<span class="shrink-0 text-[11px] text-base-content/50" data-ts="${a.t}">${L.ago(a.t)}</span>` : ""}`;
+    return `${p.sub ? `<span class="badge badge-xs badge-ghost uppercase">sub</span>` : ""}${p.tag ? `<span class="badge badge-xs badge-soft ${p.cls} shrink-0 uppercase">${E(p.tag)}</span>` : ""}<span class="min-w-0 flex-1">${L.mdInline(p.body)}</span>${a.t ? `<span class="shrink-0 text-[11px] text-base-content/70" data-ts="${a.t}">${L.ago(a.t)}</span>` : ""}`;
   }
 
   function tokHTML(s) {
     const t = s.tokens || {}, i = (t.in || 0) + (t.cacheWrite || 0), c = t.cacheRead || 0, o = t.out || 0;
     if (!i && !c && !o && !s.model) return "";
     const pct = (i + c) > 0 ? Math.round((c / (i + c)) * 100) : 0;
-    return `<div class="flex flex-wrap items-center gap-2.5 font-mono text-[11.5px] text-base-content/50">${s.model ? `<span class="font-semibold text-base-content/70">${E(s.model)}</span>` : ""}<span>in ${L.fmtK(i)}</span><span>cached ${L.fmtK(c)}${(i + c) > 0 ? ` (${pct}%)` : ""}</span><span>out ${L.fmtK(o)}</span>${s.ctx ? `<span class="font-semibold text-base-content/70">ctx ${L.fmtK(s.ctx)}</span>` : ""}</div>`;
+    return `<div class="flex flex-wrap items-center gap-2.5 font-mono text-[11.5px] text-base-content/70">${s.model ? `<span class="font-semibold text-base-content/70">${E(s.model)}</span>` : ""}<span>in ${L.fmtK(i)}</span><span>cached ${L.fmtK(c)}${(i + c) > 0 ? ` (${pct}%)` : ""}</span><span>out ${L.fmtK(o)}</span>${s.ctx ? `<span class="font-semibold text-base-content/70">ctx ${L.fmtK(s.ctx)}</span>` : ""}</div>`;
   }
 
   function sessHTML(s, open) {
@@ -43,7 +43,7 @@
           <span class="status ${dot}" aria-hidden="true"></span>
           <a class="link link-hover font-bold text-base-content" href="#p/${encodeURIComponent(s.project)}">${E(s.project)}</a>
           <span class="badge badge-sm badge-soft badge-primary">${E(s.agent)}</span>
-          <span class="text-xs text-base-content/50" data-ts="${s.last}" data-hdr>${st}, ${L.ago(s.last)}</span>
+          <span class="text-xs text-base-content/70" data-ts="${s.last}" data-hdr>${st}, ${L.ago(s.last)}</span>
         </div>
         ${s.prompt ? `<p class="text-[13.5px] text-base-content/70">“${E(s.prompt)}”</p>` : ""}
         ${tokHTML(s)}

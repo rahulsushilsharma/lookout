@@ -169,7 +169,7 @@ func renderHTML(root string, ps []P, loose []string, now time.Time, opts PageOpt
 	rescanBtn := ""
 	if live {
 		nav += navItem("agents", "sparkles", "Agents", "4", `<span class="badge badge-sm badge-primary" id="nb" hidden></span>`)
-		rescanBtn = `<button type="button" class="btn btn-ghost btn-sm btn-square [&.spin_.ic]:animate-spin" id="rescan-btn" title="Rescan all projects">` + icon("refresh", "") + `</button>`
+		rescanBtn = `<button type="button" class="btn btn-ghost btn-sm btn-square [&.spin_.ic]:animate-spin" id="rescan-btn" title="Rescan all projects" aria-label="Rescan all projects">` + icon("refresh", "") + `</button>`
 	}
 	if opts.ShowTerms {
 		nav += navItem("terms", "terminal-window", "Terminals", "5", `<span class="badge badge-sm" id="nt" hidden></span>`)
@@ -198,7 +198,7 @@ func renderHTML(root string, ps []P, loose []string, now time.Time, opts PageOpt
 <div class="breadcrumbs min-w-0 flex-1 text-sm" id="crumbs"></div>
 <button type="button" class="btn btn-sm btn-ghost gap-2 text-base-content/70" id="cmdk-btn" title="Spotlight (⌘K)">` + icon("search", "") + `<span class="max-sm:hidden">Search</span><kbd class="kbd kbd-xs max-sm:hidden">⌘K</kbd></button>
 ` + rescanBtn + `
-<div class="dropdown dropdown-end"><div tabindex="0" role="button" class="btn btn-ghost btn-sm btn-square" title="Theme">` + icon("monitor", "") + `</div><div tabindex="0" class="dropdown-content z-30 mt-2 w-44 rounded-box border border-base-content/10 bg-base-100 p-1.5 capitalize shadow-xl" id="theme-menu"><div class="flex flex-col">` + themes + `</div></div></div>
+<div class="dropdown dropdown-end"><button type="button" class="btn btn-ghost btn-sm btn-square" title="Theme" aria-label="Theme">` + icon("monitor", "") + `</button><div tabindex="0" class="dropdown-content z-30 mt-2 w-44 rounded-box border border-base-content/10 bg-base-100 p-1.5 capitalize shadow-xl" id="theme-menu"><div class="flex flex-col">` + themes + `</div></div></div>
 </nav>
 <main id="main" tabindex="-1" class="flex-1 outline-0 in-[.has-dock]:pb-[calc(var(--dock-h,320px)+28px)]">
 <section class="view mx-auto w-full max-w-6xl p-4 lg:p-8" id="v-studio" aria-label="Studio"><div id="st-canvas"></div></section>
