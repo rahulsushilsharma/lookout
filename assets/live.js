@@ -24,14 +24,14 @@
 
   function actionRowHTML(a) {
     const p = parseAction(a.a);
-    return `${p.sub ? `<span class="badge badge-xs badge-ghost uppercase">sub</span>` : ""}${p.tag ? `<span class="badge badge-xs badge-soft ${p.cls} shrink-0 uppercase">${E(p.tag)}</span>` : ""}<span class="min-w-0 flex-1">${L.mdInline(p.body)}</span>${a.t ? `<span class="shrink-0 text-[11px] text-base-content/70" data-ts="${a.t}">${L.ago(a.t)}</span>` : ""}`;
+    return `${p.sub ? `<span class="badge badge-xs badge-ghost uppercase">sub</span>` : ""}${p.tag ? `<span class="badge badge-xs badge-soft ${p.cls} shrink-0 uppercase">${E(p.tag)}</span>` : ""}<span class="min-w-0 flex-1">${L.mdInline(p.body)}</span>${a.t ? `<span class="shrink-0 text-[11px] text-base-content/75" data-ts="${a.t}">${L.ago(a.t)}</span>` : ""}`;
   }
 
   function tokHTML(s) {
     const t = s.tokens || {}, i = (t.in || 0) + (t.cacheWrite || 0), c = t.cacheRead || 0, o = t.out || 0;
     if (!i && !c && !o && !s.model) return "";
     const pct = (i + c) > 0 ? Math.round((c / (i + c)) * 100) : 0;
-    return `<div class="flex flex-wrap items-center gap-2.5 font-mono text-[11.5px] text-base-content/70">${s.model ? `<span class="font-semibold text-base-content/70">${E(s.model)}</span>` : ""}<span>in ${L.fmtK(i)}</span><span>cached ${L.fmtK(c)}${(i + c) > 0 ? ` (${pct}%)` : ""}</span><span>out ${L.fmtK(o)}</span>${s.ctx ? `<span class="font-semibold text-base-content/70">ctx ${L.fmtK(s.ctx)}</span>` : ""}</div>`;
+    return `<div class="flex flex-wrap items-center gap-2.5 font-mono text-[11.5px] text-base-content/75">${s.model ? `<span class="font-semibold text-base-content/75">${E(s.model)}</span>` : ""}<span>in ${L.fmtK(i)}</span><span>cached ${L.fmtK(c)}${(i + c) > 0 ? ` (${pct}%)` : ""}</span><span>out ${L.fmtK(o)}</span>${s.ctx ? `<span class="font-semibold text-base-content/75">ctx ${L.fmtK(s.ctx)}</span>` : ""}</div>`;
   }
 
   function sessHTML(s, open) {
@@ -43,15 +43,15 @@
           <span class="status ${dot}" aria-hidden="true"></span>
           <a class="link link-hover font-bold text-base-content" href="#p/${encodeURIComponent(s.project)}">${E(s.project)}</a>
           <span class="badge badge-sm badge-soft badge-primary">${E(s.agent)}</span>
-          <span class="text-xs text-base-content/70" data-ts="${s.last}" data-hdr>${st}, ${L.ago(s.last)}</span>
+          <span class="text-xs text-base-content/75" data-ts="${s.last}" data-hdr>${st}, ${L.ago(s.last)}</span>
         </div>
-        ${s.prompt ? `<p class="text-[13.5px] text-base-content/70">“${E(s.prompt)}”</p>` : ""}
+        ${s.prompt ? `<p class="text-[13.5px] text-base-content/75">“${E(s.prompt)}”</p>` : ""}
         ${tokHTML(s)}
         ${cur ? `<div class="flex items-center gap-2 rounded-box bg-base-200 px-3 py-2 font-mono text-xs [overflow-wrap:anywhere]">${actionRowHTML(cur)}</div>` : ""}
         <details class="collapse collapse-arrow border border-base-content/10" data-id="${E(s.id)}"${open ? " open" : ""}>
           <summary class="collapse-title min-h-0 py-2.5 text-xs font-semibold">Last ${s.actions.length} steps${s.files?.length ? `, ${s.files.length} files edited` : ""}</summary>
           <div class="collapse-content">
-            <ul class="flex flex-col gap-1.5">${s.actions.slice().reverse().map((a) => `<li class="flex items-baseline gap-2 font-mono text-[11.5px] text-base-content/70 [overflow-wrap:anywhere]">${actionRowHTML(a)}</li>`).join("")}</ul>
+            <ul class="flex flex-col gap-1.5">${s.actions.slice().reverse().map((a) => `<li class="flex items-baseline gap-2 font-mono text-[11.5px] text-base-content/75 [overflow-wrap:anywhere]">${actionRowHTML(a)}</li>`).join("")}</ul>
             ${s.files?.length ? `<div class="mt-2 flex flex-wrap gap-1">${s.files.map((f) => `<span class="badge badge-sm badge-ghost font-mono">${E(f)}</span>`).join("")}</div>` : ""}
           </div>
         </details>

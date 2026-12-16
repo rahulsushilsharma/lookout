@@ -180,13 +180,13 @@
   const CARD = "card card-border overflow-hidden bg-base-100";
   const TASK_CARD = "card card-border bg-base-100";
   const pills = (attr, opts, cur) => `<div class="join max-w-full overflow-x-auto">${opts.map(([k, l]) => `<button type="button" class="btn btn-xs join-item${cur === k ? " btn-active btn-primary" : ""}" ${attr}="${esc(k)}" aria-pressed="${cur === k}">${esc(l)}</button>`).join("")}</div>`;
-  const empty = (h, p) => `<div class="flex flex-col items-center gap-1.5 px-5 py-14 text-center text-base-content/70"><h3 class="text-lg font-bold text-base-content">${h}</h3><p class="max-w-[44ch] text-[13.5px]">${p}</p></div>`;
-  const muted = (t) => `<p class="px-4 py-3 text-sm text-base-content/60">${t}</p>`;
-  const secH = (title, right = "") => `<div class="mb-2 ml-1 flex items-center justify-between"><h4 class="flex items-center gap-1.5 text-[12.5px] font-semibold text-base-content/70">${title}</h4>${right}</div>`;
-  const pageHead = (title, prose) => `<div class="mb-6"><h1 class="text-3xl font-bold tracking-tight">${title}</h1><p class="mt-1.5 text-[14.5px] text-base-content/70">${prose}</p></div>`;
+  const empty = (h, p) => `<div class="flex flex-col items-center gap-1.5 px-5 py-14 text-center text-base-content/75"><h3 class="text-lg font-bold text-base-content">${h}</h3><p class="max-w-[44ch] text-[13.5px]">${p}</p></div>`;
+  const muted = (t) => `<p class="px-4 py-3 text-sm text-base-content/75">${t}</p>`;
+  const secH = (title, right = "") => `<div class="mb-2 ml-1 flex items-center justify-between"><h4 class="flex items-center gap-1.5 text-[12.5px] font-semibold text-base-content/75">${title}</h4>${right}</div>`;
+  const pageHead = (title, prose) => `<div class="mb-6"><h1 class="text-3xl font-bold tracking-tight">${title}</h1><p class="mt-1.5 text-[14.5px] text-base-content/75">${prose}</p></div>`;
   const aura = (html, cls = "block") => `<div class="aura text-primary ${cls}">${html}</div>`;
   const dot = (busy, c) => busy ? `<span class="status status-neutral"></span>` : `<span class="status status-${c}"></span>`;
-  const logList = (rows) => `<ul class="list">${rows.map(([date, msg]) => `<li class="list-row items-baseline py-2.5 text-[13px]"><span class="font-mono text-[11.5px] font-medium whitespace-nowrap text-base-content/70">${date}</span><span class="list-col-grow min-w-0 [overflow-wrap:anywhere]">${msg}</span></li>`).join("")}</ul>`;
+  const logList = (rows) => `<ul class="list">${rows.map(([date, msg]) => `<li class="list-row items-baseline py-2.5 text-[13px]"><span class="font-mono text-[11.5px] font-medium whitespace-nowrap text-base-content/75">${date}</span><span class="list-col-grow min-w-0 [overflow-wrap:anywhere]">${msg}</span></li>`).join("")}</ul>`;
 
   function updateRailBadges() {
     const tasks = allTasks();
@@ -226,7 +226,7 @@
     return `<li class="list-row items-start gap-3 py-3">
       <input type="checkbox" class="checkbox checkbox-primary checkbox-sm mt-0.5"${t.done ? " checked" : ""}${isLive && t.id ? ` data-task-toggle data-proj="${esc(t.project)}" data-id="${t.id}" data-op="${t.done ? "reopen" : "done"}"` : " disabled"} aria-label="${t.done ? "Reopen" : "Complete"} task${t.id ? " T" + t.id : ""}">
       <div class="list-col-grow flex min-w-0 flex-col gap-1">
-        <div class="leading-snug${t.done ? " text-base-content/70 line-through" : ""}">${t.id ? `<span class="tabular-nums mr-1.5 text-base-content/70">T${t.id}</span>` : ""}${mdInline(t.title)}</div>
+        <div class="leading-snug${t.done ? " text-base-content/75 line-through" : ""}">${t.id ? `<span class="tabular-nums mr-1.5 text-base-content/75">T${t.id}</span>` : ""}${mdInline(t.title)}</div>
         <div class="flex flex-wrap items-center gap-1.5">
           ${showProject ? `<button type="button" class="badge badge-sm badge-soft badge-primary cursor-pointer" data-open-proj="${esc(t.project)}">${esc(t.project)}</button>` : ""}
           ${t.owner ? `<span class="badge badge-sm badge-soft badge-primary">@${esc(t.owner)}</span>` : ""}
@@ -260,7 +260,7 @@
     return shown.length ? `<ul class="list">${shown.map((f) => {
       const [left, right] = f.split(/:\s(.+)/);
       const isEntry = left.includes(" (entry)");
-      return `<li class="list-row block py-2"><div class="flex items-center gap-1.5 font-mono text-xs font-semibold">${esc(left.replace(" (entry)", ""))}${isEntry ? `<span class="badge badge-xs badge-soft badge-primary">entry</span>` : ""}</div>${right ? `<div class="mt-0.5 font-mono text-[11.5px] text-base-content/70">${esc(right)}</div>` : ""}</li>`;
+      return `<li class="list-row block py-2"><div class="flex items-center gap-1.5 font-mono text-xs font-semibold">${esc(left.replace(" (entry)", ""))}${isEntry ? `<span class="badge badge-xs badge-soft badge-primary">entry</span>` : ""}</div>${right ? `<div class="mt-0.5 font-mono text-[11.5px] text-base-content/75">${esc(right)}</div>` : ""}</li>`;
     }).join("")}</ul>` : muted("No matching files.");
   }
 
@@ -268,7 +268,7 @@
     if (!mapText) return `<div class="${CARD}" data-map>${muted("No structure map available.")}</div>`;
     const meta = mapText.split("\n").filter((l) => l && !l.startsWith("## ") && !l.startsWith("- "));
     return `<div class="${CARD}" data-map>
-      ${meta.length ? `<div class="border-b border-base-content/10 bg-base-200 px-4 py-2 font-mono text-xs text-base-content/70">${meta.map(esc).join(" · ")}</div>` : ""}
+      ${meta.length ? `<div class="border-b border-base-content/10 bg-base-200 px-4 py-2 font-mono text-xs text-base-content/75">${meta.map(esc).join(" · ")}</div>` : ""}
       <label class="input input-sm input-ghost w-full rounded-none border-0 border-b border-base-content/10">${'<i class="inline-flex [&>svg]:size-[1.15em]"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></i>'}<input id="map-q" class="grow" type="search" value="${esc(state.studio.mapFilter)}" placeholder="Filter files & symbols…" autocomplete="off"></label>
       <div data-map-list>${renderStructureMapRows(mapText)}</div>
     </div>`;
@@ -340,8 +340,8 @@
       const attN = state.projects.filter(needsAttention).length;
       canvas.innerHTML = `<div class="hero py-20"><div class="hero-content text-center"><div class="max-w-md">
         <h1 class="text-4xl font-bold tracking-tight">Ready when you are.</h1>
-        <p class="py-5 text-base-content/70">${state.projects.length} projects indexed · ${workN ? `${workN} agent${workN > 1 ? "s" : ""} actively working` : "No active agents right now"} · ${attN} need attention.</p>
-        <p class="text-base-content/70">Pick a project from the sidebar, or press <kbd class="kbd kbd-sm">⌘K</kbd> to jump anywhere.</p>
+        <p class="py-5 text-base-content/75">${state.projects.length} projects indexed · ${workN ? `${workN} agent${workN > 1 ? "s" : ""} actively working` : "No active agents right now"} · ${attN} need attention.</p>
+        <p class="text-base-content/75">Pick a project from the sidebar, or press <kbd class="kbd kbd-sm">⌘K</kbd> to jump anywhere.</p>
       </div></div></div>`;
       delete canvas.dataset.key;
       return;
@@ -365,7 +365,7 @@
               ${p.dirty > 0 ? `<span class="badge badge-sm badge-soft badge-warning">${p.dirty} dirty</span>` : ""}
               ${p.ahead && p.ahead !== "0" ? `<span class="badge badge-sm badge-soft badge-warning">${esc(p.ahead)} unpushed</span>` : ""}
             </div>
-            <div class="flex flex-wrap items-center gap-2 text-[12.5px] text-base-content/70">
+            <div class="flex flex-wrap items-center gap-2 text-[12.5px] text-base-content/75">
               <span>${esc(p.bucket)}</span>
               ${p.git && p.branch ? `<span>·</span><code>${esc(p.branch)}</code>` : ""}
               ${rURL ? `<span>·</span><a class="link link-hover link-primary font-semibold" href="${esc(rURL)}" target="_blank" rel="noopener">${esc(p.remote)} ↗</a>` : (p.remote ? `<span>·</span><span>${esc(p.remote)}</span>` : "")}
@@ -387,7 +387,7 @@
       </div>`;
 
     const docEditor = (file, text, label) => `<div class="${CARD}"><div class="card-body gap-2.5 p-3.5"><textarea class="textarea min-h-[180px] w-full resize-y font-mono text-[12.5px] leading-relaxed" id="doc-ta">${esc(text || "")}</textarea><div class="card-actions justify-end"><button type="button" class="btn btn-sm btn-ghost" data-doc-cancel>Cancel</button><button type="button" class="btn btn-sm btn-primary" data-doc-save="${file}">Save ${label}</button></div></div></div>`;
-    const docView = (file, title, text, none) => `<section>${secH(title, isLive ? `<button type="button" class="btn btn-xs btn-ghost" data-doc-edit="${file}">Edit</button>` : "")}<div class="${CARD}"><div class="card-body gap-1 p-4 [&_h5]:mt-3 [&_h5]:text-xs [&_h5]:font-bold [&_h5]:uppercase [&_h5]:opacity-60 [&_ul]:list-disc [&_ul]:pl-5">${mdBlock(text) || `<p class="text-base-content/60">${none}</p>`}</div></div></section>`;
+    const docView = (file, title, text, none) => `<section>${secH(title, isLive ? `<button type="button" class="btn btn-xs btn-ghost" data-doc-edit="${file}">Edit</button>` : "")}<div class="${CARD}"><div class="card-body gap-1 p-4 [&_h5]:mt-3 [&_h5]:text-xs [&_h5]:font-bold [&_h5]:uppercase [&_h5]:opacity-60 [&_ul]:list-disc [&_ul]:pl-5">${mdBlock(text) || `<p class="text-base-content/75">${none}</p>`}</div></div></section>`;
     const addForm = (id, inputId, placeholder, label, primary) => isLive ? `<form class="flex items-center gap-2 rounded-t-box border-b border-base-content/10 bg-base-200 px-3 py-2" id="${id}"><input class="input input-ghost input-sm min-w-0 flex-1 focus:bg-transparent" id="${inputId}" type="text" aria-label="${esc(label)}" placeholder="${esc(placeholder)}" autocomplete="off"><button type="submit" class="btn btn-sm${primary ? " btn-primary" : ""}">${label}</button></form>` : "";
     const logRows = (entries, withTime) => logList(entries.map((e) => [esc(e.date) + (withTime && e.time ? " " + esc(e.time) : ""), (e.agent ? `<span class="badge badge-xs badge-soft badge-primary">@${esc(e.agent)}</span> ` : "") + (withTime && e.task ? `<span class="badge badge-xs badge-soft">T${e.task}</span> ` : "") + mdInline(e.text)]));
     const grid = (l, r) => `<div class="grid items-start gap-6 xl:grid-cols-[minmax(0,1.35fr)_minmax(290px,.9fr)]"><div class="flex min-w-0 flex-col gap-5">${l}</div><div class="flex min-w-0 flex-col gap-5">${r}</div></div>`;
@@ -422,7 +422,7 @@
           </div>
         </section>`);
       } else {
-        leftCol.push(`<div class="${CARD}"><div class="card-body p-4"><p>${p.desc ? mdInline(p.desc) : "No <code>.lookout/</code> folder yet."}</p><p class="text-base-content/60">${isLive ? "Click <b>Initialize .lookout/</b> above to add direction, tasks, and shared agent memory." : "Run <code>lookout init</code> in this project."}</p></div></div>`);
+        leftCol.push(`<div class="${CARD}"><div class="card-body p-4"><p>${p.desc ? mdInline(p.desc) : "No <code>.lookout/</code> folder yet."}</p><p class="text-base-content/75">${isLive ? "Click <b>Initialize .lookout/</b> above to add direction, tasks, and shared agent memory." : "Run <code>lookout init</code> in this project."}</p></div></div>`);
       }
 
       const rightCol = [];
@@ -523,9 +523,9 @@
               <h2 class="card-title min-w-0 text-base">${dot(!!ws, scale)}<span class="truncate">${esc(p.name)}</span></h2>
               ${p.stack?.length ? `<span class="badge badge-sm badge-soft badge-${scale}">${esc(p.stack[0])}</span>` : ""}
             </div>
-            <p class="line-clamp-2 min-h-[2.9em] text-[13.5px] text-base-content/70">${esc(sub)}</p>
+            <p class="line-clamp-2 min-h-[2.9em] text-[13.5px] text-base-content/75">${esc(sub)}</p>
             ${ws ? `<div class="badge badge-ghost h-auto max-w-full justify-start truncate py-1 font-mono text-[11.5px]">${esc(ws[0].agent)}: ${esc(cur || "working")}</div>` : ""}
-            <div class="card-actions mt-auto items-center justify-between pt-1 text-xs text-base-content/70">
+            <div class="card-actions mt-auto items-center justify-between pt-1 text-xs text-base-content/75">
               <span>${p.git && p.branch ? `<code>${esc(p.branch)}</code> · ` : ""}${agoSuffix(p.mtime)}</span>
               ${p.dirty > 0 ? `<span class="badge badge-sm badge-soft badge-warning">${p.dirty} dirty</span>` : (doingN || openN ? `<span class="badge badge-sm badge-soft badge-primary">${doingN ? doingN + " doing · " : ""}${openN} open</span>` : "")}
             </div>
@@ -573,7 +573,7 @@
       </form>` : ""}
       ${filtered.length === 0 ? empty("No tasks match", lookProjects.length ? "Try switching the status or owner filter." : "Initialize <code>.lookout/</code> in a project to track tasks here.")
         : [...byProj.entries()].map(([proj, ts]) => `<section class="mb-5">
-            <div class="flex items-center justify-between px-1.5 pb-2"><button type="button" class="link link-hover inline-flex items-center gap-2 font-bold" data-open-proj="${esc(proj)}">${esc(proj)} <span class="tabular-nums font-medium text-base-content/70">${ts.length}</span></button></div>
+            <div class="flex items-center justify-between px-1.5 pb-2"><button type="button" class="link link-hover inline-flex items-center gap-2 font-bold" data-open-proj="${esc(proj)}">${esc(proj)} <span class="tabular-nums font-medium text-base-content/75">${ts.length}</span></button></div>
             <div class="${TASK_CARD}">${taskList(ts.map((t) => taskRowHTML(t, false, workMap)).join(""))}</div>
           </section>`).join("")}
     </div>`);

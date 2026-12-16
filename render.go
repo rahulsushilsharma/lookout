@@ -168,7 +168,7 @@ func renderHTML(root string, ps []P, loose []string, now time.Time, opts PageOpt
 		navItem("tasks", "checklist", "Tasks", "3", `<span class="status status-warning" id="ntk-stale" hidden title="Stale tasks"></span><span class="badge badge-sm" id="ntk" hidden></span>`)
 	rescanBtn := ""
 	if live {
-		nav += navItem("agents", "sparkles", "Agents", "4", `<span class="badge badge-sm badge-primary" id="nb" hidden></span>`)
+		nav += navItem("agents", "terminal", "Agents", "4", `<span class="badge badge-sm badge-primary" id="nb" hidden></span>`)
 		rescanBtn = `<button type="button" class="btn btn-ghost btn-sm btn-square [&.spin_.ic]:animate-spin" id="rescan-btn" title="Rescan all projects" aria-label="Rescan all projects">` + icon("refresh", "") + `</button>`
 	}
 	if opts.ShowTerms {
@@ -196,7 +196,7 @@ func renderHTML(root string, ps []P, loose []string, now time.Time, opts PageOpt
 <nav class="navbar sticky top-0 z-20 min-h-14 gap-2 border-b border-base-content/10 bg-base-100/85 px-3 backdrop-blur lg:px-6" aria-label="Top">
 <button type="button" class="btn btn-ghost btn-sm btn-square" id="nav-toggle" title="Toggle sidebar (⌘B)" aria-label="Toggle sidebar">` + icon("panel-left", "") + `</button>
 <div class="breadcrumbs min-w-0 flex-1 text-sm" id="crumbs"></div>
-<button type="button" class="btn btn-sm btn-ghost gap-2 text-base-content/70" id="cmdk-btn" title="Spotlight (⌘K)">` + icon("search", "") + `<span class="max-sm:hidden">Search</span><kbd class="kbd kbd-xs max-sm:hidden">⌘K</kbd></button>
+<button type="button" class="btn btn-sm btn-ghost gap-2 text-base-content/75" id="cmdk-btn" title="Spotlight (⌘K)">` + icon("search", "") + `<span class="max-sm:hidden">Search</span><kbd class="kbd kbd-xs max-sm:hidden">⌘K</kbd></button>
 ` + rescanBtn + `
 <div class="dropdown dropdown-end"><button type="button" class="btn btn-ghost btn-sm btn-square" title="Theme" aria-label="Theme">` + icon("monitor", "") + `</button><div tabindex="0" class="dropdown-content z-30 mt-2 w-44 rounded-box border border-base-content/10 bg-base-100 p-1.5 capitalize shadow-xl" id="theme-menu"><div class="flex flex-col">` + themes + `</div></div></div>
 </nav>
@@ -212,7 +212,7 @@ func renderHTML(root string, ps []P, loose []string, now time.Time, opts PageOpt
 <aside class="flex min-h-full w-72 flex-col bg-base-200" aria-label="Sidebar">
 <div class="flex flex-col gap-1 px-5 pt-5 pb-2">
 <a href="#studio" class="text-xl font-extrabold tracking-tight text-base-content">lookout</a>
-<div class="flex min-w-0 items-center gap-1.5 text-xs text-base-content/60">` + conn + `<span>·</span><code class="truncate">` + esc(root) + `</code></div>
+<div class="flex min-w-0 items-center gap-1.5 text-xs text-base-content/75">` + conn + `<span>·</span><code class="truncate">` + esc(root) + `</code></div>
 </div>
 <ul class="menu w-full" id="nav-menu">` + nav + `</ul>
 <div class="flex flex-col gap-2 px-4 pt-2">

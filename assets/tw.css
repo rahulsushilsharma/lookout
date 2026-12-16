@@ -6,3 +6,7 @@
 @plugin "daisyui" {
   themes: light --default, dark --prefersdark, nord, dim, cupcake, business, sunset;
 }
+/* The aura marks working sessions; daisyUI only slows it under reduced motion, so stop it. */
+@media (prefers-reduced-motion: reduce) {
+  .aura, .aura::before, .aura::after { animation: none; }
+}
