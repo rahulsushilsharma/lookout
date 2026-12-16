@@ -113,6 +113,56 @@
   .cmdk-item { @apply flex w-full items-center gap-2.5 rounded-[11px] text-[13.5px]; }
   .cmdk-tag { @apply shrink-0 rounded-full bg-base-200 px-[7px] py-0.5 text-[10.5px] font-semibold text-base-content/70; }
   .cmdk-sub { @apply ml-auto max-w-[180px] truncate text-[11.5px] text-base-content/50; }
+  /* Agents view: session cards */
+  .ag-wrap { @apply mx-auto max-w-[920px]; }
+  .sess-list { @apply flex flex-col gap-3; }
+  .sess { @apply relative flex flex-col gap-[9px] rounded-[18px] border border-base-content/10 bg-base-100 py-4 pr-[18px] pl-5 shadow-sm; }
+  .sess.working { @apply border-success/30 border-l-4 border-l-success bg-success/5; }
+  .sess.idle { @apply border-l-4 border-l-warning; }
+  .sess .row { @apply flex min-w-0 flex-wrap items-center gap-2; }
+  .sess .proj { @apply text-[14.5px] font-bold text-base-content hover:text-primary; }
+  .sess .p { @apply m-0 text-[13.5px] leading-normal text-base-content/70; }
+  .sess .tok { @apply flex flex-wrap items-center gap-2.5 font-mono text-[11.5px] leading-snug text-base-content/50; }
+  .sess .tok .mdl { @apply font-semibold text-base-content/70; }
+  .sess .cur { @apply flex items-center gap-2 rounded-[11px] bg-base-200 px-3 py-2 font-mono text-xs leading-snug [overflow-wrap:anywhere]; }
+  .sess .cur-txt { @apply min-w-0 flex-1; }
+  .sess .cur-ts { @apply shrink-0 text-[11px] text-base-content/50; }
+  .sess details summary { @apply inline-flex cursor-pointer list-none items-center gap-[5px] text-xs font-semibold text-primary; }
+  .sess details summary::-webkit-details-marker { display: none; }
+  .sess details summary::before { content: ""; @apply mr-0.5 size-1.5 -rotate-45 border-r-[1.5px] border-b-[1.5px] border-current transition-transform; }
+  .sess details[open] summary::before { @apply rotate-45; }
+  .sess ol { @apply mt-2 mb-1 flex list-none flex-col gap-[5px] p-0; }
+  .sess ol li { @apply flex items-baseline gap-[7px] font-mono text-[11.5px] leading-normal text-base-content/70 [overflow-wrap:anywhere]; }
+  .sess .files-row { @apply mt-2 flex flex-wrap gap-[5px]; }
+  .tool-b { @apply inline-flex shrink-0 items-center rounded-full bg-base-200 px-[7px] py-0.5 text-[10.5px] font-semibold tracking-wide text-base-content/70 uppercase; }
+  .tool-edit { @apply bg-primary/15 text-primary; }
+  .tool-run { @apply bg-warning/15 text-warning; }
+  .tool-read { @apply bg-violet-500/15 text-violet-600 dark:text-violet-300; }
+  .tool-chat { @apply bg-success/15 text-success; }
+  .tool-sub { @apply bg-base-200 text-base-content/50; }
+  .dot { @apply size-2 shrink-0 rounded-full bg-base-content/40; }
+  .dot.working { @apply bg-success motion-safe:animate-pulse; }
+  .dot.idle { @apply bg-warning; }
+  .ago { @apply text-xs text-base-content/50; }
+
+  /* Terminals: tab bar, panel, bottom dock */
+  #tp { @apply grid h-[calc(100dvh-250px)] min-h-[340px] grid-rows-[auto_1fr] overflow-hidden rounded-[18px] border border-base-content/10 bg-base-100 shadow-sm min-[860px]:h-[calc(100dvh-180px)]; }
+  #tp-head { @apply flex items-center justify-between gap-2 border-b border-base-content/10 bg-base-200 px-3 py-[7px]; }
+  #tabs { @apply flex min-w-0 flex-1 gap-1.5 overflow-x-auto [scrollbar-width:none]; }
+  .tp-controls { @apply flex shrink-0 items-center gap-[5px]; }
+  .ttab { @apply flex shrink-0 items-center rounded-full border border-transparent; }
+  .ttab.on { @apply border-base-content/10 bg-base-100 shadow-xs; }
+  .ttab button { @apply cursor-pointer rounded-full border-0 bg-transparent px-[11px] py-[5px] text-xs font-medium text-base-content/70 transition-colors hover:font-semibold hover:text-base-content; }
+  .ttab.on .sel { @apply font-semibold text-base-content; }
+  .ttab .x { @apply py-[5px] pr-[9px] pl-0 text-[11px] text-base-content/50; }
+  #tx { @apply min-h-0 pt-2 pr-0 pb-2.5 pl-3; }
+  .tv { @apply h-full; }
+  #term-dock { @apply fixed inset-x-0 bottom-[calc(62px+env(safe-area-inset-bottom))] z-25 flex h-(--dock-h,320px) flex-col border-t border-base-content/10 bg-base-100 shadow-[0_-16px_48px_rgba(28,25,23,.14)] min-[860px]:bottom-0 min-[860px]:left-[62px]; }
+  .dock-handle { @apply grid h-3 shrink-0 cursor-ns-resize place-items-center bg-base-200; }
+  .dock-handle::before { content: ""; @apply h-1 w-[38px] rounded-full bg-base-content/15; }
+  .dock-slot { @apply flex min-h-0 flex-1 flex-col; }
+  #term-dock #tp { @apply h-full min-h-0 rounded-none border-0 shadow-none; }
+  body.has-dock main { padding-bottom: calc(var(--dock-h, 320px) + 28px); }
 }
 
 /* Overrides of daisyUI classes. Unlayered on purpose: daisyUI ships in the utilities layer. */

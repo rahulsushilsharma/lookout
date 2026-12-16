@@ -18,8 +18,6 @@ import (
 )
 
 var (
-	//go:embed assets/live.css
-	liveCSS string
 	//go:embed assets/live.js
 	liveJS []byte
 	//go:embed assets/term.js
@@ -27,13 +25,13 @@ var (
 )
 
 // agentsView is the live agents screen; termsView is included only when termd is configured.
-const agentsView = `<section class="view view-page" id="v-agents" aria-label="Agents" hidden><div id="sessions"><div class="sk"></div><div class="sk"></div><div class="sk"></div></div></section>`
+const agentsView = `<section class="view view-page" id="v-agents" aria-label="Agents" hidden><div id="sessions"><div class="skeleton mb-2.5 h-[82px] rounded-2xl"></div><div class="skeleton mb-2.5 h-[82px] rounded-2xl"></div><div class="skeleton mb-2.5 h-[82px] rounded-2xl"></div></div></section>`
 
 func termsView() string {
 	return `<section class="view view-page" id="v-terms" aria-label="Terminals" hidden>
-<div class="term-launch" id="term-launch" hidden>
-<label class="tl-pick"><span>Project</span><select id="term-proj" aria-label="Project for new terminal"></select></label>
-<div class="tl-btns">
+<div class="mb-4 flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-base-content/10 bg-base-100 px-4 py-3 shadow-xs" id="term-launch" hidden>
+<label class="flex items-center gap-2 text-[12.5px] font-semibold text-base-content/70"><span>Project</span><select class="select select-sm w-auto rounded-full" id="term-proj" aria-label="Project for new terminal"></select></label>
+<div class="flex flex-wrap gap-1.5">
 <button type="button" class="btn btn-sm rounded-full" data-tc="shell">` + icon("terminal", "") + `<span>Terminal</span></button>
 <button type="button" class="btn btn-sm rounded-full" data-tc="claude">` + icon("sparkles", "") + `<span>Claude</span></button>
 <button type="button" class="btn btn-sm rounded-full" data-tc="agy">` + icon("robot", "") + `<span>Agy</span></button>
@@ -231,7 +229,7 @@ func (s *server) page() string {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return renderHTML(s.root, s.data, s.loose, time.Now(), PageOptions{ExtraCSS: liveCSS, Views: v, Script: script, ShowTerms: showTerms})
+	return renderHTML(s.root, s.data, s.loose, time.Now(), PageOptions{Views: v, Script: script, ShowTerms: showTerms})
 }
 
 func isLoopbackHostname(h string) bool {

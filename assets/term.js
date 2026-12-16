@@ -48,9 +48,9 @@
     if (!ctrl) return;
     const inDock = !dock.hidden;
     if (inDock) {
-      ctrl.innerHTML = '<button type="button" data-dock-act="full">Full view</button><button type="button" data-dock-act="hide">Hide</button>';
+      ctrl.innerHTML = '<button type="button" class="btn btn-xs rounded-full" data-dock-act="full">Full view</button><button type="button" class="btn btn-xs rounded-full" data-dock-act="hide">Hide</button>';
     } else {
-      ctrl.innerHTML = '<button type="button" data-dock-act="dock">Dock bottom</button>';
+      ctrl.innerHTML = '<button type="button" class="btn btn-xs rounded-full" data-dock-act="dock">Dock bottom</button>';
     }
   }
 
@@ -73,7 +73,7 @@
   }
 
   function drawBar() {
-    bar.innerHTML = [...T.values()].map(({ tab }) => '<span class="tab' + (tab.id === cur ? " on" : "") + '" data-id="' + E(tab.id) + '">'
+    bar.innerHTML = [...T.values()].map(({ tab }) => '<span class="' + (tab.id === cur ? "ttab on" : "ttab") + '" data-id="' + E(tab.id) + '">'
       + '<button class="sel" aria-pressed="' + (tab.id === cur) + '">' + E(tab.project) + " · " + E(tab.kind) + "</button>"
       + '<button class="x" aria-label="Close tab ' + E(tab.project) + " " + E(tab.kind) + '">✕</button></span>').join("");
     tp.hidden = !T.size;
@@ -175,7 +175,7 @@
   }
 
   bar.addEventListener("click", (e) => {
-    const t = e.target.closest(".tab");
+    const t = e.target.closest(".ttab");
     if (!t) return;
     e.target.closest(".x") ? kill(t.dataset.id) : focus(t.dataset.id, !dock.hidden);
   });

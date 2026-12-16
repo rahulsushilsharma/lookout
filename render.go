@@ -152,8 +152,8 @@ var appJS string
 
 // PageOptions configures the live-mode additions embedded into renderHTML.
 type PageOptions struct {
-	ExtraCSS, Views, Script string
-	ShowTerms               bool
+	Views, Script string
+	ShowTerms     bool
 }
 
 // renderHTML builds the full page. PageOptions fields are empty for the static file.
@@ -189,7 +189,7 @@ func renderHTML(root string, ps []P, loose []string, now time.Time, opts PageOpt
 @layer theme, base, legacy, components, utilities;
 ` + uiCSS + `
 @layer legacy{
-` + styleCSS + opts.ExtraCSS + `
+` + styleCSS + `
 }</style></head><body class="` + mode + `">
 <a class="btn btn-primary btn-sm fixed left-3 -top-16 z-[60] rounded-full focus:top-3" href="#main">Skip to content</a>
 <nav class="rail fixed z-20 inset-x-3 bottom-[calc(10px+env(safe-area-inset-bottom))] flex items-center justify-around rounded-[20px] border border-base-content/10 bg-base-100/90 px-2.5 py-1.5 shadow-2xl backdrop-blur-xl min-[860px]:inset-y-0 min-[860px]:left-0 min-[860px]:right-auto min-[860px]:bottom-auto min-[860px]:w-[62px] min-[860px]:flex-col min-[860px]:justify-start min-[860px]:gap-3.5 min-[860px]:rounded-none min-[860px]:border-0 min-[860px]:border-r min-[860px]:bg-base-200 min-[860px]:px-2 min-[860px]:py-4 min-[860px]:shadow-none min-[860px]:backdrop-blur-none" aria-label="Views">

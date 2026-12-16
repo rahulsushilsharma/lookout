@@ -49,7 +49,7 @@
       <details data-id="${E(s.id)}"${open ? " open" : ""}>
         <summary>Last ${s.actions.length} steps${s.files?.length ? `, ${s.files.length} files edited` : ""}</summary>
         <ol>${s.actions.slice().reverse().map((a) => `<li>${actionRowHTML(a)}</li>`).join("")}</ol>
-        ${s.files?.length ? `<div class="files-row">${s.files.map((f) => `<span class="file-chip">${E(f)}</span>`).join("")}</div>` : ""}
+        ${s.files?.length ? `<div class="files-row">${s.files.map((f) => `<span class="badge badge-sm badge-soft font-mono">${E(f)}</span>`).join("")}</div>` : ""}
       </details>
     </article>`;
   }
@@ -95,11 +95,11 @@
     const cachePct = (tokIn + tokCached) > 0 ? Math.round((tokCached / (tokIn + tokCached)) * 100) : 0;
 
     const headHTML = `<div class="page-head"><div><h1>Agents</h1><p class="page-prose">${workN} working · ${idleN} idle · ${all.length} session${all.length === 1 ? "" : "s"} in the last 24h</p></div></div>
-    <div class="ag-stats">
-      <div class="ag-stat"><b class="num" style="color:var(--green)">${workN}</b><span>Working now</span></div>
-      <div class="ag-stat"><b class="num" style="color:var(--amber)">${idleN}</b><span>Idle (&lt;30m)</span></div>
-      <div class="ag-stat"><b class="num">${L.fmtK(tokIn + tokCached + tokOut)}</b><span>24h Tokens (in ${L.fmtK(tokIn)} · out ${L.fmtK(tokOut)})</span></div>
-      <div class="ag-stat"><b class="num">${cachePct}%</b><span>Cache hit rate</span><div class="cache-bar"><span style="width:${cachePct}%"></span></div></div>
+    <div class="stats stats-vertical mb-[18px] w-full rounded-2xl border border-base-content/10 bg-base-100 shadow-xs sm:stats-horizontal">
+      <div class="stat py-3"><div class="stat-title text-[11.5px]">Working now</div><div class="stat-value num text-xl text-success">${workN}</div></div>
+      <div class="stat py-3"><div class="stat-title text-[11.5px]">Idle (&lt;30m)</div><div class="stat-value num text-xl text-warning">${idleN}</div></div>
+      <div class="stat py-3"><div class="stat-title text-[11.5px]">24h Tokens</div><div class="stat-value num text-xl">${L.fmtK(tokIn + tokCached + tokOut)}</div><div class="stat-desc">in ${L.fmtK(tokIn)} · out ${L.fmtK(tokOut)}</div></div>
+      <div class="stat py-3"><div class="stat-title text-[11.5px]">Cache hit rate</div><div class="stat-value num text-xl">${cachePct}%</div><progress class="progress progress-primary mt-1 h-1.5 w-[110px]" value="${cachePct}" max="100"></progress></div>
     </div>`;
 
     const agents = [...new Set(all.map((s) => s.agent))].sort();
@@ -125,9 +125,9 @@
       if (!g.length) return "";
       const hasActive = list.some((s) => sessState(s) !== "ended");
       if (k === "ended" && hasActive && !showEnded && stateF !== "ended") {
-        return `<button type="button" class="ended-toggle" id="toggle-ended">Show ${g.length} ended sessions ▸</button>`;
+        return `<button type="button" class="ended-toggle btn btn-ghost btn-sm" id="toggle-ended">Show ${g.length} ended sessions ▸</button>`;
       }
-      return `<section style="margin-bottom:22px"><div class="sec-h"><h4>${title} <span class="num">${g.length}</span></h4>${k === "ended" && hasActive ? `<button type="button" class="ended-toggle" id="toggle-ended" style="margin:0">Hide ▾</button>` : ""}</div><div class="sess-list">${g.map((s) => sessHTML(s, open.has(s.id))).join("")}</div></section>`;
+      return `<section style="margin-bottom:22px"><div class="sec-h"><h4>${title} <span class="num">${g.length}</span></h4>${k === "ended" && hasActive ? `<button type="button" class="ended-toggle btn btn-ghost btn-sm" id="toggle-ended" style="margin:0">Hide ▾</button>` : ""}</div><div class="sess-list">${g.map((s) => sessHTML(s, open.has(s.id))).join("")}</div></section>`;
     }).join("");
 
     root.innerHTML = `<div class="ag-wrap">${headHTML}${filterHTML}${groups || `<div class="empty"><h3>No matching sessions</h3><p>Clear filters to see all 24h sessions.</p></div>`}</div>`;
