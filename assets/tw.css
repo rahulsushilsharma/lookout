@@ -87,6 +87,14 @@
   .briefing h2 { @apply m-0 text-[32px] font-bold tracking-tight; }
   .briefing p { @apply m-0 text-[15px] leading-relaxed text-base-content/70; }
   body.static .live-only { display: none !important; }
+  /* Task rows */
+  .task-row { @apply flex items-start gap-3 border-t border-base-content/10 px-4 py-3 transition first:border-t-0 hover:bg-base-content/5; }
+  .chk { @apply mt-px grid size-5 shrink-0 cursor-pointer place-items-center rounded-full border-[1.8px] border-base-content/20 bg-transparent text-[11px] text-transparent transition hover:scale-110 hover:border-primary hover:bg-primary/10 hover:text-primary; }
+  .chk.done { @apply border-primary bg-primary text-primary-content; }
+  .task-body { @apply flex min-w-0 flex-1 flex-col gap-1; }
+  .task-title { @apply text-sm leading-snug; }
+  .task-row.is-done .task-title { @apply text-base-content/50 line-through; }
+  .task-meta { @apply flex flex-wrap items-center gap-1.5; }
 }
 
 /* Overrides of daisyUI classes. Unlayered on purpose: daisyUI ships in the utilities layer. */

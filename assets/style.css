@@ -140,36 +140,8 @@ main{outline:0;min-height:100dvh}
 .md li{margin:3px 0}
 
 /* Joyful Amie Todo Items & Checkboxes */
-.todo-add{display:flex;gap:8px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--border);background:var(--surface-2)}
-.todo-add input,.todo-add select{border:0;background:none;font-size:13.5px;outline:none}
-.todo-add input{flex:1;min-width:0}
-.todo-add select{max-width:40%;text-overflow:ellipsis}
-.todo-add input::placeholder{color:var(--ink-3)}
-.task-row{display:flex;align-items:flex-start;gap:12px;padding:12px 16px;border-top:1px solid var(--border);transition:background .12s}
-.task-row:first-child{border-top:0}
-.task-row:hover{background:var(--hover)}
-.chk{width:20px;height:20px;margin-top:1px;border-radius:50%;border:1.8px solid var(--border-strong);background:none;display:grid;place-items:center;flex:none;color:transparent;font-size:11px;transition:transform .2s var(--spring),background .15s,border-color .15s,color .15s}
-.chk:hover{border-color:var(--sky);background:var(--sky-soft);color:var(--sky);transform:scale(1.08)}
-.chk.done{border-color:var(--sky);background:var(--sky);color:#fff}
-.task-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
-.task-title{font-size:14px;line-height:1.45;color:var(--ink)}
-.task-row.is-done .task-title{color:var(--ink-3);text-decoration:line-through}
-.task-meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-
-.task-acts{display:flex;gap:4px;flex-shrink:0;position:relative}
-.task-acts button{border:1px solid var(--border);background:var(--surface);color:var(--ink-2);border-radius:999px;padding:3px 10px;font-size:11.5px;font-weight:600;display:inline-flex;align-items:center;gap:4px}
-.task-acts button:hover{background:var(--sky-soft);color:var(--sky);border-color:color-mix(in srgb,var(--sky) 35%,transparent)}
-.start-wrap{position:relative;display:inline-flex}
-.start-wrap>button:first-child{border-radius:999px 0 0 999px;border-right:0}
-.start-wrap>button:nth-child(2){border-radius:0 999px 999px 0;padding:3px 7px;font-size:10px}
-.start-pop{position:absolute;top:calc(100% + 6px);right:0;min-width:146px;padding:5px;border-radius:14px;background:var(--surface);border:1px solid var(--border);box-shadow:var(--shadow-float);z-index:35;display:flex;flex-direction:column;gap:2px}
-.start-pop button{width:100%;border:0;background:none;border-radius:9px;padding:6px 10px;font-size:12px;font-weight:500;color:var(--ink);justify-content:flex-start}
-.start-pop button:hover{background:var(--sky);color:#fff}
 
 /* Doc Editor, KV, Commits, Log, Structure Map */
-.doc-edit{display:flex;flex-direction:column;gap:10px;padding:14px}
-.doc-edit textarea{width:100%;min-height:180px;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--bg);font:12.5px/1.6 var(--mono);resize:vertical}
-.doc-edit-bar{display:flex;justify-content:flex-end;gap:8px}
 
 .commits,.log-list{margin:0;padding:0;list-style:none}
 .commits li,.log-list li{display:flex;gap:10px;align-items:baseline;padding:10px 16px;border-top:1px solid var(--border);font-size:13px}
@@ -185,11 +157,6 @@ main{outline:0;min-height:100dvh}
 
 /* Full-Page Views (Projects Bento Gallery & Centered Tasks Sheet) */
 
-.tasks-sheet{max-width:780px;margin:0 auto}
-.tcard{margin-bottom:20px}
-.tcard-h{display:flex;align-items:center;justify-content:space-between;padding:0 6px 8px}
-.tcard-h button{all:unset;cursor:pointer;font-size:13.5px;font-weight:700;color:var(--ink);display:inline-flex;align-items:center;gap:7px}
-.tcard-h button:hover{color:var(--sky)}
 
 /* Today Briefing (when no project selected) */
 
