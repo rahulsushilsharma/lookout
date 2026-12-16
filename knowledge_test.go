@@ -117,7 +117,7 @@ func TestReopenTask(t *testing.T) {
 		t.Fatalf("reopened = %+v", reopened)
 	}
 	l := store.Read(now)
-	if len(l.Open) != 1 || len(l.Done) != 0 || len(l.Log) != 2 || l.Log[1].Text != "reopened: polish ui" {
+	if len(l.Open) != 1 || len(l.Done) != 0 || len(l.Log) != 2 || l.Log[1].Text != "reopened: polish ui" || l.Log[1].Agent != "human" {
 		t.Fatalf("look after reopen = %+v", l)
 	}
 }

@@ -1,7 +1,9 @@
 package main
 
 import (
+	"bytes"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -118,5 +120,38 @@ func TestGitChangedFilesAndSummary(t *testing.T) {
 	sum := gitBriefSummary(dir)
 	if !strings.Contains(sum, "## Git\nbranch: ") || !strings.Contains(sum, "(2 uncommitted)") || !strings.Contains(sum, "initial") {
 		t.Fatalf("gitBriefSummary unexpected:\n%s", sum)
+	}
+}
+
+func TestStopNudge(t *testing.T) {
+	dir := t.TempDir()
+	store := openLookout(dir)
+	if _, err := store.Init(); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := exec.Command("git", "-C", dir, "init", "-q").CombinedOutput(); err != nil {
+		t.Skip("git unavailable:", string(out))
+	}
+	run := func(stdin string) string {
+		var out bytes.Buffer
+		if err := hook(cliEnv{cwd: dir, in: strings.NewReader(stdin), out: &out, now: time.Now}, "stop"); err != nil {
+			t.Fatal(err)
+		}
+		return out.String()
+	}
+	if got := run(`{}`); got != "" {
+		t.Fatalf("only .lookout/ changes: want silence, got %q", got)
+	}
+	os.WriteFile(filepath.Join(dir, "main.go"), []byte("package main\n"), 0o644)
+	if got := run(`{}`); !strings.Contains(got, `"decision":"block"`) {
+		t.Fatalf("dirty, nothing in Doing: want block, got %q", got)
+	}
+	if got := run(`{"stop_hook_active":true}`); got != "" {
+		t.Fatalf("second stop: want silence, got %q", got)
+	}
+	tk, _ := store.AddTask("work @claude")
+	store.StartTask(tk.ID, "claude", "claude", time.Now())
+	if got := run(`{}`); got != "" {
+		t.Fatalf("task in Doing: want silence, got %q", got)
 	}
 }

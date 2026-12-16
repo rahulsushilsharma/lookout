@@ -376,6 +376,7 @@ func (s LookoutStore) Brief(full bool) (string, error) {
 		}
 	}
 	add(fmt.Sprintf("# Lookout brief: %s\n", filepath.Base(s.dir)), 0)
+	add(briefWorkflow, 0)
 	if d := s.readFile("direction.md"); unfilled(d) {
 		add("# Direction\nNot set yet. Draft goal, focus and out of scope from README/docs and ask the human to approve.\n", 0)
 	} else {
@@ -561,7 +562,8 @@ func (s LookoutStore) CompleteTask(id int, fallbackAgent string, now time.Time) 
 	})
 }
 
-func (s LookoutStore) ReopenTask(id int, fallbackAgent string, now time.Time) (Task, error) {
+// ReopenTask logs actor, not the owner: a human clicking Reopen in the dashboard must not read as the agent undoing its own work.
+func (s LookoutStore) ReopenTask(id int, actor string, now time.Time) (Task, error) {
 	return s.mutateTasks(func(f *TaskFile) (Task, *LogEntry, error) {
 		t, ok := f.take(id)
 		if !ok {
@@ -573,7 +575,7 @@ func (s LookoutStore) ReopenTask(id int, fallbackAgent string, now time.Time) (T
 		logged := &LogEntry{
 			Date:  now.Format("2006-01-02"),
 			Time:  now.Format("15:04"),
-			Agent: ownerOr(t.Owner, fallbackAgent),
+			Agent: ownerOr(actor, t.Owner),
 			Task:  id,
 			Text:  "reopened: " + t.Title,
 		}
@@ -602,6 +604,9 @@ func (s LookoutStore) SaveDoc(name, content string) error {
 	}
 	return writeLocked(fh, content)
 }
+
+// briefWorkflow rides in every brief because the hook delivers the brief, while the skill with these rules may never load.
+const briefWorkflow = "Workflow: claim before working, `lookout task start <id> @<agent>` (or `lookout task add \"<title>\" @<agent>` first). Finish with `lookout task done <id>`. Log lines do not change task status.\n"
 
 func ownerOr(owner, fallback string) string {
 	if owner != "" {

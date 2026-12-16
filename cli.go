@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -217,7 +218,40 @@ func hook(env cliEnv, event string) error {
 		}
 		return nil
 	case "stop":
-		return nil // kept so existing Stop hook configs keep working; a changed-files log line only repeated git status
+		return stopNudge(env, dir, store)
 	}
 	return fmt.Errorf("unknown hook %q (want start or stop)", event)
+}
+
+// stopNudge blocks a Claude Code stop once when the repo has uncommitted work but no task in Doing,
+// so the agent claims or adds a task instead of leaving the board stale. stop_hook_active prevents a loop.
+func stopNudge(env cliEnv, dir string, store LookoutStore) error {
+	if env.in != nil {
+		var in struct {
+			Active bool `json:"stop_hook_active"`
+		}
+		if b, _ := io.ReadAll(env.in); json.Unmarshal(b, &in) == nil && in.Active {
+			return nil
+		}
+	}
+	tf := ParseTasks(store.readFile("tasks.md"))
+	if sec := tf.Section("Doing"); sec != nil && len(sec.Tasks) > 0 {
+		return nil
+	}
+	dirty := false
+	for _, l := range strings.Split(sh(dir, "git", "status", "--porcelain"), "\n") {
+		if l != "" && !strings.Contains(l, ".lookout/") {
+			dirty = true
+			break
+		}
+	}
+	if !dirty {
+		return nil
+	}
+	out, _ := json.Marshal(map[string]string{
+		"decision": "block",
+		"reason":   "lookout: this repo has uncommitted changes but no task in Doing. If this work belongs to a task, run `lookout task start <id> @<agent>` (or `lookout task add \"<title>\" @<agent>` then start it), and `lookout task done <id>` if it is finished. If not, say so in one line and stop.",
+	})
+	fmt.Fprintln(env.out, string(out))
+	return nil
 }

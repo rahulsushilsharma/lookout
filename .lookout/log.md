@@ -18,3 +18,11 @@
 2026-12-16 19:09 @dev T6 reopened: research on the studio page so that we can add some 3d animations and better visualize the project ,tasks , brain , sessions and agents working
 2026-12-16 19:09 @claude T6 started: research on the studio page so that we can add some 3d animations and better visualize the project ,tasks , brain , sessions and agents working
 2026-12-16 19:09 @claude T6 reopened: research on the studio page so that we can add some 3d animations and better visualize the project ,tasks , brain , sessions and agents working
+2026-12-16 19:11 @claude T6 research written: docs/studio-3d-research.md (recommend vendored three.js behind a lazy Scene tab)
+2026-12-16 19:27 @claude T6 spike: Scene tab (live mode, key 6) renders project rings via lazy-loaded three.js (143 KB gzip)
+2026-12-16 19:53 @claude T6: Scene agent orbs from live sessions (orbit, beam on action, size by context)
+2026-12-16 19:56 @claude T6: Scene task blocks per status and brain crystal pulse on new log lines
+2026-12-16 19:58 @claude T6: Scene click-to-focus camera fly (second click opens Studio, Esc zooms out); verified hidden-tab pause
+2026-12-16 20:08 @claude T7 started: brief workflow line, stop hook nudge, reopen attribution
+2026-12-16 20:09 @claude T7 done: brief workflow line, stop hook nudge, reopen attribution
+2026-12-16 20:09 @claude T6 done: research on the studio page so that we can add some 3d animations and better visualize the project ,tasks , brain , sessions and agents working
