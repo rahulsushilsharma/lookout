@@ -188,7 +188,7 @@ func renderHTML(root string, ps []P, loose []string, now time.Time, opts PageOpt
 	return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="color-scheme" content="light dark">
 <title>lookout</title><link rel="icon" href="data:,"><meta name="description" content="Every project and every coding agent, on one page.">` + manifestLink(live) + themeInit + `
 <style>
-` + uiCSS + `</style></head><body class="` + mode + `">
+` + uiCSS + `</style></head><body class="text-sm antialiased ` + mode + `">
 <a class="btn btn-primary btn-sm fixed left-3 -top-16 z-[60] focus:top-3" href="#main">Skip to content</a>
 <div class="drawer lg:drawer-open" id="drawer">
 <input id="nav-drawer" type="checkbox" class="drawer-toggle">
@@ -200,7 +200,7 @@ func renderHTML(root string, ps []P, loose []string, now time.Time, opts PageOpt
 ` + rescanBtn + `
 <div class="dropdown dropdown-end"><div tabindex="0" role="button" class="btn btn-ghost btn-sm btn-square" title="Theme">` + icon("monitor", "") + `</div><div tabindex="0" class="dropdown-content z-30 mt-2 flex w-44 flex-col rounded-box border border-base-content/10 bg-base-100 p-1.5 capitalize shadow-xl" id="theme-menu">` + themes + `</div></div>
 </nav>
-<main id="main" tabindex="-1" class="flex-1 outline-0">
+<main id="main" tabindex="-1" class="flex-1 outline-0 in-[.has-dock]:pb-[calc(var(--dock-h,320px)+28px)]">
 <section class="view mx-auto w-full max-w-6xl p-4 lg:p-8" id="v-studio" aria-label="Studio"><div id="st-canvas"></div></section>
 <section class="view mx-auto w-full max-w-6xl p-4 lg:p-8" id="v-projects" aria-label="Projects" hidden><div id="proj-root"></div></section>
 <section class="view mx-auto w-full max-w-6xl p-4 lg:p-8" id="v-tasks" aria-label="Tasks" hidden><div id="tasks-root"></div></section>
@@ -212,7 +212,7 @@ func renderHTML(root string, ps []P, loose []string, now time.Time, opts PageOpt
 <aside class="flex min-h-full w-72 flex-col bg-base-200" aria-label="Sidebar">
 <div class="flex flex-col gap-1 px-5 pt-5 pb-2">
 <a href="#studio" class="text-xl font-extrabold tracking-tight text-base-content">lookout</a>
-<div class="flex min-w-0 items-center gap-1.5 text-xs text-base-content/60">` + conn + `<span>·</span><code class="truncate bg-transparent p-0">` + esc(root) + `</code></div>
+<div class="flex min-w-0 items-center gap-1.5 text-xs text-base-content/60">` + conn + `<span>·</span><code class="truncate">` + esc(root) + `</code></div>
 </div>
 <ul class="menu w-full" id="nav-menu">` + nav + `</ul>
 <div class="flex flex-col gap-2 px-4 pt-2">

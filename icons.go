@@ -46,9 +46,9 @@ var svgIcons = map[string]string{
 	"arrow-left":      `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>`,
 }
 
-// icon returns an inline SVG icon wrapped in <i class="ic ..."> so the UI needs no external icon CDN.
+// icon returns an inline SVG icon wrapped in <i> so the UI needs no external icon CDN.
 func icon(name, extraClass string) string {
-	cls := "ic"
+	cls := "inline-flex shrink-0 items-center justify-center leading-none [&>svg]:block [&>svg]:size-[1.15em]"
 	if extraClass != "" {
 		cls += " " + strings.TrimSpace(extraClass)
 	}

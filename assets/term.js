@@ -17,7 +17,8 @@
   const dock = document.createElement("div");
   dock.id = "term-dock";
   dock.hidden = true;
-  dock.innerHTML = '<div class="dock-handle" title="Drag to resize terminal dock"></div><div class="dock-slot"></div>';
+  dock.className = "fixed inset-x-0 bottom-0 z-25 flex h-(--dock-h,320px) flex-col border-t border-base-content/10 bg-base-100 shadow-2xl lg:left-72 in-[.nav-collapsed]:lg:left-0 [&_#tp]:h-full [&_#tp]:min-h-0 [&_#tp]:rounded-none [&_#tp]:border-0 [&_#tp]:shadow-none";
+  dock.innerHTML = '<div class="dock-handle grid h-3 shrink-0 cursor-ns-resize place-items-center bg-base-200" title="Drag to resize terminal dock"><div class="h-1 w-10 rounded-full bg-base-content/20"></div></div><div class="dock-slot flex min-h-0 flex-1 flex-col"></div>';
   document.body.appendChild(dock);
   const dockSlot = dock.querySelector(".dock-slot");
   const dockHandle = dock.querySelector(".dock-handle");

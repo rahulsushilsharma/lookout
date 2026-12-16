@@ -1,46 +1,8 @@
 @import "tailwindcss";
 @source "../*.go";
 @source "./*.js";
+/* projectColor() in app.js builds these class names at runtime. */
+@source inline("{badge,status}-{primary,secondary,accent,info,success,warning,error,neutral}");
 @plugin "daisyui" {
   themes: light --default, dark --prefersdark, nord, dim, cupcake, business, sunset;
 }
-
-@layer base {
-  body { @apply text-sm antialiased; }
-  .num, kbd { font-variant-numeric: tabular-nums; }
-  code { @apply rounded-md bg-base-200 px-1.5 py-0.5 font-mono text-[.88em] text-base-content/70; }
-  i.ic { @apply inline-flex shrink-0 items-center justify-center leading-none; }
-  i.ic svg { @apply block size-[1.15em]; }
-}
-
-/* Project palettes: projectColor() in app.js picks one per project; tints derive from the active theme. */
-.am-sky{--p-dot:#0ea5e9} .am-mint{--p-dot:#22c55e} .am-rose{--p-dot:#f43f5e} .am-amber{--p-dot:#f59e0b} .am-violet{--p-dot:#8b5cf6}
-.am-teal{--p-dot:#14b8a6} .am-indigo{--p-dot:#6366f1} .am-coral{--p-dot:#f97316} .am-lime{--p-dot:#84cc16} .am-pink{--p-dot:#d946ef}
-:is(.am-sky,.am-mint,.am-rose,.am-amber,.am-violet,.am-teal,.am-indigo,.am-coral,.am-lime,.am-pink) {
-  --p-bg: color-mix(in oklab, var(--p-dot) 14%, var(--color-base-100));
-  --p-bd: color-mix(in oklab, var(--p-dot) 40%, var(--color-base-100));
-  --p-fg: color-mix(in oklab, var(--p-dot) 70%, var(--color-base-content));
-}
-
-@layer components {
-  /* Markdown from .lookout/ docs */
-  .md { @apply text-sm leading-relaxed text-base-content/75; }
-  .md p { @apply my-1; }
-  .md h5 { @apply mt-3.5 mb-1 text-[11.5px] font-bold tracking-wider text-base-content/50 uppercase first:mt-0; }
-  .md ul { @apply mt-1 mb-2 list-disc pl-[18px]; }
-  .md li { @apply my-[3px]; }
-
-  body.static .live-only { display: none !important; }
-
-  /* Terminal bottom dock (resizable; term.js moves #tp into it). */
-  #term-dock { @apply fixed inset-x-0 bottom-0 z-25 flex h-(--dock-h,320px) flex-col border-t border-base-content/10 bg-base-100 shadow-2xl lg:left-72; }
-  body.nav-collapsed #term-dock { @apply lg:left-0; }
-  .dock-handle { @apply grid h-3 shrink-0 cursor-ns-resize place-items-center bg-base-200 before:h-1 before:w-[38px] before:rounded-full before:bg-base-content/20 before:content-['']; }
-  .dock-slot { @apply flex min-h-0 flex-1 flex-col; }
-  #term-dock #tp { @apply h-full min-h-0 rounded-none border-0 shadow-none; }
-  #tx > div { @apply h-full; }
-  body.has-dock main { padding-bottom: calc(var(--dock-h, 320px) + 28px); }
-
-  .view:not([hidden]) { @apply motion-safe:animate-[fade_.2s_ease-out]; }
-}
-@keyframes fade { from { opacity: 0; } }

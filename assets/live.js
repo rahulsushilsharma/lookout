@@ -99,10 +99,10 @@
 
     const headHTML = `${L.pageHead("Agents", `${workN} working · ${idleN} idle · ${all.length} session${all.length === 1 ? "" : "s"} in the last 24h`)}
     <div class="stats stats-vertical mb-5 w-full border border-base-content/10 bg-base-100 sm:stats-horizontal">
-      <div class="stat py-3"><div class="stat-title text-[11.5px]">Working now</div><div class="stat-value num text-xl text-success">${workN}</div></div>
-      <div class="stat py-3"><div class="stat-title text-[11.5px]">Idle (&lt;30m)</div><div class="stat-value num text-xl text-warning">${idleN}</div></div>
-      <div class="stat py-3"><div class="stat-title text-[11.5px]">24h Tokens</div><div class="stat-value num text-xl">${L.fmtK(tokIn + tokCached + tokOut)}</div><div class="stat-desc">in ${L.fmtK(tokIn)} · out ${L.fmtK(tokOut)}</div></div>
-      <div class="stat py-3"><div class="stat-title text-[11.5px]">Cache hit rate</div><div class="stat-value num text-xl">${cachePct}%</div><progress class="progress progress-primary mt-1 h-1.5 w-[110px]" value="${cachePct}" max="100"></progress></div>
+      <div class="stat py-3"><div class="stat-title text-[11.5px]">Working now</div><div class="stat-value tabular-nums text-xl text-success">${workN}</div></div>
+      <div class="stat py-3"><div class="stat-title text-[11.5px]">Idle (&lt;30m)</div><div class="stat-value tabular-nums text-xl text-warning">${idleN}</div></div>
+      <div class="stat py-3"><div class="stat-title text-[11.5px]">24h Tokens</div><div class="stat-value tabular-nums text-xl">${L.fmtK(tokIn + tokCached + tokOut)}</div><div class="stat-desc">in ${L.fmtK(tokIn)} · out ${L.fmtK(tokOut)}</div></div>
+      <div class="stat py-3"><div class="stat-title text-[11.5px]">Cache hit rate</div><div class="stat-value tabular-nums text-xl">${cachePct}%</div><progress class="progress progress-primary mt-1 h-1.5 w-[110px]" value="${cachePct}" max="100"></progress></div>
     </div>`;
 
     const agents = [...new Set(all.map((s) => s.agent))].sort();
@@ -123,7 +123,7 @@
       if (k === "ended" && hasActive && !showEnded && stateF !== "ended") {
         return `<button type="button" class="btn btn-ghost btn-sm" id="toggle-ended">Show ${g.length} ended sessions ▸</button>`;
       }
-      return `<section class="mb-6">${L.secH(`${title} <span class="num">${g.length}</span>`, k === "ended" && hasActive ? `<button type="button" class="btn btn-ghost btn-xs" id="toggle-ended">Hide ▾</button>` : "")}<div class="flex flex-col gap-3">${g.map((s) => sessHTML(s, open.has(s.id))).join("")}</div></section>`;
+      return `<section class="mb-6">${L.secH(`${title} <span class="tabular-nums">${g.length}</span>`, k === "ended" && hasActive ? `<button type="button" class="btn btn-ghost btn-xs" id="toggle-ended">Hide ▾</button>` : "")}<div class="flex flex-col gap-3">${g.map((s) => sessHTML(s, open.has(s.id))).join("")}</div></section>`;
     }).join("");
 
     root.innerHTML = `<div class="mx-auto max-w-4xl">${headHTML}${filterHTML}${groups || L.empty("No matching sessions", "Clear filters to see all 24h sessions.")}</div>`;

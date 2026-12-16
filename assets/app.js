@@ -4,8 +4,8 @@
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const isLive = document.body.classList.contains("live");
   const BUCKETS = ["Active", "Recent", "Dormant", "Archive"];
-  const SCALES = ["am-sky", "am-mint", "am-rose", "am-amber", "am-violet", "am-teal", "am-indigo", "am-coral", "am-lime", "am-pink"];
-  const STACK_SCALE = { go: "am-sky", android: "am-mint", rust: "am-coral", python: "am-indigo", bun: "am-amber", node: "am-lime", cloudflare: "am-amber", firebase: "am-rose", "c++": "am-violet", static: "am-teal" };
+  const SCALES = ["primary", "secondary", "accent", "info", "success", "warning", "error", "neutral"];
+  const STACK_SCALE = { go: "info", android: "success", rust: "error", python: "primary", bun: "warning", node: "success", cloudflare: "warning", firebase: "error", "c++": "secondary", static: "accent" };
 
   let boot = { root: "", projects: [], loose: [], scannedAt: Date.now() };
   try { boot = JSON.parse($("#boot")?.textContent || "{}"); } catch {}
@@ -121,7 +121,7 @@
     if (!box) return;
     const el = document.createElement("div");
     el.className = kind === "err" ? "alert pointer-events-auto flex gap-2 rounded-full border-error/45 bg-base-100 py-2.5 text-[13px] font-semibold text-error shadow-xl" : "alert pointer-events-auto flex gap-2 rounded-full border-base-content/10 bg-base-100 py-2.5 text-[13px] font-semibold shadow-xl [&_.ic]:text-success";
-    el.innerHTML = (kind === "err" ? "⚠ " : '<i class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 13l4 4L19 7"/></svg></i>') + "<span>" + esc(msg) + "</span>";
+    el.innerHTML = (kind === "err" ? "⚠ " : '<i class="inline-flex [&>svg]:size-[1.15em]"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 13l4 4L19 7"/></svg></i>') + "<span>" + esc(msg) + "</span>";
     box.appendChild(el);
     setTimeout(() => el.remove(), 2500);
   }
@@ -178,7 +178,7 @@
   const muted = (t) => `<p class="px-4 py-3 text-sm text-base-content/60">${t}</p>`;
   const secH = (title, right = "") => `<div class="mb-2 ml-1 flex items-center justify-between"><h4 class="flex items-center gap-1.5 text-[12.5px] font-semibold text-base-content/70">${title}</h4>${right}</div>`;
   const pageHead = (title, prose) => `<div class="mb-6"><h1 class="text-3xl font-bold tracking-tight">${title}</h1><p class="mt-1.5 text-[14.5px] text-base-content/70">${prose}</p></div>`;
-  const dot = (busy) => busy ? `<span class="status status-success animate-pulse"></span>` : `<span class="status" style="background-color:var(--p-dot)"></span>`;
+  const dot = (busy, c) => busy ? `<span class="status status-success animate-pulse"></span>` : `<span class="status status-${c}"></span>`;
   const logList = (rows) => `<ul class="list">${rows.map(([date, msg]) => `<li class="list-row items-baseline py-2.5 text-[13px]"><span class="font-mono text-[11.5px] font-medium whitespace-nowrap text-base-content/50">${date}</span><span class="list-col-grow min-w-0 [overflow-wrap:anywhere]">${msg}</span></li>`).join("")}</ul>`;
 
   function updateRailBadges() {
@@ -218,7 +218,7 @@
     return `<li class="list-row items-start gap-3 py-3">
       <input type="checkbox" class="checkbox checkbox-primary checkbox-sm mt-0.5"${t.done ? " checked" : ""}${isLive ? ` data-task-toggle="${esc(t.project)}:${t.id}:${t.done ? "reopen" : "done"}"` : " disabled"} aria-label="${t.done ? "Reopen" : "Complete"} task T${t.id}">
       <div class="list-col-grow flex min-w-0 flex-col gap-1">
-        <div class="leading-snug${t.done ? " text-base-content/50 line-through" : ""}">${t.id ? `<span class="num mr-1.5 text-base-content/50">T${t.id}</span>` : ""}${mdInline(t.title)}</div>
+        <div class="leading-snug${t.done ? " text-base-content/50 line-through" : ""}">${t.id ? `<span class="tabular-nums mr-1.5 text-base-content/50">T${t.id}</span>` : ""}${mdInline(t.title)}</div>
         <div class="flex flex-wrap items-center gap-1.5">
           ${showProject ? `<button type="button" class="badge badge-sm badge-soft badge-primary cursor-pointer" data-open-proj="${esc(t.project)}">${esc(t.project)}</button>` : ""}
           ${t.owner ? `<span class="badge badge-sm badge-soft badge-primary">@${esc(t.owner)}</span>` : ""}
@@ -252,7 +252,7 @@
     const shown = q ? files.filter((f) => f.toLowerCase().includes(q)) : files;
     return `<div class="${CARD}" data-map>
       ${meta.length ? `<div class="border-b border-base-content/10 bg-base-200 px-4 py-2 font-mono text-xs text-base-content/70">${meta.map(esc).join(" · ")}</div>` : ""}
-      <label class="input input-sm input-ghost w-full rounded-none border-0 border-b border-base-content/10">${'<i class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></i>'}<input id="map-q" class="grow" type="search" value="${esc(state.studio.mapFilter)}" placeholder="Filter files & symbols…" autocomplete="off"></label>
+      <label class="input input-sm input-ghost w-full rounded-none border-0 border-b border-base-content/10">${'<i class="inline-flex [&>svg]:size-[1.15em]"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></i>'}<input id="map-q" class="grow" type="search" value="${esc(state.studio.mapFilter)}" placeholder="Filter files & symbols…" autocomplete="off"></label>
       ${shown.length ? `<ul class="list">${shown.map((f) => {
         const [left, right] = f.split(/:\s(.+)/);
         const isEntry = left.includes(" (entry)");
@@ -280,7 +280,7 @@
 
     const list = studioFilteredProjects();
     const sel = state.view === "studio" ? state.studio.selected : null;
-    const title = (t, n) => `<li class="menu-title mt-2 flex-row justify-between"><span>${t}</span><span class="num">${n}</span></li>`;
+    const title = (t, n) => `<li class="menu-title mt-2 flex-row justify-between"><span>${t}</span><span class="tabular-nums">${n}</span></li>`;
     let html = "";
 
     const workingEntries = [...workMap.entries()];
@@ -304,8 +304,8 @@
       for (const p of grp) {
         const sub = p.look?.direction || p.desc || p.last || (p.stack || []).join(" · ") || "No description";
         const doingN = p.look?.doing?.length || 0;
-        html += `<li><button type="button" class="${projectColor(p)} flex-col items-stretch gap-0.5${sel === p.name ? " menu-active" : ""}" data-select-proj="${esc(p.name)}">
-          <span class="flex min-w-0 items-center gap-2">${dot(workMap.has(p.name))}<span class="flex-1 truncate font-semibold">${esc(p.name)}</span><span class="num text-[11px] opacity-50">${ago(p.mtime)}</span></span>
+        html += `<li><button type="button" class="flex-col items-stretch gap-0.5${sel === p.name ? " menu-active" : ""}" data-select-proj="${esc(p.name)}">
+          <span class="flex min-w-0 items-center gap-2">${dot(workMap.has(p.name), projectColor(p))}<span class="flex-1 truncate font-semibold">${esc(p.name)}</span><span class="tabular-nums text-[11px] opacity-50">${ago(p.mtime)}</span></span>
           <span class="flex min-w-0 items-center gap-2 pl-4 text-xs"><span class="flex-1 truncate opacity-60">${esc(sub)}</span>${p.dirty > 0 ? `<span class="font-semibold text-warning">${p.dirty} dirty</span>` : ""}${doingN > 0 ? `<span class="font-semibold text-primary">${doingN} doing</span>` : ""}</span>
         </button></li>`;
       }
@@ -344,10 +344,10 @@
     const headerHTML = `
       <div class="mb-6 flex flex-col gap-4">
         <div class="flex flex-wrap items-start justify-between gap-4">
-          <div class="flex min-w-0 flex-col gap-1.5 ${scale}">
+          <div class="flex min-w-0 flex-col gap-1.5">
             <div class="flex flex-wrap items-center gap-3">
               <h1 class="text-3xl font-bold tracking-tight">${esc(p.name)}</h1>
-              ${p.stack?.length ? `<span class="badge badge-sm border-(--p-bd) bg-(--p-bg) font-semibold text-(--p-fg)">${esc(p.stack.join(" · "))}</span>` : ""}
+              ${p.stack?.length ? `<span class="badge badge-sm badge-soft badge-${scale}">${esc(p.stack.join(" · "))}</span>` : ""}
               ${p.dirty > 0 ? `<span class="badge badge-sm badge-soft badge-warning">${p.dirty} dirty</span>` : ""}
               ${p.ahead && p.ahead !== "0" ? `<span class="badge badge-sm badge-soft badge-warning">${esc(p.ahead)} unpushed</span>` : ""}
             </div>
@@ -373,7 +373,7 @@
       </div>`;
 
     const docEditor = (file, text, label) => `<div class="${CARD}"><div class="card-body gap-2.5 p-3.5"><textarea class="textarea min-h-[180px] w-full resize-y font-mono text-[12.5px] leading-relaxed" id="doc-ta">${esc(text || "")}</textarea><div class="card-actions justify-end"><button type="button" class="btn btn-sm btn-ghost" data-doc-cancel>Cancel</button><button type="button" class="btn btn-sm btn-primary" data-doc-save="${file}">Save ${label}</button></div></div></div>`;
-    const docView = (file, title, text, none) => `<section>${secH(title, isLive ? `<button type="button" class="btn btn-xs btn-ghost" data-doc-edit="${file}">Edit</button>` : "")}<div class="${CARD}"><div class="card-body md p-4">${mdBlock(text) || `<p class="text-base-content/60">${none}</p>`}</div></div></section>`;
+    const docView = (file, title, text, none) => `<section>${secH(title, isLive ? `<button type="button" class="btn btn-xs btn-ghost" data-doc-edit="${file}">Edit</button>` : "")}<div class="${CARD}"><div class="card-body gap-1 p-4 [&_h5]:mt-3 [&_h5]:text-xs [&_h5]:font-bold [&_h5]:uppercase [&_h5]:opacity-60 [&_ul]:list-disc [&_ul]:pl-5">${mdBlock(text) || `<p class="text-base-content/60">${none}</p>`}</div></div></section>`;
     const addForm = (id, inputId, placeholder, label, primary) => isLive ? `<form class="flex items-center gap-2 border-b border-base-content/10 bg-base-200 px-3 py-2" id="${id}"><input class="input input-ghost input-sm min-w-0 flex-1 focus:bg-transparent" id="${inputId}" type="text" placeholder="${esc(placeholder)}" autocomplete="off"><button type="submit" class="btn btn-sm${primary ? " btn-primary" : ""}">${label}</button></form>` : "";
     const logRows = (entries, withTime) => logList(entries.map((e) => [esc(e.date) + (withTime && e.time ? " " + esc(e.time) : ""), (e.agent ? `<span class="badge badge-xs badge-soft badge-primary">@${esc(e.agent)}</span> ` : "") + (withTime && e.task ? `<span class="badge badge-xs badge-soft">T${e.task}</span> ` : "") + mdInline(e.text)]));
     const grid = (l, r) => `<div class="grid items-start gap-6 xl:grid-cols-[minmax(0,1.35fr)_minmax(290px,.9fr)]"><div class="flex min-w-0 flex-col gap-5">${l}</div><div class="flex min-w-0 flex-col gap-5">${r}</div></div>`;
@@ -401,14 +401,14 @@
           ...(look.doing || []).map((t) => ({ ...t, project: p.name, status: "doing", stale: stale.has(t.id) })),
           ...(look.open || []).map((t) => ({ ...t, project: p.name, status: "open", stale: false })),
         ];
-        leftCol.push(`<section>${secH(`Tasks <span class="num">${activeTasks.length}</span>`, `<button type="button" class="btn btn-xs btn-ghost" data-ws-tab="tasks">All →</button>`)}
+        leftCol.push(`<section>${secH(`Tasks <span class="tabular-nums">${activeTasks.length}</span>`, `<button type="button" class="btn btn-xs btn-ghost" data-ws-tab="tasks">All →</button>`)}
           <div class="${CARD}">
             ${addForm("sh-add-task", "sh-task-raw", "+ Add a task (e.g. fix auth @claude #bug)…", "Add", true)}
             ${activeTasks.length ? taskList(activeTasks.map((t) => taskRowHTML(t, false, workMap)).join("")) : muted("All clear — no open tasks.")}
           </div>
         </section>`);
       } else {
-        leftCol.push(`<div class="${CARD}"><div class="card-body p-4"><p class="md">${p.desc ? mdInline(p.desc) : "No <code>.lookout/</code> folder yet."}</p><p class="text-base-content/60">${isLive ? "Click <b>Initialize .lookout/</b> above to add direction, tasks, and shared agent memory." : "Run <code>lookout init</code> in this project."}</p></div></div>`);
+        leftCol.push(`<div class="${CARD}"><div class="card-body p-4"><p>${p.desc ? mdInline(p.desc) : "No <code>.lookout/</code> folder yet."}</p><p class="text-base-content/60">${isLive ? "Click <b>Initialize .lookout/</b> above to add direction, tasks, and shared agent memory." : "Run <code>lookout init</code> in this project."}</p></div></div>`);
       }
 
       const rightCol = [];
@@ -436,7 +436,7 @@
         bodyHTML = empty("No .lookout/ yet", `Initialize <code>.lookout/</code> to track tasks for ${esc(p.name)}.`);
       } else {
         const stale = new Set(look.stale || []);
-        const mkGroup = (name, arr, status) => arr?.length ? `<section class="mb-5">${secH(`${name} <span class="num">${arr.length}</span>`)}<div class="${CARD}">${taskList(arr.map((t) => taskRowHTML({ ...t, project: p.name, status, stale: status === "doing" && stale.has(t.id) }, false, workMap)).join(""))}</div></section>` : "";
+        const mkGroup = (name, arr, status) => arr?.length ? `<section class="mb-5">${secH(`${name} <span class="tabular-nums">${arr.length}</span>`)}<div class="${CARD}">${taskList(arr.map((t) => taskRowHTML({ ...t, project: p.name, status, stale: status === "doing" && stale.has(t.id) }, false, workMap)).join(""))}</div></section>` : "";
         bodyHTML = (isLive ? `<div class="${CARD} mb-5">${addForm("sh-add-task", "sh-task-raw", '+ Add a task (e.g. "fix auth @claude #bug")…', "Add task", true)}</div>` : "")
           + mkGroup("Doing", look.doing, "doing")
           + mkGroup("Open", look.open, "open")
@@ -502,11 +502,11 @@
         const cur = ws?.[0]?.actions?.[ws[0].actions.length - 1]?.a;
         const sub = p.look?.direction || p.desc || p.last || "No description yet";
         const doingN = p.look?.doing?.length || 0, openN = p.look?.open?.length || 0;
-        return `<button type="button" class="card card-border bg-base-100 text-left transition hover:-translate-y-0.5 hover:shadow-lg ${projectColor(p)}" data-open-proj="${esc(p.name)}">
+        return `<button type="button" class="card card-border bg-base-100 text-left transition hover:-translate-y-0.5 hover:shadow-lg" data-open-proj="${esc(p.name)}">
           <div class="card-body gap-2.5 p-5">
             <div class="flex items-center justify-between gap-2">
-              <h2 class="card-title min-w-0 text-base">${dot(!!ws)}<span class="truncate">${esc(p.name)}</span></h2>
-              ${p.stack?.length ? `<span class="badge badge-sm border-(--p-bd) bg-(--p-bg) font-semibold text-(--p-fg)">${esc(p.stack[0])}</span>` : ""}
+              <h2 class="card-title min-w-0 text-base">${dot(!!ws, projectColor(p))}<span class="truncate">${esc(p.name)}</span></h2>
+              ${p.stack?.length ? `<span class="badge badge-sm badge-soft badge-${scale}">${esc(p.stack[0])}</span>` : ""}
             </div>
             <p class="line-clamp-2 min-h-[2.9em] text-[13.5px] text-base-content/70">${esc(sub)}</p>
             ${ws ? `<div class="badge badge-soft badge-success h-auto max-w-full justify-start truncate py-1 font-mono text-[11.5px]">● ${esc(ws[0].agent)}: ${esc(cur || "working")}</div>` : ""}
@@ -557,7 +557,7 @@
       </form>` : ""}
       ${filtered.length === 0 ? empty("No tasks match", lookProjects.length ? "Try switching the status or owner filter." : "Initialize <code>.lookout/</code> in a project to track tasks here.")
         : [...byProj.entries()].map(([proj, ts]) => `<section class="mb-5">
-            <div class="flex items-center justify-between px-1.5 pb-2"><button type="button" class="link link-hover inline-flex items-center gap-2 font-bold" data-open-proj="${esc(proj)}">${esc(proj)} <span class="num font-medium text-base-content/50">${ts.length}</span></button></div>
+            <div class="flex items-center justify-between px-1.5 pb-2"><button type="button" class="link link-hover inline-flex items-center gap-2 font-bold" data-open-proj="${esc(proj)}">${esc(proj)} <span class="tabular-nums font-medium text-base-content/50">${ts.length}</span></button></div>
             <div class="${CARD}">${taskList(ts.map((t) => taskRowHTML(t, false, workMap)).join(""))}</div>
           </section>`).join("")}
     </div>`);
