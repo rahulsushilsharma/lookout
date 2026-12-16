@@ -57,3 +57,24 @@ Click a platform: camera eases in and the side panel shows the existing project 
 
 - Toggle tab, or replace the Studio canvas?
 - Is +170 KB gzip in the binary acceptable? If not, use the CSS 3D or isometric 2D option.
+
+## Models (follow-up)
+
+The Scene tab draws everything from three.js primitives. Real models must be CC0 (they ship inside the binary), small GLB, and one consistent low-poly style.
+
+| Scene element | Pick | License / format | Note |
+| --- | --- | --- | --- |
+| Project platform | Kenney [Space Station Kit](https://kenney.nl/assets/space-station-kit) (80+ models) or [Space Kit](https://kenney.nl/assets/space-kit) (150+) | CC0, glTF | Use a pad or module as the platform. |
+| Agent | Quaternius [LowPoly Robot](https://quaternius.itch.io/lowpoly-robot) ([OGA mirror](https://opengameart.org/content/animated-lowpoly-robot)), 14 animations | CC0, zip; GLB not confirmed, convert FBX in Blender if needed | Idle while waiting, run on action, tint per agent. |
+| Brain | Keep the procedural octahedron, or [lowpoly crystals pack](https://opengameart.org/content/lowpoly-crystals-pack) | CC0, FBX/OBJ, convert to GLB | No CC0 brain GLB found; CGTrader brains are paid or custom license. |
+| Tasks | Keep `InstancedMesh` boxes; optional crate from Space Kit | CC0 | Instancing matters more than looks. |
+
+Rejected: CGTrader and Superhive (paid, not CC0), Sketchfab (mixed licenses per model).
+
+Integration cost:
+- Add `GLTFLoader` (about 15 KB gzip) to `assets/three-entry.js` and rebuild `assets/three.min.js`.
+- Budget 300 KB total GLB. No Draco or meshopt (each needs another decoder). Shrink with `bunx @gltf-transform/cli optimize`.
+- The robot needs `AnimationMixer`. Skinned meshes skip instancing; fine for a few agents.
+- Serve under `/assets/models/`, loaded with the Scene tab. Keep primitives as the fallback when a load fails.
+
+Not yet done: packs not downloaded (Kenney and itch.io gate downloads behind a page), so licenses files and real sizes are unverified.

@@ -12,3 +12,4 @@
 - [x] T1 first git commit of lookout @agy #repo 2026-12-09
 - [x] T7 brief workflow line, stop hook nudge, reopen attribution @claude #brief 2026-12-16
 - [x] T6 research on the studio page so that we can add some 3d animations and better visualize the project ,tasks , brain , sessions and agents working @claude 2026-12-16
+- [x] T8 research 3D models for Scene view @claude 2026-12-16
