@@ -201,7 +201,7 @@
   }
 
   function renderCrumbs() {
-    const names = { studio: "Studio", projects: "Projects", tasks: "Tasks", agents: "Agents", terms: "Terminals" };
+    const names = { scene: "Scene", studio: "Studio", projects: "Projects", tasks: "Tasks", agents: "Agents", terms: "Terminals" };
     const parts = [`<li><a href="#studio">lookout</a></li>`, `<li><a href="#${state.view}">${names[state.view] || state.view}</a></li>`];
     if (state.view === "studio" && state.studio.selected) parts.push(`<li class="font-semibold">${esc(state.studio.selected)}</li>`);
     $("#crumbs").innerHTML = `<ul>${parts.join("")}</ul>`;
@@ -629,12 +629,14 @@
     if (Array.isArray(payload.projects)) state.projects = payload.projects;
     if (Array.isArray(payload.loose)) state.loose = payload.loose;
     renderAll();
+    dispatchEvent(new CustomEvent("lookout-projects"));
     dispatchEvent(new CustomEvent("lookout-projects", { detail: state.projects }));
   }
 
   function setSessions(map) {
     state.sessions = map;
     renderAll();
+    dispatchEvent(new CustomEvent("lookout-sessions", { detail: map }));
   }
 
   function openProject(name, tab = "workspace") {
@@ -894,6 +896,7 @@
     if (e.key === "2") { location.hash = "projects"; return; }
     if (e.key === "3") { location.hash = "tasks"; return; }
     if (e.key === "4" && $("#nav-menu a[data-v='agents']")) { location.hash = "agents"; return; }
+    if (e.key === "6" && $("#nav-menu a[data-v='scene']")) { location.hash = "scene"; return; }
     if (e.key === "5") { const tv = $("#nav-menu a[data-v='terms']"); if (tv) location.hash = tv.dataset.v; return; }
     if (state.view === "studio" && (e.key === "j" || e.key === "k")) {
       const rows = $$("#st-items [data-select-proj]:not([data-live])");

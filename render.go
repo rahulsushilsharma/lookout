@@ -168,7 +168,8 @@ func renderHTML(root string, ps []P, loose []string, now time.Time, opts PageOpt
 		navItem("tasks", "checklist", "Tasks", "3", `<span class="status status-warning" id="ntk-stale" hidden title="Stale tasks"></span><span class="badge badge-sm" id="ntk" hidden></span>`)
 	rescanBtn := ""
 	if live {
-		nav += navItem("agents", "terminal", "Agents", "4", `<span class="badge badge-sm badge-primary" id="nb" hidden></span>`)
+		nav += navItem("agents", "terminal", "Agents", "4", `<span class="badge badge-sm badge-primary" id="nb" hidden></span>`) +
+			navItem("scene", "sparkles", "Scene", "6", "")
 		rescanBtn = `<button type="button" class="btn btn-ghost btn-sm btn-square [&.spin_.ic]:animate-spin" id="rescan-btn" title="Rescan all projects" aria-label="Rescan all projects">` + icon("refresh", "") + `</button>`
 	}
 	if opts.ShowTerms {

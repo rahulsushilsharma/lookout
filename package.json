@@ -3,11 +3,13 @@
   "private": true,
   "scripts": {
     "css": "tailwindcss -i assets/tw.css -o assets/ui.css --minify",
+    "three": "bun build assets/three-entry.js --minify --format esm --outfile assets/three.min.js",
     "css:watch": "tailwindcss -i assets/tw.css -o assets/ui.css --watch"
   },
   "devDependencies": {
     "@tailwindcss/cli": "^4.3.5",
     "daisyui": "^5.8.3",
-    "tailwindcss": "^4.3.5"
+    "tailwindcss": "^4.3.5",
+    "three": "^0.187.0"
   }
 }

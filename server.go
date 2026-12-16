@@ -22,10 +22,17 @@ var (
 	liveJS []byte
 	//go:embed assets/term.js
 	termJS []byte
+	//go:embed assets/scene.js
+	sceneJS []byte
+	//go:embed assets/three.min.js
+	threeJS []byte // bun run three
 )
 
 // agentsView is the live agents screen; termsView is included only when termd is configured.
 const agentsView = `<section class="view mx-auto w-full max-w-6xl p-4 lg:p-8" id="v-agents" aria-label="Agents" hidden><div id="sessions"><div class="skeleton mb-2.5 h-[82px] rounded-2xl"></div><div class="skeleton mb-2.5 h-[82px] rounded-2xl"></div><div class="skeleton mb-2.5 h-[82px] rounded-2xl"></div></div></section>`
+
+// sceneView is the 3D overview; assets/scene.js fills it on first open.
+const sceneView = `<section class="view mx-auto flex h-[calc(100dvh-3.5rem)] w-full max-w-6xl flex-col gap-2 p-4 lg:p-8" id="v-scene" aria-label="Scene" hidden><div id="scene-root" class="flex min-h-0 flex-1 flex-col gap-2"><p class="text-base-content/75"><span data-count></span> · Drag to orbit, scroll to zoom, click a project to focus it. Amber: uncommitted changes. Blue: unpushed commits. Crystal: has .lookout/. Blocks: open tasks (neutral), doing (blue, red if stale), done this week (green); the crystal pulses on a new log line. Orbs: live agent sessions, bright while working, bigger with more context; click one for Agents.</p><p class="min-h-5 font-semibold" data-focus aria-live="polite"></p><div data-stage class="min-h-0 flex-1 overflow-hidden rounded-box border border-base-content/10 bg-base-200"><div class="skeleton h-full w-full"></div></div></div></section>`
 
 func termsView() string {
 	return `<section class="view mx-auto w-full max-w-6xl p-4 lg:p-8" id="v-terms" aria-label="Terminals" hidden>
@@ -219,8 +226,8 @@ func (s *server) loop(ctx context.Context) {
 }
 
 func (s *server) page() string {
-	v := agentsView
-	script := `<script src="/live.js"></script>`
+	v := agentsView + "\n" + sceneView
+	script := `<script src="/live.js"></script><script src="/scene.js"></script>`
 	showTerms := s.termdToken != ""
 	if showTerms {
 		v += "\n" + termsView()
@@ -333,6 +340,13 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			w.Write(liveJS)
 		} else {
 			w.Write(termJS)
+		}
+	case "/scene.js", "/three.min.js":
+		w.Header().Set("content-type", "text/javascript")
+		if r.URL.Path == "/scene.js" {
+			w.Write(sceneJS)
+		} else {
+			w.Write(threeJS)
 		}
 	case "/manifest.webmanifest":
 		w.Header().Set("content-type", "application/manifest+json")
