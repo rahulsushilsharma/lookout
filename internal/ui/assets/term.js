@@ -80,9 +80,12 @@
   }
 
   function drawBar() {
-    bar.innerHTML = [...T.values()].map(({ tab }) => '<span role="tab" class="tab gap-2 whitespace-nowrap' + (tab.id === cur ? " tab-active" : "") + '" data-id="' + E(tab.id) + '" aria-selected="' + (tab.id === cur) + '">'
-      + '<button type="button" class="sel">' + E(tab.project) + " · " + E(tab.kind) + "</button>"
-      + '<button type="button" class="x btn btn-ghost btn-xs btn-square opacity-50 hover:opacity-100" aria-label="Close tab ' + E(tab.project) + " " + E(tab.kind) + '">✕</button></span>').join("");
+    bar.innerHTML = [...T.values()].map(({ tab }) => '<span role="tab" class="relative -mb-px flex h-8 w-52 min-w-24 shrink items-center gap-1 rounded-t-lg pl-3 pr-1 text-xs whitespace-nowrap '
+      // Chrome look: active tab joins the terminal below; inactive ones get a thin divider
+      + (tab.id === cur ? "z-10 border border-b-0 border-base-content/10 bg-base-100 font-medium" : "text-base-content/60 hover:bg-base-content/5 hover:text-base-content before:absolute before:left-0 before:h-4 before:w-px before:bg-base-content/15 first:before:hidden")
+      + '" data-id="' + E(tab.id) + '" aria-selected="' + (tab.id === cur) + '">'
+      + '<button type="button" class="sel min-w-0 flex-1 cursor-default truncate text-left" title="' + E(tab.project) + " · " + E(tab.kind) + '">' + E(tab.project) + " · " + E(tab.kind) + "</button>"
+      + '<button type="button" class="x btn btn-ghost btn-xs btn-circle size-5 min-h-0 p-0 opacity-50 hover:opacity-100" aria-label="Close tab ' + E(tab.project) + " " + E(tab.kind) + '">✕</button></span>').join("");
     tp.hidden = !T.size;
     document.getElementById("tnone").hidden = !!T.size || !up;
     if (launchBox) launchBox.hidden = !up;

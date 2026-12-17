@@ -30,3 +30,5 @@
 2026-12-16 20:15 @claude T8 done: research 3D models for Scene view
 2026-12-16 21:18 @claude T9 started: fix CI: Windows build step env, Linux runner check
 2026-12-16 21:18 @claude T9 done: fix CI: Windows build step env, Linux runner check
+2026-12-17 10:01 @claude T10 started: fix terminal tab bar layout
+2026-12-17 10:01 @claude T10 done: fix terminal tab bar layout
