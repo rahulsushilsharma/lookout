@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -129,13 +130,13 @@ func TestHookTrustedRoot(t *testing.T) {
 
 	// Outside trustedRoot: hook start must be silent.
 	var out strings.Builder
-	if err := hook(Env{TrustedRoot: root, Cwd: outside, Out: &out, Now: time.Now}, "start"); err != nil || out.Len() != 0 {
+	if err := hook(Env{TrustedRoot: root, Cwd: outside, Out: &out, Now: time.Now}, []string{"start"}); err != nil || out.Len() != 0 {
 		t.Fatalf("outside root leaked brief: err=%v out=%q", err, out.String())
 	}
 
 	// Inside trustedRoot: hook start emits brief.
 	out.Reset()
-	if err := hook(Env{TrustedRoot: root, Cwd: inside, Out: &out, Now: time.Now}, "start"); err != nil || !strings.Contains(out.String(), "secret-dir") {
+	if err := hook(Env{TrustedRoot: root, Cwd: inside, Out: &out, Now: time.Now}, []string{"start"}); err != nil || !strings.Contains(out.String(), "secret-dir") {
 		t.Fatalf("inside root failed: err=%v out=%q", err, out.String())
 	}
 }
@@ -149,9 +150,9 @@ func TestStopNudge(t *testing.T) {
 	if out, err := exec.Command("git", "-C", dir, "init", "-q").CombinedOutput(); err != nil {
 		t.Skip("git unavailable:", string(out))
 	}
-	run := func(stdin string) string {
+	run := func(stdin string, args ...string) string {
 		var out bytes.Buffer
-		if err := hook(Env{Cwd: dir, In: strings.NewReader(stdin), Out: &out, Now: time.Now}, "stop"); err != nil {
+		if err := hook(Env{Cwd: dir, In: strings.NewReader(stdin), Out: &out, Now: time.Now}, append([]string{"stop"}, args...)); err != nil {
 			t.Fatal(err)
 		}
 		return out.String()
@@ -159,15 +160,52 @@ func TestStopNudge(t *testing.T) {
 	if got := run(`{}`); got != "" {
 		t.Fatalf("only .lookout/ changes: want silence, got %q", got)
 	}
-	os.WriteFile(filepath.Join(dir, "main.go"), []byte("package main\n"), 0o644)
+	if err := os.WriteFile(filepath.Join(dir, "main.go"), []byte("package main\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	if got := run(`{}`); !strings.Contains(got, `"decision":"block"`) {
 		t.Fatalf("dirty, nothing in Doing: want block, got %q", got)
 	}
 	if got := run(`{"stop_hook_active":true}`); got != "" {
 		t.Fatalf("second stop: want silence, got %q", got)
 	}
+	agy := `{"hookEventName":"Stop","cwd":"` + dir + `"}`
+	if got := run(agy); !strings.Contains(got, `"decision":"continue"`) {
+		t.Fatalf("agy detected from stdin: want continue, got %q", got)
+	}
+	if got := run(`{"hookEventName":"Stop","continuationActive":true}`); got != "" {
+		t.Fatalf("agy continuation: want silence, got %q", got)
+	}
+	if got := run(`{}`, "-for", "text"); !strings.HasPrefix(got, "lookout: this repo") {
+		t.Fatalf("text format: want plain reason, got %q", got)
+	}
+	if got := run(`{}`, "-for", "codex"); !strings.Contains(got, `"decision":"block"`) {
+		t.Fatalf("codex format: want block, got %q", got)
+	}
+	// cwd from stdin wins over the process cwd (agy runs hooks from the hooks.json folder).
+	var out bytes.Buffer
+	if err := hook(Env{Cwd: t.TempDir(), In: strings.NewReader(agy), Out: &out}, []string{"stop"}); err != nil || !strings.Contains(out.String(), "continue") {
+		t.Fatalf("stdin cwd: err=%v out=%q", err, out.String())
+	}
+	out.Reset()
+	if err := hook(Env{Cwd: t.TempDir(), In: strings.NewReader(`{"hookEventName":"SessionStart","cwd":"` + dir + `"}`), Out: &out}, []string{"start"}); err != nil {
+		t.Fatal(err)
+	}
+	var start struct {
+		InjectSteps []struct {
+			SystemMessage struct{ SystemMessage string } `json:"systemMessage"`
+		} `json:"injectSteps"`
+	}
+	if json.Unmarshal(out.Bytes(), &start) != nil || len(start.InjectSteps) != 1 || start.InjectSteps[0].SystemMessage.SystemMessage == "" {
+		t.Fatalf("agy start: want injectSteps with brief, got %q", out.String())
+	}
+	if err := hook(Env{Cwd: dir, Out: &out}, []string{"stop", "-for", "bogus"}); err == nil {
+		t.Fatal("unknown format should fail")
+	}
 	tk, _ := store.AddTask("work @claude")
-	store.StartTask(tk.ID, "claude", "claude", time.Now())
+	if _, err := store.StartTask(tk.ID, "claude", "claude", time.Now()); err != nil {
+		t.Fatal(err)
+	}
 	if got := run(`{}`); got != "" {
 		t.Fatalf("task in Doing: want silence, got %q", got)
 	}
@@ -180,9 +218,9 @@ func TestInitClaudeMDAndIdempotency(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Answer "y" -> creates CLAUDE.md with claudeLine.
+	// Answer "y" twice -> creates CLAUDE.md and AGENTS.md with claudeLine.
 	var out bytes.Buffer
-	if err := Run(Env{Root: root, Cwd: proj, In: strings.NewReader("y\n"), Out: &out}, "init", nil); err != nil {
+	if err := Run(Env{Root: root, Cwd: proj, In: strings.NewReader("y\ny\n"), Out: &out}, "init", nil); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(out.String(), "wrote  ") || !strings.Contains(out.String(), "added.") {
@@ -191,6 +229,9 @@ func TestInitClaudeMDAndIdempotency(t *testing.T) {
 	cm, err := os.ReadFile(filepath.Join(proj, "CLAUDE.md"))
 	if err != nil || !strings.Contains(string(cm), claudeLine) {
 		t.Fatalf("CLAUDE.md = %q, err=%v", string(cm), err)
+	}
+	if am, err := os.ReadFile(filepath.Join(proj, "AGENTS.md")); err != nil || !strings.Contains(string(am), claudeLine) {
+		t.Fatalf("AGENTS.md = %q, err=%v", string(am), err)
 	}
 
 	// Second init prints "kept" and does not re-prompt or duplicate claudeLine.

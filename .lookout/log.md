@@ -32,3 +32,17 @@
 2026-12-16 21:18 @claude T9 done: fix CI: Windows build step env, Linux runner check
 2026-12-17 10:01 @claude T10 started: fix terminal tab bar layout
 2026-12-17 10:01 @claude T10 done: fix terminal tab bar layout
+2026-12-17 11:03 @claude T11 started: agent hooks for agy, codex, opencode, pi + AGENTS.md pointer
+2026-12-17 11:06 @claude T11 done: agent hooks for agy, codex, opencode, pi + AGENTS.md pointer
+2026-12-17 13:01 @claude T12 started: stronger first-run nudge for direction.md
+2026-12-17 13:01 @claude T12 done: stronger first-run nudge for direction.md
+2026-12-17 15:31 @claude T13 started: UI redesign from contentarchitecture.dev reference
+2026-12-17 15:34 @claude T13 done: UI redesign from contentarchitecture.dev reference
+2026-12-17 15:36 @claude T14 started: Per-view layout rework (projects, tasks, agents)
+2026-12-17 15:37 @claude T14 done: Per-view layout rework (projects, tasks, agents)
+2026-12-17 16:25 @claude T15 started: Split frontend into web/, Go serves API + embedded files
+2026-12-17 16:27 @claude T15 done: Split frontend into web/, Go serves API + embedded files
+2026-12-17 16:37 @claude T16 started: Split concatenated WriteString calls
+2026-12-17 16:37 @claude T16 done: Split concatenated WriteString calls
+2026-12-17 16:40 @claude T17 started: Add golangci-lint to CI and local workflow
+2026-12-17 16:42 @claude T17 done: Add golangci-lint to CI and local workflow

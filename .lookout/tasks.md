@@ -15,3 +15,10 @@
 - [x] T8 research 3D models for Scene view @claude 2026-12-16
 - [x] T9 fix CI: Windows build step env, Linux runner check @claude 2026-12-16
 - [x] T10 fix terminal tab bar layout @claude 2026-12-17
+- [x] T11 agent hooks for agy, codex, opencode, pi + AGENTS.md pointer @claude 2026-12-17
+- [x] T12 stronger first-run nudge for direction.md @claude 2026-12-17
+- [x] T13 UI redesign from contentarchitecture.dev reference @claude 2026-12-17
+- [x] T14 Per-view layout rework (projects, tasks, agents) @claude 2026-12-17
+- [x] T15 Split frontend into web/, Go serves API + embedded files @claude 2026-12-17
+- [x] T16 Split concatenated WriteString calls @claude 2026-12-17
+- [x] T17 Add golangci-lint to CI and local workflow @claude 2026-12-17
