@@ -57,7 +57,7 @@
         </details>
       </div>
     </article>`;
-    return st === "working" ? `<div class="aura text-primary block min-w-0">${card}</div>` : card;
+    return st === "working" ? `<div class="aura text-accent block min-w-0">${card}</div>` : card;
   }
 
   window.LookoutSessionHTML = sessHTML;
@@ -108,12 +108,7 @@
     const cachePct = (tokIn + tokCached) > 0 ? Math.round((tokCached / (tokIn + tokCached)) * 100) : 0;
 
     const headHTML = `${L.pageHead("Agents", `${workN} working · ${idleN} idle · ${all.length} session${all.length === 1 ? "" : "s"} in the last 24h`)}
-    <div class="stats stats-vertical mb-5 w-full border border-base-content/10 bg-base-100 sm:stats-horizontal">
-      <div class="stat py-3"><div class="stat-title text-[11.5px]">Working now</div><div class="stat-value tabular-nums text-xl text-primary">${workN}</div></div>
-      <div class="stat py-3"><div class="stat-title text-[11.5px]">Idle (&lt;30m)</div><div class="stat-value tabular-nums text-xl text-warning">${idleN}</div></div>
-      <div class="stat py-3"><div class="stat-title text-[11.5px]">24h Tokens</div><div class="stat-value tabular-nums text-xl">${L.fmtK(tokIn + tokCached + tokOut)}</div><div class="stat-desc">in ${L.fmtK(tokIn)} · out ${L.fmtK(tokOut)}</div></div>
-      <div class="stat py-3"><div class="stat-title text-[11.5px]">Cache hit rate</div><div class="stat-value tabular-nums text-xl">${cachePct}%</div><progress class="progress progress-primary mt-1 h-1.5 w-[110px]" value="${cachePct}" max="100"></progress></div>
-    </div>`;
+    <p class="-mt-4 mb-5 font-mono text-[11.5px] uppercase text-base-content/75">24h tokens ${L.fmtK(tokIn + tokCached + tokOut)} · in ${L.fmtK(tokIn)} · out ${L.fmtK(tokOut)} · cache hit ${cachePct}%</p>`;
 
     const agents = [...new Set(all.map((s) => s.agent))].sort();
     const filterHTML = `<div class="mb-5 flex flex-wrap items-center gap-2">

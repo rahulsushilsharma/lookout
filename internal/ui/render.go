@@ -169,12 +169,13 @@ func RenderHTML(root string, ps []project.Project, loose []string, now time.Time
 	navItem := func(v, ic, label, key, badge string) string {
 		return `<li><a href="#` + v + `" data-v="` + v + `" title="` + label + ` (` + key + `)">` + icon(ic) + `<span class="flex-1">` + label + `</span>` + badge + `</a></li>`
 	}
-	nav := navItem("studio", "squares-four", "Studio", "1", "") +
+	group := func(label string) string { return `<li class="menu-title mt-2">` + label + `</li>` }
+	nav := group("Overview") + navItem("studio", "squares-four", "Studio", "1", "") +
 		navItem("projects", "grid", "Projects", "2", `<span class="badge badge-sm" id="np"></span>`) +
 		navItem("tasks", "checklist", "Tasks", "3", `<span class="status status-warning" id="ntk-stale" hidden title="Stale tasks"></span><span class="badge badge-sm" id="ntk" hidden></span>`)
 	rescanBtn, views, script := "", "", ""
 	if live {
-		nav += navItem("agents", "terminal", "Agents", "4", `<span class="badge badge-sm badge-primary" id="nb" hidden></span>`) +
+		nav += group("Live") + navItem("agents", "terminal", "Agents", "4", `<span class="badge badge-sm badge-primary" id="nb" hidden></span>`) +
 			navItem("scene", "sparkles", "Scene", "6", "")
 		rescanBtn = `<button type="button" class="btn btn-ghost btn-sm btn-square [&.spin_.ic]:animate-spin" id="rescan-btn" title="Rescan all projects" aria-label="Rescan all projects">` + icon("refresh") + `</button>`
 		views = agentsView + "\n" + sceneView
@@ -187,7 +188,7 @@ func RenderHTML(root string, ps []project.Project, loose []string, now time.Time
 		script += xterm + `<script>const TD=` + string(tok) + `</script><script src="/term.js"></script>`
 	}
 	themes := `<label class="flex cursor-pointer items-center gap-2 rounded-field px-3 py-1.5 hover:bg-base-200"><input type="radio" name="theme" class="radio radio-xs" value="" aria-label="Auto">Auto</label>`
-	for _, t := range []string{"light", "dark", "nord", "dim", "cupcake", "business", "sunset"} {
+	for _, t := range []string{"light", "dark"} {
 		themes += `<label class="flex cursor-pointer items-center gap-2 rounded-field px-3 py-1.5 hover:bg-base-200"><input type="radio" name="theme" class="theme-controller radio radio-xs" value="` + t + `" aria-label="` + t + `">` + t + `</label>`
 	}
 	bootJSON, _ := json.Marshal(project.Payload{
@@ -205,7 +206,7 @@ func RenderHTML(root string, ps []project.Project, loose []string, now time.Time
 <div class="drawer lg:drawer-open" id="drawer">
 <input id="nav-drawer" type="checkbox" class="drawer-toggle">
 <div class="drawer-content flex min-h-dvh min-w-0 flex-col">
-<nav class="navbar sticky top-0 z-20 min-h-14 gap-2 border-b border-base-content/10 bg-base-100/85 px-3 backdrop-blur lg:px-6" aria-label="Top">
+<nav class="navbar sticky top-0 z-20 min-h-14 gap-2 border-b border-base-content/10 bg-base-100 px-3 lg:px-6" aria-label="Top">
 <button type="button" class="btn btn-ghost btn-sm btn-square" id="nav-toggle" title="Toggle sidebar (⌘B)" aria-label="Toggle sidebar">` + icon("panel-left") + `</button>
 <div class="breadcrumbs min-w-0 flex-1 text-sm" id="crumbs"></div>
 <button type="button" class="btn btn-sm btn-ghost gap-2 text-base-content/75" id="cmdk-btn" title="Spotlight (⌘K)">` + icon("search") + `<span class="max-sm:hidden">Search</span><kbd class="kbd kbd-xs max-sm:hidden">⌘K</kbd></button>
@@ -223,7 +224,7 @@ func RenderHTML(root string, ps []project.Project, loose []string, now time.Time
 <label for="nav-drawer" class="drawer-overlay" aria-label="Close sidebar"></label>
 <aside class="flex min-h-full w-72 flex-col bg-base-200" aria-label="Sidebar">
 <div class="flex flex-col gap-1 px-5 pt-5 pb-2">
-<a href="#studio" class="text-xl font-extrabold tracking-tight text-base-content">lookout</a>
+<a href="#studio" class="font-mono text-base font-semibold uppercase tracking-wide text-base-content">lookout</a>
 <div class="flex min-w-0 items-center gap-1.5 text-xs text-base-content/75">` + conn + `<span>·</span><code class="truncate">` + esc(root) + `</code></div>
 </div>
 <ul class="menu w-full" id="nav-menu">` + nav + `</ul>

@@ -6,8 +6,94 @@
 /* projectColor() in app.js builds these class names at runtime. */
 @source inline("{badge,status}-{primary,secondary,accent,info,success,warning,error,neutral}");
 @plugin "daisyui" {
-  themes: light --default, dark --prefersdark, nord, dim, cupcake, business, sunset;
+  themes: false;
 }
+
+/* Direction: DESIGN.md (warm paper + ink, mono labels, one orange signal for live state). */
+@plugin "daisyui/theme" {
+  name: "light";
+  default: true;
+  color-scheme: light;
+  --color-base-100: #f4f1eb;
+  --color-base-200: #ebe7df;
+  --color-base-300: #dcd7cc;
+  --color-base-content: #222222;
+  --color-primary: #222222;
+  --color-primary-content: #f4f1eb;
+  --color-secondary: #4f6b8f;
+  --color-secondary-content: #ffffff;
+  --color-accent: #e8650a;
+  --color-accent-content: #1a1a1a;
+  --color-neutral: #222222;
+  --color-neutral-content: #ebe7df;
+  --color-info: #3a6ea5;
+  --color-info-content: #ffffff;
+  --color-success: #2f7d4f;
+  --color-success-content: #ffffff;
+  --color-warning: #b5650d;
+  --color-warning-content: #ffffff;
+  --color-error: #c0362c;
+  --color-error-content: #ffffff;
+  --radius-selector: 0.375rem;
+  --radius-field: 0.375rem;
+  --radius-box: 0.5rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+@plugin "daisyui/theme" {
+  name: "dark";
+  prefersdark: true;
+  color-scheme: dark;
+  --color-base-100: #1e1e1e;
+  --color-base-200: #191919;
+  --color-base-300: #2c2c2c;
+  --color-base-content: #ebe7df;
+  --color-primary: #ebe7df;
+  --color-primary-content: #1e1e1e;
+  --color-secondary: #9fb6d6;
+  --color-secondary-content: #1a1a1a;
+  --color-accent: #f08a3c;
+  --color-accent-content: #1a1a1a;
+  --color-neutral: #111111;
+  --color-neutral-content: #ebe7df;
+  --color-info: #9fb6d6;
+  --color-info-content: #1a1a1a;
+  --color-success: #7cc49a;
+  --color-success-content: #1a1a1a;
+  --color-warning: #d6a878;
+  --color-warning-content: #1a1a1a;
+  --color-error: #f08a80;
+  --color-error-content: #1a1a1a;
+  --radius-selector: 0.375rem;
+  --radius-field: 0.375rem;
+  --radius-box: 0.5rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+@theme {
+  --font-sans: "Inter Tight", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+/* Labels, controls and nav speak mono uppercase, like the reference; content stays sans. */
+@layer components {
+  .btn, .badge, .kbd, .tab, .menu-title, .stat-title, .breadcrumbs {
+    font-family: var(--font-mono);
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    font-weight: 500;
+  }
+  .btn { font-size: 0.75rem; }
+  .badge { font-size: 0.6875rem; }
+  .menu-title { font-size: 0.6875rem; opacity: 0.75; }
+  h1, h2, h3 { letter-spacing: -0.02em; }
+  /* Current nav row: ink pill + weight, readable without color alone. */
+  #nav-menu a.menu-active { font-weight: 600; }
+}
+
 /* The aura marks working sessions; daisyUI only slows it under reduced motion, so stop it. */
 @media (prefers-reduced-motion: reduce) {
   .aura, .aura::before, .aura::after { animation: none; }

@@ -178,13 +178,13 @@
 
   // Shared markup bits, all stock daisyUI.
   const CARD = "card card-border overflow-hidden bg-base-100";
-  const TASK_CARD = "card card-border bg-base-100";
+  const TASK_CARD = "border-y border-base-content/10";
   const pills = (attr, opts, cur) => `<div class="join max-w-full overflow-x-auto">${opts.map(([k, l]) => `<button type="button" class="btn btn-xs join-item${cur === k ? " btn-active btn-primary" : ""}" ${attr}="${esc(k)}" aria-pressed="${cur === k}">${esc(l)}</button>`).join("")}</div>`;
   const empty = (h, p) => `<div class="flex flex-col items-center gap-1.5 px-5 py-14 text-center text-base-content/75"><h3 class="text-lg font-bold text-base-content">${h}</h3><p class="max-w-[44ch] text-[13.5px]">${p}</p></div>`;
   const muted = (t) => `<p class="px-4 py-3 text-sm text-base-content/75">${t}</p>`;
   const secH = (title, right = "") => `<div class="mb-2 ml-1 flex items-center justify-between"><h4 class="flex items-center gap-1.5 text-[12.5px] font-semibold text-base-content/75">${title}</h4>${right}</div>`;
   const pageHead = (title, prose) => `<div class="mb-6"><h1 class="text-3xl font-bold tracking-tight">${title}</h1><p class="mt-1.5 text-[14.5px] text-base-content/75">${prose}</p></div>`;
-  const aura = (html, cls = "block") => `<div class="aura text-primary ${cls}">${html}</div>`;
+  const aura = (html, cls = "block") => `<div class="aura text-accent ${cls}">${html}</div>`;
   const dot = (busy, c) => busy ? `<span class="status status-neutral"></span>` : `<span class="status status-${c}"></span>`;
   const logList = (rows) => `<ul class="list">${rows.map(([date, msg]) => `<li class="list-row items-baseline py-2.5 text-[13px]"><span class="font-mono text-[11.5px] font-medium whitespace-nowrap text-base-content/75">${date}</span><span class="list-col-grow min-w-0 [overflow-wrap:anywhere]">${msg}</span></li>`).join("")}</ul>`;
 
@@ -511,28 +511,28 @@
         <button type="button" class="btn btn-xs${g.lookOnly ? " btn-active btn-primary" : ""}" data-g-look aria-pressed="${g.lookOnly}">.lookout/ only</button>
         <div class="ml-auto">${pills("data-g-sort", [["recent", "Recent"], ["name", "A–Z"], ["dirty", "Dirty"]], g.sort)}</div>
       </div>
-      ${list.length ? `<div class="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-4">${list.map((p) => {
-        const scale = projectColor(p);
-        const ws = workMap.get(p.name);
-        const cur = ws?.[0]?.actions?.[ws[0].actions.length - 1]?.a;
-        const sub = p.look?.direction || p.desc || p.last || "No description yet";
-        const doingN = p.look?.doing?.length || 0, openN = p.look?.open?.length || 0;
-        const card = `<button type="button" class="card card-border h-full w-full bg-base-100 text-left text-base-content transition hover:-translate-y-0.5 hover:shadow-lg" data-open-proj="${esc(p.name)}">
-          <div class="card-body gap-2.5 p-5">
-            <div class="flex items-center justify-between gap-2">
-              <h2 class="card-title min-w-0 text-base">${dot(!!ws, scale)}<span class="truncate">${esc(p.name)}</span></h2>
-              ${p.stack?.length ? `<span class="badge badge-sm badge-soft badge-${scale}">${esc(p.stack[0])}</span>` : ""}
-            </div>
-            <p class="line-clamp-2 min-h-[2.9em] text-[13.5px] text-base-content/75">${esc(sub)}</p>
-            ${ws ? `<div class="badge badge-ghost h-auto max-w-full justify-start truncate py-1 font-mono text-[11.5px]">${esc(ws[0].agent)}: ${esc(cur || "working")}</div>` : ""}
-            <div class="card-actions mt-auto items-center justify-between pt-1 text-xs text-base-content/75">
-              <span>${p.git && p.branch ? `<code>${esc(p.branch)}</code> · ` : ""}${agoSuffix(p.mtime)}</span>
-              ${p.dirty > 0 ? `<span class="badge badge-sm badge-soft badge-warning">${p.dirty} dirty</span>` : (doingN || openN ? `<span class="badge badge-sm badge-soft badge-primary">${doingN ? doingN + " doing · " : ""}${openN} open</span>` : "")}
-            </div>
-          </div>
-        </button>`;
-        return ws ? aura(card, "block h-full min-w-0") : card;
-      }).join("")}</div>` : empty("No matching projects", "Try clearing a filter above.")}`;
+      ${list.length ? (() => {
+        // Attention first: the rows that need a decision lead, quiet ones follow.
+        const row = (p) => {
+          const scale = projectColor(p);
+          const ws = workMap.get(p.name);
+          const cur = ws?.[0]?.actions?.[ws[0].actions.length - 1]?.a;
+          const sub = p.look?.direction || p.desc || p.last || "No description yet";
+          const doingN = p.look?.doing?.length || 0, openN = p.look?.open?.length || 0;
+          const fl = [p.dirty > 0 && `<span class="badge badge-sm badge-soft badge-warning">${p.dirty} dirty</span>`,
+            p.ahead && p.ahead !== "0" && `<span class="badge badge-sm badge-soft badge-info">${p.ahead === "?" ? "no upstream" : esc(p.ahead) + " unpushed"}</span>`,
+            p.look?.stale?.length && `<span class="badge badge-sm badge-soft badge-error">${p.look.stale.length} stale</span>`,
+            (doingN || openN) && `<span class="badge badge-sm badge-ghost">${[doingN && doingN + " doing", openN && openN + " open"].filter(Boolean).join(" · ")}</span>`].filter(Boolean).join("");
+          return `<li><button type="button" class="grid w-full grid-cols-1 items-center gap-x-6 gap-y-1 border-b border-base-content/10 px-2 py-3.5 text-left hover:bg-base-200 focus-visible:bg-base-200 sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_auto]" data-open-proj="${esc(p.name)}">
+            <span class="flex min-w-0 items-center gap-2 font-semibold">${dot(!!ws, scale)}<span class="truncate">${esc(p.name)}</span>${p.stack?.length ? `<span class="whitespace-nowrap font-mono text-[11px] font-normal uppercase text-base-content/75 max-sm:hidden">${esc(p.stack.join(" · "))}</span>` : ""}</span>
+            <span class="min-w-0 truncate text-[13.5px] text-base-content/75">${ws ? `<span class="font-mono text-xs text-base-content">${esc(ws[0].agent)}: ${esc(cur || "working")}</span>` : esc(sub)}</span>
+            <span class="flex flex-wrap items-center gap-1.5 whitespace-nowrap text-xs text-base-content/75 sm:justify-end">${fl}<span class="ml-1 tabular-nums">${agoSuffix(p.mtime)}</span></span>
+          </button></li>`;
+        };
+        const att = list.filter(needsAttention), rest = list.filter((p) => !needsAttention(p));
+        const block = (title, ps) => ps.length ? `<section class="mb-8">${secH(`${title} <span class="tabular-nums">${ps.length}</span>`)}<ul class="border-t border-base-content/10">${ps.map(row).join("")}</ul></section>` : "";
+        return g.bucket === "att" ? block("Needs attention", att) : block("Needs attention", att) + block(att.length ? "Everything else" : "Projects", rest);
+      })() : empty("No matching projects", "Try clearing a filter above.")}`;
   }
 
   function renderTasksView() {
@@ -552,8 +552,9 @@
       if (tf.owner && t.owner !== tf.owner) return false;
       return true;
     });
+    const rank = (t) => t.stale ? 0 : t.status === "doing" ? 1 : t.status === "open" ? 2 : 3;
     const byProj = new Map();
-    for (const t of filtered) {
+    for (const t of [...filtered].sort((a, b) => rank(a) - rank(b))) {
       if (!byProj.has(t.project)) byProj.set(t.project, []);
       byProj.get(t.project).push(t);
     }

@@ -113,7 +113,7 @@ func TestRenderHTMLModesAndSecurity(t *testing.T) {
 		`class="text-sm antialiased static"`,
 		`snapshot 15:04`,
 		`/tmp/&lt;script&gt;&amp;&quot;x&quot;`,
-		`value="sunset"`,
+		`value="dark"`,
 		`aria-label="Auto"`,
 	} {
 		if !strings.Contains(staticHTML, want) {
