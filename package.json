@@ -2,16 +2,24 @@
   "name": "lookout-ui",
   "private": true,
   "scripts": {
-    "css": "tailwindcss -i web/tw.css -o web/ui.css --minify",
+    "build": "bun build web/src/main.tsx --outdir web/dist --minify --target browser && bun run css",
+    "css": "tailwindcss -i web/tw.css -o web/dist/ui.css --minify",
     "three": "bun build web/three-entry.js --minify --format esm --outfile web/three.min.js",
-    "css:watch": "tailwindcss -i web/tw.css -o web/ui.css --watch",
+    "dev": "bun build web/src/main.tsx --outdir web/dist --target browser --watch",
+    "css:watch": "tailwindcss -i web/tw.css -o web/dist/ui.css --watch",
+    "typecheck": "tsc --noEmit",
     "test": "bun test",
-    "check:assets": "bun run css && bun run three && git diff --exit-code web/ui.css web/three.min.js"
+    "check:assets": "bun run build && bun run three && git diff --exit-code web/dist web/three.min.js"
   },
   "devDependencies": {
     "@tailwindcss/cli": "^4.3.5",
-    "daisyui": "^5.8.3",
+    "bun-types": "^1.4.5",
     "tailwindcss": "^4.3.5",
-    "three": "^0.187.0"
+    "three": "^0.187.0",
+    "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "@preact/signals": "^2.12.0",
+    "preact": "^11.3.0"
   }
 }

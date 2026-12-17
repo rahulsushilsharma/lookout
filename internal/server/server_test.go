@@ -82,7 +82,7 @@ func TestPageAndConfig(t *testing.T) {
 
 	// The page is static: no inline boot data, no secrets, no CDN requests.
 	page := get("/")
-	if page.Code != http.StatusOK || !strings.Contains(page.Body.String(), `src="/app.js"`) {
+	if page.Code != http.StatusOK || !strings.Contains(page.Body.String(), `src="/dist/main.js"`) {
 		t.Fatalf("GET / = %d", page.Code)
 	}
 	for _, banned := range []string{"cdn.jsdelivr.net", `id="boot"`, "TD="} {
@@ -113,12 +113,12 @@ func TestPageAndConfig(t *testing.T) {
 	}
 
 	// Static files keep the Host guard.
-	req := httptest.NewRequest(http.MethodGet, "/app.js", nil)
+	req := httptest.NewRequest(http.MethodGet, "/dist/main.js", nil)
 	req.Host = "evil.com"
 	rec := httptest.NewRecorder()
 	s.ServeHTTP(rec, req)
 	if rec.Code != http.StatusForbidden {
-		t.Errorf("GET /app.js with bad Host = %d, want 403", rec.Code)
+		t.Errorf("GET /dist/main.js with bad Host = %d, want 403", rec.Code)
 	}
 }
 
@@ -232,7 +232,7 @@ func TestStaticAssetsAndNotFound(t *testing.T) {
 	dir := t.TempDir()
 	s := New(dir, "", "", "", 4321, live.New(live.DefaultConfig(dir, dir)))
 
-	for _, path := range []string{"/app.js", "/live.js", "/term.js", "/scene.js", "/three.min.js"} {
+	for _, path := range []string{"/dist/main.js", "/three.min.js"} {
 		want, _ := web.FS.ReadFile(path[1:])
 		req := httptest.NewRequest(http.MethodGet, path, nil)
 		req.Host = "127.0.0.1:4321"

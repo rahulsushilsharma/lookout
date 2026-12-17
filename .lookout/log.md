@@ -46,3 +46,7 @@
 2026-12-17 16:37 @claude T16 done: Split concatenated WriteString calls
 2026-12-17 16:40 @claude T17 started: Add golangci-lint to CI and local workflow
 2026-12-17 16:42 @claude T17 done: Add golangci-lint to CI and local workflow
+2026-12-17 17:53 @claude T18 started: Migrate UI to Preact+TSX and build Plane v2 design
+2026-12-17 18:08 @claude T18 done: Migrate UI to Preact+TSX and build Plane v2 design
+2026-12-17 19:05 @claude T19 started: Close v2 design gaps: Needs detail, Agents table, Board cards, Overview aside, fonts
+2026-12-17 19:05 @claude T19 done: Close v2 design gaps: Needs detail, Agents table, Board cards, Overview aside, fonts

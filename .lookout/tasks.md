@@ -1,6 +1,11 @@
 # Tasks
 
 ## Open
+- [ ] T20 Project header v2: underline tabs, toolbar row (filters, display, Add task), drop duplicate tab-name row #ui
+- [ ] T21 Projects view v2: State (agent working/waiting) and Current focus columns, tasks progress bar #ui
+- [ ] T22 Terminals empty state: show termd URL and how to start it, not raw -termd flag #ui
+- [ ] T23 Needs you: Approve/Deny for waiting agents (needs an agent-side approval API) #ui
+- [ ] T24 Agents table: context % bar (needs model context limit from session data) #ui
 
 ## Doing
 
@@ -22,3 +27,5 @@
 - [x] T15 Split frontend into web/, Go serves API + embedded files @claude 2026-12-17
 - [x] T16 Split concatenated WriteString calls @claude 2026-12-17
 - [x] T17 Add golangci-lint to CI and local workflow @claude 2026-12-17
+- [x] T18 Migrate UI to Preact+TSX and build Plane v2 design @claude 2026-12-17
+- [x] T19 Close v2 design gaps: Needs detail, Agents table, Board cards, Overview aside, fonts @claude 2026-12-17
