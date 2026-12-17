@@ -61,6 +61,17 @@ jobs:
           CGO_ENABLED=0 go build -tags agysqlite -o lookout-agysqlite ./cmd/lookout
           rm -f lookout-agysqlite
 
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: golangci/golangci-lint-action@v8
+        with:
+          version: v2.16.0
+
   ui-test:
     runs-on: ubuntu-latest
     steps:

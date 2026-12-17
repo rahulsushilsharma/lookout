@@ -1,0 +1,27 @@
+version: "2"
+
+run:
+  build-tags:
+    - agysqlite
+
+linters:
+  # Defaults (errcheck, govet, ineffassign, staticcheck, unused) plus:
+  enable:
+    - gocritic # string concat in WriteString, and other perf/style checks go vet misses
+    - misspell
+  settings:
+    gocritic:
+      enabled-tags:
+        - performance
+      disabled-checks:
+        # Copy-size micro-optimizations: pointer-ifying small structs is not worth the API churn.
+        - hugeParam
+        - rangeValCopy
+  exclusions:
+    presets:
+      # Ignores unchecked Close, fmt.Fprint*, os.Remove and similar calls, as upstream recommends.
+      - std-error-handling
+
+formatters:
+  enable:
+    - gofmt

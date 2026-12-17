@@ -242,7 +242,7 @@ func (a *agySQLiteSource) readAgy(l *Live, b *pollBatch, p, id string, st *agySt
 		}
 		if name != "" {
 			var a map[string]any
-			json.Unmarshal([]byte(args), &a)
+			_ = json.Unmarshal([]byte(args), &a) // best effort: tools still show without args
 			l.agyTool(s, t, name, a)
 		} else if typ == 14 && longest != "" {
 			s.Prompt = clip(longest, 160)

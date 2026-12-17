@@ -262,7 +262,7 @@ func (l *Live) claudeLine(b *pollBatch, s *Session, line string) {
 	var text string
 	var parts []map[string]any
 	if json.Unmarshal(e.Message.Content, &text) != nil {
-		json.Unmarshal(e.Message.Content, &parts)
+		_ = json.Unmarshal(e.Message.Content, &parts) // neither shape: no text to show
 	}
 	if e.Type == "user" {
 		if text == "" {
@@ -530,7 +530,7 @@ func (l *Live) applyAgyTranscript(b *pollBatch, id string, ls []string) *Session
 			a := map[string]any{}
 			for k, raw := range c.Args {
 				var v any
-				json.Unmarshal(raw, &v)
+				_ = json.Unmarshal(raw, &v)    // unparsable arg: v stays nil and is skipped
 				if str, ok := v.(string); ok { // args are JSON-encoded inside strings
 					var inner any
 					if json.Unmarshal([]byte(str), &inner) == nil {

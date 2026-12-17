@@ -121,20 +121,26 @@ func parseTaskBody(body string) Task {
 func (f TaskFile) Format() string {
 	var b strings.Builder
 	for _, l := range f.Head {
-		b.WriteString(l + "\n")
+		b.WriteString(l)
+		b.WriteString("\n")
 	}
 	for i, s := range f.Sections {
 		if i > 0 || len(f.Head) > 0 {
 			b.WriteString("\n")
 		}
-		b.WriteString("## " + s.Name + "\n")
+		b.WriteString("## ")
+		b.WriteString(s.Name)
+		b.WriteString("\n")
 		for _, l := range s.Lead {
-			b.WriteString(l + "\n")
+			b.WriteString(l)
+			b.WriteString("\n")
 		}
 		for _, t := range s.Tasks {
-			b.WriteString(t.Line() + "\n")
+			b.WriteString(t.Line())
+			b.WriteString("\n")
 			for _, l := range t.Extra {
-				b.WriteString(l + "\n")
+				b.WriteString(l)
+				b.WriteString("\n")
 			}
 		}
 	}
@@ -200,7 +206,7 @@ func (f *TaskFile) take(id int) (Task, bool) {
 		ts := f.Sections[i].Tasks
 		for j, t := range ts {
 			if t.ID == id {
-				f.Sections[i].Tasks = append(ts[:j:j], ts[j+1:]...)
+				f.Sections[i].Tasks = append(ts[:j:j], ts[j+1:]...) //nolint:gocritic // ts[:j:j] copies, so the parsed slice is not mutated
 				return t, true
 			}
 		}
@@ -392,7 +398,7 @@ func (s Store) Brief(full bool) (string, error) {
 	add(fmt.Sprintf("# Lookout brief: %s\n", filepath.Base(s.dir)), 0)
 	add(briefWorkflow, 0)
 	if d := s.readFile("direction.md"); unfilled(d) {
-		add("# Direction\nNot set yet. Draft goal, focus and out of scope from README/docs and ask the human to approve.\n", 0)
+		add("# Direction\nNot set yet. Do this first, before any other task:\n1. Read README, docs and the code layout.\n2. Draft Goal (1-2 lines), Current focus, Out of scope.\n3. Show the draft to the human and ask them to approve or edit it.\n4. Only after approval, write it to `.lookout/direction.md`, replacing the `(...)` lines.\n", 0)
 	} else {
 		add(d+"\n", 5)
 	}
@@ -402,7 +408,8 @@ func (s Store) Brief(full bool) (string, error) {
 			var b strings.Builder
 			fmt.Fprintf(&b, "## Tasks: %s\n", name)
 			for _, t := range sec.Tasks {
-				b.WriteString(t.Line() + "\n")
+				b.WriteString(t.Line())
+				b.WriteString("\n")
 			}
 			add(b.String(), map[string]int{"Doing": 0, "Open": 4}[name])
 		}
@@ -414,7 +421,8 @@ func (s Store) Brief(full bool) (string, error) {
 		var b strings.Builder
 		b.WriteString("## Recent log\n")
 		for i := len(l) - 1; i >= max(0, len(l)-10); i-- { // newest first, so trimming drops the oldest
-			b.WriteString(l[i].line() + "\n")
+			b.WriteString(l[i].line())
+			b.WriteString("\n")
 		}
 		add(b.String(), 3)
 	}
@@ -442,7 +450,8 @@ func (s Store) Brief(full bool) (string, error) {
 	}
 	var b strings.Builder
 	for _, p := range parts {
-		b.WriteString(p.text + "\n")
+		b.WriteString(p.text)
+		b.WriteString("\n")
 	}
 	return b.String(), nil
 }
@@ -490,8 +499,10 @@ func (s Store) AppendLog(e LogEntry) error {
 	if needNL {
 		prefix = "\n"
 	}
-	_, err = fh.WriteString(prefix + e.line() + "\n")
-	return err
+	if _, err := fh.WriteString(prefix + e.line() + "\n"); err != nil {
+		return err
+	}
+	return fh.Close() // surface a failed flush of the appended line; the deferred Close is then a no-op
 }
 
 func (s Store) mutateTasks(fn func(*TaskFile) (Task, *LogEntry, error)) (Task, error) {
