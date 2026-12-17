@@ -30,12 +30,12 @@ func run(args []string, in io.Reader, out, errOut io.Writer) int {
 	fs.SetOutput(errOut)
 	root := fs.String("root", defaultRoot(), "folder whose subfolders are projects (default: $LOOKOUT_ROOT, else current dir)")
 	port := fs.Int("port", 4321, "port for serve (always binds 127.0.0.1)")
-	outDir := fs.String("out", ".", "folder that status writes STATUS.md and index.html into")
+	outDir := fs.String("out", ".", "folder that status writes STATUS.md into")
 	var agySQL bool
 	live.RegisterAgySQLFlag(fs, &agySQL)
 	termd := fs.String("termd", "http://127.0.0.1:4322", "termd URL for optional terminal tabs")
 	fs.Usage = func() {
-		fmt.Fprintln(errOut, "usage: lookout [flags] [serve|status]\n\n  serve   live dashboard on http://127.0.0.1:PORT (default)\n  status  write STATUS.md and a static index.html\n  init [project]           create .lookout/ (never overwrites)\n  brief [project] [--full] print the project brief (~2k tokens)\n  task add \"<title>\" [@owner] [#label] | start <id> [@owner] | done <id>\n  hook start|stop          for Claude Code hooks; silent without .lookout/\n\nflags:")
+		fmt.Fprintln(errOut, "usage: lookout [flags] [serve|status]\n\n  serve   live dashboard on http://127.0.0.1:PORT (default)\n  status  write STATUS.md\n  init [project]           create .lookout/ (never overwrites)\n  brief [project] [--full] print the project brief (~2k tokens)\n  task add \"<title>\" [@owner] [#label] | start <id> [@owner] | done <id>\n  hook start|stop          for Claude Code hooks; silent without .lookout/\n\nflags:")
 		fs.PrintDefaults()
 	}
 	if err := fs.Parse(args); err != nil {
@@ -70,11 +70,7 @@ func run(args []string, in io.Reader, out, errOut io.Writer) int {
 			fmt.Fprintln(errOut, "lookout:", err)
 			return 1
 		}
-		if err := os.WriteFile(filepath.Join(*outDir, "index.html"), []byte(ui.RenderHTML(abs, ps, loose, now, ui.PageOptions{})), 0o600); err != nil {
-			fmt.Fprintln(errOut, "lookout:", err)
-			return 1
-		}
-		fmt.Fprintf(out, "%d projects -> %s\n", len(ps), filepath.Join(*outDir, "index.html"))
+		fmt.Fprintf(out, "%d projects -> %s\n", len(ps), filepath.Join(*outDir, "STATUS.md"))
 		return 0
 	case "init", "brief", "task", "hook":
 		cwd, _ := os.Getwd()

@@ -2,11 +2,11 @@
   "name": "lookout-ui",
   "private": true,
   "scripts": {
-    "css": "tailwindcss -i internal/ui/assets/tw.css -o internal/ui/assets/ui.css --minify",
-    "three": "bun build internal/ui/assets/three-entry.js --minify --format esm --outfile internal/ui/assets/three.min.js",
-    "css:watch": "tailwindcss -i internal/ui/assets/tw.css -o internal/ui/assets/ui.css --watch",
+    "css": "tailwindcss -i web/tw.css -o web/ui.css --minify",
+    "three": "bun build web/three-entry.js --minify --format esm --outfile web/three.min.js",
+    "css:watch": "tailwindcss -i web/tw.css -o web/ui.css --watch",
     "test": "bun test",
-    "check:assets": "bun run css && bun run three && git diff --exit-code internal/ui/assets/ui.css internal/ui/assets/three.min.js"
+    "check:assets": "bun run css && bun run three && git diff --exit-code web/ui.css web/three.min.js"
   },
   "devDependencies": {
     "@tailwindcss/cli": "^4.3.5",

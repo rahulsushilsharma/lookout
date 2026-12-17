@@ -7,13 +7,10 @@
   const SCALES = ["primary", "secondary", "accent", "info", "success", "warning", "error", "neutral"];
   const STACK_SCALE = { go: "info", android: "success", rust: "error", python: "primary", bun: "warning", node: "success", cloudflare: "warning", firebase: "error", "c++": "secondary", static: "accent" };
 
-  let boot = { root: "", projects: [], loose: [], scannedAt: Date.now() };
-  try { boot = JSON.parse($("#boot")?.textContent || "{}"); } catch {}
-
   const state = {
-    root: boot.root || "",
-    projects: boot.projects || [],
-    loose: boot.loose || [],
+    root: "",
+    projects: [],
+    loose: [],
     sessions: new Map(),
     view: "studio",
     studio: {
@@ -626,7 +623,7 @@
 
   function setProjects(payload) {
     if (!payload) return;
-    if (payload.root) state.root = payload.root;
+    if (payload.root) { state.root = payload.root; $("#root-path").textContent = payload.root; }
     if (Array.isArray(payload.projects)) state.projects = payload.projects;
     if (Array.isArray(payload.loose)) state.loose = payload.loose;
     renderAll();
@@ -924,4 +921,5 @@
   applyCollapsed();
   addEventListener("hashchange", route);
   route();
+  fetch("/api/projects").then((r) => r.json()).then(setProjects).catch(() => toast("Could not load projects"));
 })();

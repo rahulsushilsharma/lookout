@@ -46,7 +46,7 @@ func TestRunStatus(t *testing.T) {
 		t.Fatalf("stdout = %q", out.String())
 	}
 
-	for _, name := range []string{"STATUS.md", "index.html"} {
+	for _, name := range []string{"STATUS.md"} {
 		p := filepath.Join(outDir, name)
 		st, err := os.Stat(p)
 		if err != nil {

@@ -19,10 +19,8 @@ import (
 	"github.com/rahulsushilsharma/lookout/internal/knowledge"
 	"github.com/rahulsushilsharma/lookout/internal/live"
 	"github.com/rahulsushilsharma/lookout/internal/project"
-	"github.com/rahulsushilsharma/lookout/internal/ui"
+	"github.com/rahulsushilsharma/lookout/web"
 )
-
-const manifest = `{"name":"lookout","short_name":"lookout","start_url":"/","display":"standalone","background_color":"#f5f5f7","theme_color":"#f5f5f7"}`
 
 type Server struct {
 	termdURL, termdToken, user string
@@ -105,15 +103,6 @@ func (s *Server) loop(ctx context.Context) {
 			s.send("projects", s.ws.Rescan())
 		}
 	}
-}
-
-func (s *Server) page() string {
-	snap := s.ws.Snapshot()
-	return ui.RenderHTML(snap.Root, snap.Projects, snap.Loose, time.Now(), ui.PageOptions{
-		Live:       true,
-		TermdURL:   s.termdURL,
-		TermdToken: s.termdToken,
-	})
 }
 
 func isLoopbackHostname(h string) bool {
@@ -245,26 +234,12 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	switch r.URL.Path {
-	case "/":
-		w.Header().Set("content-type", "text/html; charset=utf-8")
-		fmt.Fprint(w, s.page())
-	case "/live.js", "/term.js":
-		w.Header().Set("content-type", "text/javascript")
-		if r.URL.Path == "/live.js" {
-			w.Write(ui.LiveJS)
-		} else {
-			w.Write(ui.TermJS)
+	case "/api/config":
+		termd := map[string]string{"url": "", "tok": ""}
+		if s.termdToken != "" {
+			termd = map[string]string{"url": s.termdURL, "tok": s.termdToken}
 		}
-	case "/scene.js", "/three.min.js":
-		w.Header().Set("content-type", "text/javascript")
-		if r.URL.Path == "/scene.js" {
-			w.Write(ui.SceneJS)
-		} else {
-			w.Write(ui.ThreeJS)
-		}
-	case "/manifest.webmanifest":
-		w.Header().Set("content-type", "application/manifest+json")
-		fmt.Fprint(w, manifest)
+		writeJSON(w, http.StatusOK, map[string]any{"root": s.ws.Snapshot().Root, "termd": termd})
 	case "/api/sessions":
 		writeJSON(w, http.StatusOK, s.live.Recent())
 	case "/api/projects":
@@ -376,16 +351,23 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		for {
 			select {
 			case m := <-c:
-				w.Write(m)
+				if _, err := w.Write(m); err != nil {
+					return // client gone: drop it from the broadcast set
+				}
 				fl.Flush()
 			case <-r.Context().Done():
 				return
 			}
 		}
 	default:
-		http.NotFound(w, r)
+		if strings.HasSuffix(r.URL.Path, ".webmanifest") { // not in Go's mime table
+			w.Header().Set("content-type", "application/manifest+json")
+		}
+		staticFiles.ServeHTTP(w, r)
 	}
 }
+
+var staticFiles = http.FileServer(http.FS(web.FS))
 
 func Serve(root, home string, port int, termdURL string, agySQL bool) error {
 	var termdToken string

@@ -1,6 +1,6 @@
 // Optional terminal tabs backed by termd (a separate local daemon). Tabs live in the daemon, so closing the panel,
 // switching tabs or reloading never restarts a session.
-(() => {
+fetch("/api/config").then((r) => r.json()).then(({ termd: TD }) => {
   const L = window.Lookout;
   const E = L.esc;
   const T = new Map(); // id -> {tab, term, fit, el, ws}
@@ -25,6 +25,18 @@
   const dockSlot = dock.querySelector(".dock-slot");
   const dockHandle = dock.querySelector(".dock-handle");
 
+  // xterm loads from the CDN only when termd is configured, so a plain dashboard makes no third-party requests.
+  const loadXterm = () => {
+    const css = document.createElement("link");
+    Object.assign(css, { rel: "stylesheet", href: "https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/css/xterm.css", integrity: "sha384-8Xk9wy/gzEDUKrXtrmCFa2bBuK3BpjpDuL/p0SeKQX19Khl/M+lHOgD/CyYf7efP", crossOrigin: "anonymous" });
+    document.head.appendChild(css);
+    const script = (src, integrity) => new Promise((ok, fail) => {
+      const el = Object.assign(document.createElement("script"), { src, integrity, crossOrigin: "anonymous", onload: ok, onerror: fail });
+      document.head.appendChild(el);
+    });
+    return script("https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/lib/xterm.js", "sha384-M169f14mRZOXm3hD/v2Ti0ThIT/RnAQagXA9nlE15yHAtrW19gdePJh/HaTzUOe/")
+      .then(() => script("https://cdn.jsdelivr.net/npm/@xterm/addon-fit@0.10.0/lib/addon-fit.js", "sha384-iF+jqbuti4XlB64clWgFWYEscb+UnSRv3VgVikGYZu+otNFnSHr7y7NcKfBnGizn"));
+  };
   const api = (m, p, b) => fetch(baseURL + p, { method: m, headers: { "X-Token": TD.tok, "Content-Type": "application/json" }, body: b && JSON.stringify(b) })
     .then((r) => {
       if (!r.ok) { const e = new Error("termd " + r.status); e.httpStatus = r.status; throw e; }
@@ -113,7 +125,7 @@
       const delay = Math.min(10000, 2000 * Math.pow(1.5, s.retries || 0));
       setTimeout(() => {
         if (T.get(s.tab.id) !== s) return;
-        api("GET", "/tabs").then((list) => {
+        loadXterm().then(() => api("GET", "/tabs")).then((list) => {
           if (T.get(s.tab.id) !== s) return;
           if (list.some((t) => t.id === s.tab.id)) connect(s);
           else removeLocal(s.tab.id);
@@ -282,12 +294,17 @@
   };
   syncProjectSelect(L.getProjects());
 
-  if (!TD.tok) { setUp(false); return; }
-  api("GET", "/tabs").then((list) => {
+  if (!TD.tok) {
+    // No termd configured: hide the Terminals view entirely, as the server-rendered page did.
+    document.querySelector('#nav-menu [data-v="terms"]')?.parentElement.remove();
+    termsSection?.remove();
+    return;
+  }
+  loadXterm().then(() => api("GET", "/tabs")).then((list) => {
     if (typeof Terminal === "undefined" || typeof FitAddon === "undefined") { setUp(false); return; }
     setUp(true);
     list.forEach(add);
     if (cur) for (const [k, s] of T) s.el.hidden = k !== cur;
     drawBar();
   }).catch(() => setUp(false));
-})();
+});

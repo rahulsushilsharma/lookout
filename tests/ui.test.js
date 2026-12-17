@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const ASSETS_DIR = join(import.meta.dir, "..", "internal", "ui", "assets");
+const ASSETS_DIR = join(import.meta.dir, "..", "web");
 
 function readAsset(name) {
   return readFileSync(join(ASSETS_DIR, name), "utf8");

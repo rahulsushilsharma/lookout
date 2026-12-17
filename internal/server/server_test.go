@@ -14,7 +14,7 @@ import (
 	"time"
 
 	"github.com/rahulsushilsharma/lookout/internal/live"
-	"github.com/rahulsushilsharma/lookout/internal/ui"
+	"github.com/rahulsushilsharma/lookout/web"
 )
 
 func TestServerHostAndOrigin(t *testing.T) {
@@ -68,45 +68,57 @@ func TestIsSafeTermdURL(t *testing.T) {
 	}
 }
 
-func TestPageOfflineAndTermsHidden(t *testing.T) {
+func TestPageAndConfig(t *testing.T) {
 	dir := t.TempDir()
 	s := New(dir, "", "", "", 4321, live.New(live.DefaultConfig(dir, dir)))
 
-	getPage := func() string {
-		req := httptest.NewRequest(http.MethodGet, "/", nil)
+	get := func(path string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodGet, path, nil)
 		req.Host = "127.0.0.1:4321"
 		rec := httptest.NewRecorder()
 		s.ServeHTTP(rec, req)
-		if rec.Code != http.StatusOK {
-			t.Fatalf("GET / = %d", rec.Code)
-		}
-		return rec.Body.String()
+		return rec
 	}
 
-	// Without termd token: no Terminals tab, no term.js, no CDN requests.
-	body := getPage()
-	for _, banned := range []string{`href="#terms"`, "v-terms", "term.js", "cdn.jsdelivr.net"} {
-		if strings.Contains(body, banned) {
-			t.Errorf("unconfigured page unexpectedly contains %q", banned)
+	// The page is static: no inline boot data, no secrets, no CDN requests.
+	page := get("/")
+	if page.Code != http.StatusOK || !strings.Contains(page.Body.String(), `src="/app.js"`) {
+		t.Fatalf("GET / = %d", page.Code)
+	}
+	for _, banned := range []string{"cdn.jsdelivr.net", `id="boot"`, "TD="} {
+		if strings.Contains(page.Body.String(), banned) {
+			t.Errorf("page unexpectedly contains %q", banned)
 		}
 	}
 
-	// With termd token: Terminals tab, view, and term.js are included.
+	config := func() (cfg struct {
+		Root  string            `json:"root"`
+		Termd map[string]string `json:"termd"`
+	}) {
+		rec := get("/api/config")
+		if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &cfg) != nil {
+			t.Fatalf("GET /api/config = %d %s", rec.Code, rec.Body.String())
+		}
+		return cfg
+	}
+
+	// URL without a token is not exposed: the UI treats an empty token as "terminals off".
 	s.termdURL = "http://127.0.0.1:4322"
+	if c := config(); c.Root != dir || c.Termd["tok"] != "" || c.Termd["url"] != "" {
+		t.Errorf("unconfigured config = %+v", c)
+	}
 	s.termdToken = "secret"
-	body = getPage()
-	for _, want := range []string{`href="#terms"`, "v-terms", "term.js"} {
-		if !strings.Contains(body, want) {
-			t.Errorf("configured page missing %q", want)
-		}
+	if c := config(); c.Termd["tok"] != "secret" || c.Termd["url"] != s.termdURL {
+		t.Errorf("configured config = %+v", c)
 	}
 
-	// Static HTML: no CDN requests and no Terminals tab.
-	static := ui.RenderHTML(dir, nil, nil, time.Now(), ui.PageOptions{})
-	for _, banned := range []string{"cdn.jsdelivr.net", `href="#terms"`} {
-		if strings.Contains(static, banned) {
-			t.Errorf("static HTML unexpectedly contains %q", banned)
-		}
+	// Static files keep the Host guard.
+	req := httptest.NewRequest(http.MethodGet, "/app.js", nil)
+	req.Host = "evil.com"
+	rec := httptest.NewRecorder()
+	s.ServeHTTP(rec, req)
+	if rec.Code != http.StatusForbidden {
+		t.Errorf("GET /app.js with bad Host = %d, want 403", rec.Code)
 	}
 }
 
@@ -220,12 +232,8 @@ func TestStaticAssetsAndNotFound(t *testing.T) {
 	dir := t.TempDir()
 	s := New(dir, "", "", "", 4321, live.New(live.DefaultConfig(dir, dir)))
 
-	for path, want := range map[string][]byte{
-		"/live.js":      ui.LiveJS,
-		"/term.js":      ui.TermJS,
-		"/scene.js":     ui.SceneJS,
-		"/three.min.js": ui.ThreeJS,
-	} {
+	for _, path := range []string{"/app.js", "/live.js", "/term.js", "/scene.js", "/three.min.js"} {
+		want, _ := web.FS.ReadFile(path[1:])
 		req := httptest.NewRequest(http.MethodGet, path, nil)
 		req.Host = "127.0.0.1:4321"
 		rec := httptest.NewRecorder()

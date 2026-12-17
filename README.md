@@ -21,17 +21,19 @@ go install github.com/rahulsushilsharma/lookout/cmd/lookout@latest
 
 Or build from source: `CGO_ENABLED=0 go build ./cmd/lookout` (no cgo; add `-tags agysqlite` if you want the optional `-agy-sqlite` flag).
 
-The dashboard CSS (`internal/ui/assets/ui.css`) is generated from `internal/ui/assets/tw.css` with Tailwind CSS and daisyUI, and committed, so `go build` needs no JavaScript tooling. After changing classes in `internal/ui/assets/*.js`, the Go templates or `internal/ui/assets/tw.css`, run `bun install` once, then `bun run css` (or `bun run css:watch` while you work), and commit the new `internal/ui/assets/ui.css`.
+Lint Go code with [golangci-lint](https://golangci-lint.run) v2 (`golangci-lint run`, config in `.golangci.yml`); CI runs it on every push and pull request, and the release workflow runs it before tagging a build.
+
+The frontend lives in `web/` (plain HTML, JS and CSS) and is embedded into the binary; the Go server only serves it plus the JSON API (`/api/*`) and the SSE stream (`/events`). The page boots from `/api/projects` and `/api/config`. The dashboard CSS (`web/ui.css`) is generated from `web/tw.css` with Tailwind CSS and daisyUI, and committed, so `go build` needs no JavaScript tooling. After changing classes in `web/index.html`, `web/*.js` or `web/tw.css`, run `bun install` once, then `bun run css` (or `bun run css:watch` while you work), and commit the new `web/ui.css`.
 
 ## Use
 
 ```sh
 lookout -root ~/projects            # live dashboard on http://127.0.0.1:4321
-lookout -root ~/projects status     # write STATUS.md and a static index.html (0600)
+lookout -root ~/projects status     # write STATUS.md (0600)
 lookout init [project]              # create .lookout/ (never overwrites)
 lookout brief [project] [--full]    # print the project brief (~2k tokens)
 lookout task add "<title>" [@owner] [#label] | start <id> [@owner] | done <id>
-lookout hook start|stop             # for Claude Code hooks; silent without .lookout/
+lookout hook start|stop [-for claude|codex|agy|text]  # agent hooks; silent without .lookout/
 ```
 
 | Flag | Default | |
@@ -42,13 +44,27 @@ lookout hook start|stop             # for Claude Code hooks; silent without .loo
 | `-agy-sqlite` | off (requires `-tags agysqlite`) | also read Antigravity's undocumented internal SQLite DBs at your own risk; covers conversations without a transcript |
 | `-termd` | `http://127.0.0.1:4322` | optional terminal-tab daemon (token is only sent to loopback HTTP or HTTPS URLs) |
 
-If you add `lookout hook start|stop` globally in `~/.claude/settings.json`, set `-root ~/projects` or `$LOOKOUT_ROOT` so untrusted repos outside that folder are ignored.
+If you add `lookout hook start|stop` globally, set `-root ~/projects` or `$LOOKOUT_ROOT` so untrusted repos outside that folder are ignored.
+
+### Agents
+
+`hook start` gives the agent the brief at session start. `hook stop` sends one reminder when the repo has uncommitted work but no task in Doing. Agents without hooks still read the pointer line `lookout init` offers for `CLAUDE.md` and `AGENTS.md`.
+
+| Agent | Install |
+|---|---|
+| Claude Code | `lookout init` prints the `.claude/settings.json` snippet |
+| Codex | merge `integrations/codex-hooks.json` into `~/.codex/hooks.json`, then trust it in `/hooks` |
+| Antigravity | merge `integrations/agy-hooks.json` into `~/.gemini/config/hooks.json` |
+| OpenCode | copy `integrations/opencode/lookout.ts` to `~/.config/opencode/plugins/` |
+| pi | copy `integrations/pi/lookout.ts` to `~/.pi/agent/extensions/` |
+
+Change `~/projects` in the hook files to your projects folder. The OpenCode and pi files are untested.
 
 Projects are grouped by the newest of last file edit and last commit: Active (7 days), Recent (30), Dormant (365), Archive.
 
 ## Privacy
 
-Agent logs hold your prompts and code. The server binds `127.0.0.1` only, validates `Host` and `Origin` headers to localhost, and has no auth: do not put it behind a proxy or expose the port. Static `status` outputs (`STATUS.md`, `index.html`) are written with `0600` permissions.
+Agent logs hold your prompts and code. The server binds `127.0.0.1` only, validates `Host` and `Origin` headers to localhost, and has no auth: do not put it behind a proxy or expose the port. The `status` output (`STATUS.md`) is written with `0600` permissions.
 
 The default UI makes zero external network requests (all icons are inline SVGs). Only when the optional `termd` daemon is configured does the live page load `@xterm/xterm` and `@xterm/addon-fit` from `cdn.jsdelivr.net` with Subresource Integrity (`integrity`) hashes.
 
