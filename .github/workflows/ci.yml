@@ -6,8 +6,15 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  test:
+  go-test:
     strategy:
       fail-fast: false
       matrix:
@@ -18,15 +25,49 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version: "1.22.x"
+      - if: runner.os == 'Linux'
+        name: Check gofmt
+        run: |
+          unformatted="$(gofmt -l .)"
+          if [ -n "$unformatted" ]; then
+            echo "Unformatted Go files:"
+            echo "$unformatted"
+            exit 1
+          fi
       - run: go vet ./...
       - if: runner.os != 'Windows'
-        run: go test -race ./...
+        run: |
+          go test -race -count=1 -coverprofile=coverage.out -covermode=atomic ./... | tee go-test.out
+          {
+            echo "## Go Test Coverage"
+            echo '```'
+            cat go-test.out
+            go tool cover -func=coverage.out | tail -n 1
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          rm -f go-test.out coverage.out
       - if: runner.os == 'Windows'
-        run: go test ./...
+        run: go test -count=1 ./...
       - run: go build ./cmd/lookout
         env:
           CGO_ENABLED: "0"
       - if: runner.os == 'Linux'
         run: |
+          GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build -o lookout-darwin ./cmd/lookout
+          rm -f lookout-darwin
           go vet -tags agysqlite ./...
-          go test -tags agysqlite ./...
+          go test -race -count=1 -tags agysqlite -coverprofile=coverage-agysqlite.out -covermode=atomic ./...
+          rm -f coverage-agysqlite.out
+          CGO_ENABLED=0 go build -tags agysqlite -o lookout-agysqlite ./cmd/lookout
+          rm -f lookout-agysqlite
+
+  ui-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.3"
+      - run: bun install --frozen-lockfile
+      - run: bun test
+      - run: bun run check:assets

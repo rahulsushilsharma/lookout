@@ -10,8 +10,11 @@ import (
 
 func TestCleanRemote(t *testing.T) {
 	cases := map[string]string{
+		"":    "",
+		"   ": "",
 		"https://user:ghp_secret@github.com/a/b.git": "a/b",
 		"https://user:secret@gitlab.com/a/b.git":     "https://gitlab.com/a/b",
+		"ssh://user:pass@gitlab.com:22/a/b.git":      "ssh://gitlab.com:22/a/b",
 		"user:secret@gitlab.com:a/b.git":             "user@gitlab.com:a/b",
 		"git@gitlab.com:a/b.git":                     "git@gitlab.com:a/b",
 		"git@github.com:a/b.git":                     "a/b",
@@ -62,5 +65,75 @@ func TestInspectGitAndBriefSummary(t *testing.T) {
 	sum := BriefSummary(dir)
 	if !strings.Contains(sum, "## Git\nbranch: ") || !strings.Contains(sum, "(2 uncommitted)") || !strings.Contains(sum, "initial") {
 		t.Fatalf("BriefSummary unexpected:\n%s", sum)
+	}
+}
+
+func TestChangedFilesEdgeCases(t *testing.T) {
+	if got := ChangedFiles(t.TempDir()); got != nil {
+		t.Fatalf("non-git ChangedFiles = %v, want nil", got)
+	}
+
+	dir := t.TempDir()
+	sh(dir, "git", "init", "-q")
+	sh(dir, "git", "config", "user.email", "test@example.com")
+	sh(dir, "git", "config", "user.name", "Tester")
+
+	_ = os.WriteFile(filepath.Join(dir, "old.txt"), []byte("v1\n"), 0o644)
+	sh(dir, "git", "add", "old.txt")
+	sh(dir, "git", "commit", "-q", "-m", "init")
+	if got := ChangedFiles(dir); got != nil {
+		t.Fatalf("clean repo ChangedFiles = %v, want nil", got)
+	}
+
+	sh(dir, "git", "mv", "old.txt", "new.txt")
+	_ = os.WriteFile(filepath.Join(dir, "with space.txt"), []byte("s\n"), 0o644)
+	got := ChangedFiles(dir)
+	want := []string{"new.txt", "with space.txt"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("ChangedFiles = %v, want %v", got, want)
+	}
+}
+
+func TestInspectGitExtrasAndUpstream(t *testing.T) {
+	bare := t.TempDir()
+	sh(bare, "git", "init", "--bare", "-q")
+
+	dir := t.TempDir()
+	sh(dir, "git", "init", "-q")
+	sh(dir, "git", "config", "user.email", "test@example.com")
+	sh(dir, "git", "config", "user.name", "Tester")
+
+	_ = os.WriteFile(filepath.Join(dir, "main.go"), []byte("// TODO: one\n// FIXME: two\n// shortcut: three\n"), 0o644)
+	sh(dir, "git", "add", "main.go")
+	sh(dir, "git", "commit", "-q", "-m", "init")
+
+	sh(dir, "git", "remote", "add", "origin", bare)
+	gsNoUp := InspectGit(dir, true)
+	if gsNoUp.Ahead != "?" || gsNoUp.Shortcuts != 3 || gsNoUp.Remote != bare {
+		t.Fatalf("without upstream: %+v", gsNoUp)
+	}
+
+	gsFast := InspectGit(dir, false)
+	if gsFast.Remote != "" || gsFast.Shortcuts != 0 {
+		t.Fatalf("includeExtras=false populated extras: %+v", gsFast)
+	}
+
+	branch := gsNoUp.Branch
+	sh(dir, "git", "push", "-q", "-u", "origin", branch)
+	_ = os.WriteFile(filepath.Join(dir, "main.go"), []byte("package main\n"), 0o644)
+	sh(dir, "git", "commit", "-q", "-am", "second")
+
+	gsAhead := InspectGit(dir, true)
+	if gsAhead.Ahead != "1" {
+		t.Fatalf("Ahead = %q, want 1", gsAhead.Ahead)
+	}
+	if sum := BriefSummary(dir); !strings.Contains(sum, "(1 unpushed)") {
+		t.Fatalf("BriefSummary missing unpushed:\n%s", sum)
+	}
+
+	// Detached HEAD
+	sh(dir, "git", "checkout", "-q", "--detach", "HEAD")
+	if sum := BriefSummary(dir); !strings.Contains(sum, "## Git\nbranch: detached (clean)") {
+		t.Fatalf("detached BriefSummary:\n%s", sum)
 	}
 }

@@ -5,6 +5,7 @@ package main
 import (
 	"flag"
 	"fmt"
+	"io"
 	"log"
 	"os"
 	"path/filepath"
@@ -24,18 +25,22 @@ func defaultRoot() string {
 	return os.Getenv("DASH_ROOT")
 }
 
-func main() {
-	root := flag.String("root", defaultRoot(), "folder whose subfolders are projects (default: $LOOKOUT_ROOT, else current dir)")
-	port := flag.Int("port", 4321, "port for serve (always binds 127.0.0.1)")
-	out := flag.String("out", ".", "folder that status writes STATUS.md and index.html into")
+func run(args []string, in io.Reader, out, errOut io.Writer) int {
+	fs := flag.NewFlagSet("lookout", flag.ContinueOnError)
+	fs.SetOutput(errOut)
+	root := fs.String("root", defaultRoot(), "folder whose subfolders are projects (default: $LOOKOUT_ROOT, else current dir)")
+	port := fs.Int("port", 4321, "port for serve (always binds 127.0.0.1)")
+	outDir := fs.String("out", ".", "folder that status writes STATUS.md and index.html into")
 	var agySQL bool
-	live.RegisterAgySQLFlag(&agySQL)
-	termd := flag.String("termd", "http://127.0.0.1:4322", "termd URL for optional terminal tabs")
-	flag.Usage = func() {
-		fmt.Fprintln(os.Stderr, "usage: lookout [flags] [serve|status]\n\n  serve   live dashboard on http://127.0.0.1:PORT (default)\n  status  write STATUS.md and a static index.html\n  init [project]           create .lookout/ (never overwrites)\n  brief [project] [--full] print the project brief (~2k tokens)\n  task add \"<title>\" [@owner] [#label] | start <id> [@owner] | done <id>\n  hook start|stop          for Claude Code hooks; silent without .lookout/\n\nflags:")
-		flag.PrintDefaults()
+	live.RegisterAgySQLFlag(fs, &agySQL)
+	termd := fs.String("termd", "http://127.0.0.1:4322", "termd URL for optional terminal tabs")
+	fs.Usage = func() {
+		fmt.Fprintln(errOut, "usage: lookout [flags] [serve|status]\n\n  serve   live dashboard on http://127.0.0.1:PORT (default)\n  status  write STATUS.md and a static index.html\n  init [project]           create .lookout/ (never overwrites)\n  brief [project] [--full] print the project brief (~2k tokens)\n  task add \"<title>\" [@owner] [#label] | start <id> [@owner] | done <id>\n  hook start|stop          for Claude Code hooks; silent without .lookout/\n\nflags:")
+		fs.PrintDefaults()
 	}
-	flag.Parse()
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
 	var trustedRoot string
 	if *root != "" {
 		if tr, err := filepath.Abs(*root); err == nil {
@@ -46,19 +51,31 @@ func main() {
 	}
 	abs, err := filepath.Abs(*root)
 	if err != nil {
-		log.Fatal(err)
+		fmt.Fprintln(errOut, "lookout:", err)
+		return 1
 	}
 	home, _ := os.UserHomeDir()
 
-	switch flag.Arg(0) {
+	switch fs.Arg(0) {
 	case "", "serve":
-		log.Fatal(server.Serve(abs, home, *port, *termd, agySQL))
+		if err := server.Serve(abs, home, *port, *termd, agySQL); err != nil {
+			fmt.Fprintln(errOut, "lookout:", err)
+			return 1
+		}
+		return 0
 	case "status":
 		now := time.Now()
 		ps, loose := project.ScanRoot(abs, now)
-		must(os.WriteFile(filepath.Join(*out, "STATUS.md"), []byte(ui.RenderMarkdown(ps, loose, now)), 0o600))
-		must(os.WriteFile(filepath.Join(*out, "index.html"), []byte(ui.RenderHTML(abs, ps, loose, now, ui.PageOptions{})), 0o600))
-		fmt.Printf("%d projects -> %s\n", len(ps), filepath.Join(*out, "index.html"))
+		if err := os.WriteFile(filepath.Join(*outDir, "STATUS.md"), []byte(ui.RenderMarkdown(ps, loose, now)), 0o600); err != nil {
+			fmt.Fprintln(errOut, "lookout:", err)
+			return 1
+		}
+		if err := os.WriteFile(filepath.Join(*outDir, "index.html"), []byte(ui.RenderHTML(abs, ps, loose, now, ui.PageOptions{})), 0o600); err != nil {
+			fmt.Fprintln(errOut, "lookout:", err)
+			return 1
+		}
+		fmt.Fprintf(out, "%d projects -> %s\n", len(ps), filepath.Join(*outDir, "index.html"))
+		return 0
 	case "init", "brief", "task", "hook":
 		cwd, _ := os.Getwd()
 		env := cli.Env{
@@ -68,21 +85,21 @@ func main() {
 			User:        os.Getenv("USER"),
 			Agent:       os.Getenv("LOOKOUT_AGENT"),
 			Now:         time.Now,
-			In:          os.Stdin,
-			Out:         os.Stdout,
+			In:          in,
+			Out:         out,
 		}
-		if err := cli.Run(env, flag.Arg(0), flag.Args()[1:]); err != nil {
-			fmt.Fprintln(os.Stderr, "lookout:", err)
-			os.Exit(1)
+		if err := cli.Run(env, fs.Arg(0), fs.Args()[1:]); err != nil {
+			fmt.Fprintln(errOut, "lookout:", err)
+			return 1
 		}
+		return 0
 	default:
-		flag.Usage()
-		os.Exit(2)
+		fs.Usage()
+		return 2
 	}
 }
 
-func must(err error) {
-	if err != nil {
-		log.Fatal(err)
-	}
+func main() {
+	log.SetFlags(log.LstdFlags)
+	os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 }

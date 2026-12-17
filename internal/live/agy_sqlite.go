@@ -21,8 +21,8 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-func RegisterAgySQLFlag(dst *bool) {
-	flag.BoolVar(dst, "agy-sqlite", false, "also read Antigravity's internal SQLite DBs (off: read only its JSONL transcripts)")
+func RegisterAgySQLFlag(fs *flag.FlagSet, dst *bool) {
+	fs.BoolVar(dst, "agy-sqlite", false, "also read Antigravity's internal SQLite DBs (off: read only its JSONL transcripts)")
 }
 
 type field struct {

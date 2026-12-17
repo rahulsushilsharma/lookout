@@ -4,7 +4,9 @@
   "scripts": {
     "css": "tailwindcss -i internal/ui/assets/tw.css -o internal/ui/assets/ui.css --minify",
     "three": "bun build internal/ui/assets/three-entry.js --minify --format esm --outfile internal/ui/assets/three.min.js",
-    "css:watch": "tailwindcss -i internal/ui/assets/tw.css -o internal/ui/assets/ui.css --watch"
+    "css:watch": "tailwindcss -i internal/ui/assets/tw.css -o internal/ui/assets/ui.css --watch",
+    "test": "bun test",
+    "check:assets": "bun run css && bun run three && git diff --exit-code internal/ui/assets/ui.css internal/ui/assets/three.min.js"
   },
   "devDependencies": {
     "@tailwindcss/cli": "^4.3.5",

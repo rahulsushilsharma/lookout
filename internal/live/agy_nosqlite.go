@@ -2,6 +2,8 @@
 
 package live
 
-func RegisterAgySQLFlag(*bool) {}
+import "flag"
+
+func RegisterAgySQLFlag(*flag.FlagSet, *bool) {}
 
 func newAgySQLiteSource(Config) sessionSource { return nil }

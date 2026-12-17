@@ -1,9 +1,12 @@
 package live
 
 import (
+	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -161,5 +164,157 @@ func TestPollPublishesRecent(t *testing.T) {
 	rec[0].Actions[0].A = "mutated"
 	if l.Recent()[0].Actions[0].A == "mutated" {
 		t.Fatal("Recent() did not deep-copy Actions")
+	}
+}
+
+func TestFileTailerIncrementalAndTruncation(t *testing.T) {
+	now := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
+	ft := fileTailer{files: map[string]*tail{}, now: func() time.Time { return now }}
+	f := filepath.Join(t.TempDir(), "s.jsonl")
+
+	if got := ft.readNew(f); got != nil {
+		t.Fatalf("missing file readNew = %v, want nil", got)
+	}
+
+	// Write 1 complete line + 1 partial line (no trailing newline).
+	if err := os.WriteFile(f, []byte("line1\npart"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := ft.readNew(f); len(got) != 1 || got[0] != "line1" {
+		t.Fatalf("first readNew = %v, want [line1]", got)
+	}
+
+	// Append rest of line2 + newline.
+	fh, err := os.OpenFile(f, os.O_APPEND|os.O_WRONLY, 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = fh.WriteString("2\n")
+	fh.Close()
+	if got := ft.readNew(f); len(got) != 1 || got[0] != "part2" {
+		t.Fatalf("second readNew = %v, want [part2]", got)
+	}
+
+	// No new bytes -> nil.
+	if got := ft.readNew(f); got != nil {
+		t.Fatalf("unchanged readNew = %v, want nil", got)
+	}
+
+	// Truncate and write shorter content -> resets offset and reads line3.
+	if err := os.WriteFile(f, []byte("l3\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := ft.readNew(f); len(got) != 1 || got[0] != "l3" {
+		t.Fatalf("truncated readNew = %v, want [l3]", got)
+	}
+
+	// File >24h old on first sight starts at EOF; only newly appended lines are returned.
+	oldFile := filepath.Join(t.TempDir(), "old.jsonl")
+	_ = os.WriteFile(oldFile, []byte("old1\nold2\n"), 0o600)
+	oldTS := now.Add(-48 * time.Hour)
+	_ = os.Chtimes(oldFile, oldTS, oldTS)
+	if got := ft.readNew(oldFile); got != nil {
+		t.Fatalf("old file first sight = %v, want nil", got)
+	}
+	fh2, _ := os.OpenFile(oldFile, os.O_APPEND|os.O_WRONLY, 0o600)
+	_, _ = fh2.WriteString("fresh\n")
+	fh2.Close()
+	if got := ft.readNew(oldFile); len(got) != 1 || got[0] != "fresh" {
+		t.Fatalf("old file append = %v, want [fresh]", got)
+	}
+}
+
+func TestClaudeLineEdgeCasesAndCaps(t *testing.T) {
+	now := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
+	l, _, _ := newTestLive(t, "/p", now)
+	s := l.sess("claude", "c1")
+	b := &pollBatch{changed: map[string]bool{}, dirtyProjects: map[string]bool{}}
+
+	// Array user content sets Prompt; meta/tag/toolUseResult lines do not overwrite it.
+	l.claudeLine(b, s, `{"type":"user","timestamp":"2026-12-08T11:00:00Z","cwd":"/p/app","message":{"content":[{"type":"text","text":"arr prompt"}]}}`)
+	l.claudeLine(b, s, `{"type":"user","timestamp":"2026-12-08T11:00:01Z","isMeta":true,"message":{"content":"meta"}}`)
+	l.claudeLine(b, s, `{"type":"user","timestamp":"2026-12-08T11:00:02Z","message":{"content":"<command-name>x</command-name>"}}`)
+	l.claudeLine(b, s, `{"type":"user","timestamp":"2026-12-08T11:00:03Z","toolUseResult":{"ok":true},"message":{"content":"tool res"}}`)
+	if s.Prompt != "arr prompt" {
+		t.Fatalf("Prompt = %q, want arr prompt", s.Prompt)
+	}
+
+	// Synthetic model ignored; >15 actions capped at 15; >10 edited files capped at 10 with MRU order.
+	l.claudeLine(b, s, `{"type":"assistant","timestamp":"2026-12-08T11:00:04Z","message":{"id":"m0","model":"<synthetic>","content":[]}}`)
+	if s.Model != "" {
+		t.Fatalf("synthetic model recorded: %q", s.Model)
+	}
+	for i := 1; i <= 18; i++ {
+		line := fmt.Sprintf(`{"type":"assistant","timestamp":"2026-12-08T11:00:%02dZ","message":{"id":"m%d","model":"claude-sonnet","content":[{"type":"tool_use","name":"Edit","input":{"file_path":"/p/app/f%d.go"}}]}}`, i, i, i)
+		l.claudeLine(b, s, line)
+	}
+	if len(s.Actions) != maxActions {
+		t.Fatalf("len(Actions) = %d, want %d", len(s.Actions), maxActions)
+	}
+	if s.Actions[len(s.Actions)-1].A != "Edit: /p/app/f18.go" {
+		t.Fatalf("last action = %+v", s.Actions[len(s.Actions)-1])
+	}
+	if len(s.Files) != 10 || s.Files[0] != "app/f18.go" {
+		t.Fatalf("Files = %v", s.Files)
+	}
+
+	if got := toolText("Bash", map[string]any{"command": "go test ./..."}); got != "Bash: go test ./..." {
+		t.Fatalf("toolText = %q", got)
+	}
+	if got := toolText("Custom", map[string]any{}); got != "Custom: " {
+		t.Fatalf("toolText empty = %q", got)
+	}
+}
+
+func TestAgyArgsAndWriteTools(t *testing.T) {
+	if got := agyArgs("plan_tool", map[string]any{"plan": "step 1"}); got != "plan_tool: step 1" {
+		t.Fatalf("agyArgs plan = %q", got)
+	}
+	gotAllDone := agyArgs("update_steps", map[string]any{
+		"steps": []any{
+			map[string]any{"title": "one", "status": "done"},
+			map[string]any{"title": "two", "status": "done"},
+		},
+	})
+	if gotAllDone != "update_steps: two" {
+		t.Fatalf("agyArgs all done = %q", gotAllDone)
+	}
+
+	now := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
+	l, _, _ := newTestLive(t, "/p", now)
+	s := l.sess("agy", "a1")
+	l.agyTool(s, now.UnixMilli(), "write_file", map[string]any{"TargetFile": "/p/app/w.go"})
+	l.agyTool(s, now.UnixMilli(), "replace_file_content", map[string]any{"AbsolutePath": "/p/app/r.go"})
+	if len(s.Files) != 2 || s.Files[0] != "app/r.go" || s.Files[1] != "app/w.go" {
+		t.Fatalf("agyTool files = %v", s.Files)
+	}
+}
+
+func TestWatchNilWithoutSQLiteAndConcurrentPollRecent(t *testing.T) {
+	now := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
+	l, claudeDir, _ := newTestLive(t, "/p", now)
+	if ch := l.Watch(context.Background()); ch != nil {
+		t.Fatalf("expected nil Watch channel when AgySQL=false")
+	}
+
+	projDir := filepath.Join(claudeDir, "proj")
+	_ = os.MkdirAll(projDir, 0o755)
+	_ = os.WriteFile(filepath.Join(projDir, "s1.jsonl"), []byte(`{"type":"assistant","timestamp":"2026-12-08T11:55:00Z","cwd":"/p/app","message":{"id":"m1","content":[{"type":"text","text":"ok"}]}}`+"\n"), 0o600)
+
+	var wg sync.WaitGroup
+	for i := 0; i < 8; i++ {
+		wg.Add(2)
+		go func() {
+			defer wg.Done()
+			l.Poll()
+		}()
+		go func() {
+			defer wg.Done()
+			_ = l.Recent()
+		}()
+	}
+	wg.Wait()
+	if rec := l.Recent(); len(rec) != 1 || rec[0].ID != "s1" {
+		t.Fatalf("concurrent Recent = %+v", rec)
 	}
 }
