@@ -1,6 +1,7 @@
 // Task rows, board cards and the owner menu, shared by Board, All tasks and Overview.
 import { useState } from "preact/hooks";
 import { act } from "./api";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./components/ui/dropdown-menu";
 import { openProject } from "./router";
 import { knownOwners } from "./store";
 import type { FlatTask } from "./types";
@@ -11,19 +12,16 @@ export const taskReopen = (t: FlatTask, msg = `Reopened T${t.id}`) => act("/api/
 export const taskStart = (t: FlatTask, owner: string) => act("/api/tasks/start", { project: t.project, id: t.id, owner }, `Started T${t.id}${owner ? " @" + owner : ""}`);
 
 export function StartMenu({ t }: { t: FlatTask }) {
-  const [open, setOpen] = useState(false);
   return (
-    <span class="relative" onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
-      <button class="btn btn-sm" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>Start</button>
-      {open && (
-        <div role="menu" class="panel absolute right-0 z-20 mt-1 flex w-40 flex-col p-1 shadow-lg" onMouseLeave={() => setOpen(false)}>
-          {knownOwners.value.map((o) => (
-            <button role="menuitem" class="flex items-center gap-2 rounded px-2 py-1.5 text-left hover:bg-hover" onClick={() => { setOpen(false); taskStart(t, o); }}><Avatar agent={o} size={16} />@{o}</button>
-          ))}
-          <button role="menuitem" class="rounded px-2 py-1.5 text-left text-muted hover:bg-hover" onClick={() => { setOpen(false); taskStart(t, ""); }}>No owner</button>
-        </div>
-      )}
-    </span>
+    <DropdownMenu>
+      <DropdownMenuTrigger className="btn btn-sm">Start</DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-40">
+        {knownOwners.value.map((o) => (
+          <DropdownMenuItem onSelect={() => taskStart(t, o)}><Avatar agent={o} size={16} />@{o}</DropdownMenuItem>
+        ))}
+        <DropdownMenuItem className="text-muted" onSelect={() => taskStart(t, "")}>No owner</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -55,7 +53,7 @@ export function TaskRow({ t, showProject }: { t: FlatTask; showProject?: boolean
       {showProject && <button class="chip hover:bg-hover" onClick={() => openProject(t.project, "tasks")}>{t.project}</button>}
       {t.date && <span class="mono text-[11px] text-muted">{t.date}</span>}
       <Avatar agent={t.owner} size={20} />
-      <span class="opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100"><TaskActions t={t} /></span>
+      <span class="opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100 lg:has-[[data-state=open]]:opacity-100"><TaskActions t={t} /></span>
     </div>
   );
 }
@@ -73,7 +71,7 @@ export function TaskCard({ t, showProject, live }: { t: FlatTask; showProject?: 
         {t.stale && <Chip tone="bad">stale</Chip>}
         <Labels t={t} />
         {t.date && <span class="mono text-[11px] text-muted">{t.date}</span>}
-        <span class="ml-auto opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100"><TaskActions t={t} /></span>
+        <span class="ml-auto opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100 lg:has-[[data-state=open]]:opacity-100"><TaskActions t={t} /></span>
       </div>
       {live && <div class="mono mt-2 truncate rounded bg-accent px-2 py-1 text-[11.5px] text-white" title={live}>@{t.owner} · {live}</div>}
     </div>

@@ -3,7 +3,7 @@ import { render } from "preact";
 import { loadProjects } from "./api";
 import { connectLive } from "./live";
 import { go, route } from "./router";
-import { Sidebar, Spotlight, Toasts, TopBar, applyTheme, currentTheme, toggleNav } from "./shell";
+import { Sidebar, Spotlight, Toasts, TopBar, applyTheme, currentTheme, focusNavFilter, toggleNav } from "./shell";
 import { cmdkOpen, isLive, navCollapsed, navOpenMobile } from "./store";
 import { dockHeight, dockHidden, initTerm, setDockHeight, setTermTheme, termDocked, termTabs, toggleDock } from "./term";
 import { ProjectView } from "./views/project";
@@ -73,8 +73,7 @@ addEventListener("keydown", (e: KeyboardEvent) => {
   if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key === "/") {
     e.preventDefault();
-    if (matchMedia("(min-width: 1024px)").matches) { if (navCollapsed.value) toggleNav(); } else navOpenMobile.value = true;
-    setTimeout(() => (document.getElementById("nav-q") as HTMLInputElement | null)?.focus());
+    focusNavFilter();
     return;
   }
   const views = { "1": "needs", "2": "projects", "3": "tasks", "4": "agents", "5": "terms", "6": "scene" } as const;

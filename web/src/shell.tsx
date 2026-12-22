@@ -1,10 +1,13 @@
 // App chrome: top bar, icon rail + Work panel, toasts, Spotlight (⌘K).
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { signal } from "@preact/signals";
+import { useEffect, useMemo, useState } from "preact/hooks";
 import { api, toasts, toast } from "./api";
 import { buildNeeds } from "./needs";
 import { go, href, openProject, route, type Route } from "./router";
 import { allTasks, cmdkOpen, connected, isLive, navCollapsed, navOpenMobile, now, projects, recentSessions, sessions, workingByProject } from "./store";
 import { termConfigured, termTabs } from "./term";
+import { Command, CommandDialog, CommandEmpty, CommandInput, CommandItem, CommandList } from "./components/ui/command";
+import { Sheet, SheetContent, SheetTitle } from "./components/ui/sheet";
 import { Dot, IC, Icon, ProjIcon } from "./ui";
 import { sessState } from "./util";
 
@@ -19,8 +22,24 @@ export const currentTheme = (): "light" | "dark" => {
   return matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 };
 
+const mq = matchMedia("(min-width: 1024px)");
+const desktop = signal(mq.matches);
+mq.addEventListener("change", (e) => (desktop.value = e.matches));
+let focusFilter = false;
+
+// "/" shortcut: show the nav and focus its project filter.
+export function focusNavFilter() {
+  if (desktop.value) {
+    if (navCollapsed.value) toggleNav();
+    setTimeout(() => document.getElementById("nav-q")?.focus());
+  } else {
+    focusFilter = true;
+    navOpenMobile.value = true;
+  }
+}
+
 export function toggleNav() {
-  if (matchMedia("(min-width: 1024px)").matches) {
+  if (desktop.value) {
     navCollapsed.value = !navCollapsed.value;
     localStorage.setItem("lookout-st-col", navCollapsed.value ? "1" : "0");
   } else navOpenMobile.value = !navOpenMobile.value;
@@ -78,10 +97,8 @@ export function Sidebar() {
   const [q, setQ] = useState("");
   const shown = ps.filter((p) => p.bucket !== "Archive" || p.name === (r.view === "project" ? r.name : "")).filter((p) => !q || p.name.toLowerCase().includes(q.toLowerCase()));
   const railActive = (v: string) => (v === "needs" ? !["agents", "terms", "scene"].includes(r.view) : r.view === v);
-  return (
+  const body = (
     <>
-      {navOpenMobile.value && <div class="fixed inset-0 z-30 bg-black/30 lg:hidden" onClick={() => (navOpenMobile.value = false)} />}
-      <nav aria-label="Main" class={"z-40 flex shrink-0 max-lg:fixed max-lg:inset-y-0 max-lg:left-0 max-lg:bg-shell max-lg:shadow-xl " + (navOpenMobile.value ? "" : "max-lg:hidden ") + (navCollapsed.value ? "lg:hidden" : "")}>
         <div class="flex w-14 flex-col items-center gap-1 py-2">
           {RAIL.filter((i) => (!i.live || isLive) && (!i.term || termConfigured.value)).map((i) => (
             <a href={"#" + i.view} aria-current={railActive(i.view) ? "page" : undefined} class={"flex w-12 flex-col items-center gap-0.5 rounded-md py-1.5 text-[10px] " + (railActive(i.view) ? "bg-panel text-ink shadow-[0_0_0_1px_var(--color-line)]" : "text-muted hover:bg-hover")}>
@@ -120,8 +137,23 @@ export function Sidebar() {
             );
           })}
         </div>
-      </nav>
     </>
+  );
+  // Desktop: inline column. Mobile: a Sheet, so it traps focus and closes on Escape.
+  if (desktop.value) return navCollapsed.value ? null : <nav aria-label="Main" class="flex shrink-0">{body}</nav>;
+  return (
+    <Sheet open={navOpenMobile.value} onOpenChange={(v) => (navOpenMobile.value = v)}>
+      <SheetContent onOpenAutoFocus={(e) => {
+        // Radix would focus the filter input, which pops the phone keyboard. Focus the current page link unless "/" asked for the filter.
+        e.preventDefault();
+        const el = document.querySelector<HTMLElement>(focusFilter ? "#nav-q" : 'nav a[aria-current="page"]') ?? (e.currentTarget as HTMLElement);
+        focusFilter = false;
+        el.focus();
+      }}>
+        <SheetTitle className="sr-only">Navigation</SheetTitle>
+        <nav aria-label="Main" class="flex">{body}</nav>
+      </SheetContent>
+    </Sheet>
   );
 }
 
@@ -138,9 +170,7 @@ export function Toasts() {
 interface CmdItem { label: string; hint: string; act: () => void }
 export function Spotlight() {
   const [q, setQ] = useState("");
-  const [idx, setIdx] = useState(0);
-  const inp = useRef<HTMLInputElement>(null);
-  useEffect(() => { if (cmdkOpen.value) { setQ(""); setIdx(0); setTimeout(() => inp.current?.focus()); } }, [cmdkOpen.value]);
+  useEffect(() => { if (cmdkOpen.value) setQ(""); }, [cmdkOpen.value]);
   if (!cmdkOpen.value) return null;
   const close = () => (cmdkOpen.value = false);
   const ql = q.trim().toLowerCase();
@@ -157,28 +187,20 @@ export function Spotlight() {
     ...projects.value.map((p) => ({ label: p.name, hint: p.bucket, act: () => openProject(p.name) })),
     ...(ql ? allTasks.value.filter((t) => t.status !== "done").map((t) => ({ label: `T${t.id} ${t.title}`, hint: t.project, act: () => openProject(t.project, "tasks") })) : []),
   ].filter((i) => !ql || (i.label + " " + i.hint).toLowerCase().includes(ql)).slice(0, 30);
-  const i0 = Math.min(idx, Math.max(0, items.length - 1));
-  const onKey = (e: KeyboardEvent) => {
-    if (e.key === "Escape") { e.preventDefault(); close(); }
-    else if (e.key === "ArrowDown") { e.preventDefault(); setIdx(Math.min(items.length - 1, i0 + 1)); }
-    else if (e.key === "ArrowUp") { e.preventDefault(); setIdx(Math.max(0, i0 - 1)); }
-    else if (e.key === "Enter" && items[i0]) { e.preventDefault(); close(); items[i0].act(); }
-  };
   return (
-    <div class="fixed inset-0 z-50 flex items-start justify-center bg-black/25 pt-[12vh]" onClick={(e) => e.target === e.currentTarget && close()}>
-      <div role="dialog" aria-modal="true" aria-label="Search" class="panel w-[560px] max-w-[92vw] overflow-hidden shadow-2xl">
-        <div class="flex items-center gap-2 border-b border-line px-3"><Icon d={IC.search} class="text-muted" />
-          <input ref={inp} class="h-11 flex-1 bg-transparent outline-none" placeholder="Jump to a project, task or view" value={q} onInput={(e) => { setQ(e.currentTarget.value); setIdx(0); }} onKeyDown={onKey} aria-label="Search" />
-        </div>
-        <ul class="max-h-[50vh] overflow-y-auto p-1" role="listbox">
+    <CommandDialog title="Search" open onOpenChange={(v) => (cmdkOpen.value = v)}>
+      {/* We filter ourselves: task rows only appear once there is a query. */}
+      <Command shouldFilter={false}>
+        <CommandInput placeholder="Jump to a project, task or view" value={q} onValueChange={setQ} aria-label="Search" />
+        <CommandList>
           {items.map((it, i) => (
-            <li role="option" aria-selected={i === i0} class={"flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-2 " + (i === i0 ? "bg-accent-soft" : "")} onMouseEnter={() => setIdx(i)} onClick={() => { close(); it.act(); }}>
+            <CommandItem key={i + it.label} value={i + " " + it.label} onSelect={() => { close(); it.act(); }}>
               <span class="flex-1 truncate">{it.label}</span><span class="text-[12px] text-muted">{it.hint}</span>
-            </li>
+            </CommandItem>
           ))}
-          {!items.length && <li class="px-3 py-6 text-center text-muted">No match</li>}
-        </ul>
-      </div>
-    </div>
+          <CommandEmpty>No match</CommandEmpty>
+        </CommandList>
+      </Command>
+    </CommandDialog>
   );
 }

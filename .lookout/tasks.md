@@ -29,3 +29,5 @@
 - [x] T17 Add golangci-lint to CI and local workflow @claude 2026-12-17
 - [x] T18 Migrate UI to Preact+TSX and build Plane v2 design @claude 2026-12-17
 - [x] T19 Close v2 design gaps: Needs detail, Agents table, Board cards, Overview aside, fonts @claude 2026-12-17
+- [x] T25 Trial shadcn DropdownMenu for StartMenu on preact/compat @claude #ui 2026-12-18
+- [x] T26 Move Spotlight to shadcn Command dialog and mobile nav to Sheet @claude #ui 2026-12-18

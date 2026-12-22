@@ -50,3 +50,7 @@
 2026-12-17 18:08 @claude T18 done: Migrate UI to Preact+TSX and build Plane v2 design
 2026-12-17 19:05 @claude T19 started: Close v2 design gaps: Needs detail, Agents table, Board cards, Overview aside, fonts
 2026-12-17 19:05 @claude T19 done: Close v2 design gaps: Needs detail, Agents table, Board cards, Overview aside, fonts
+2026-12-18 16:00 @claude T25 started: Trial shadcn DropdownMenu for StartMenu on preact/compat
+2026-12-18 16:03 @claude T25 done: Trial shadcn DropdownMenu for StartMenu on preact/compat
+2026-12-18 16:14 @claude T26 started: Move Spotlight to shadcn Command dialog and mobile nav to Sheet
+2026-12-18 16:17 @claude T26 done: Move Spotlight to shadcn Command dialog and mobile nav to Sheet
