@@ -45,6 +45,15 @@ export const workingByProject = computed(() => {
   return m;
 });
 
+// Projects whose agent went quiet but has not ended, and none is working.
+export const waitingByProject = computed(() => {
+  const m = new Map<string, Session[]>();
+  for (const s of recentSessions.value) {
+    if (sessState(s, now.value) === "idle" && !workingByProject.value.has(s.project)) m.set(s.project, [...(m.get(s.project) || []), s]);
+  }
+  return m;
+});
+
 export function flatTasks(ps: Project[]): FlatTask[] {
   const out: FlatTask[] = [];
   for (const p of ps) {

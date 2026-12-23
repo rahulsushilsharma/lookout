@@ -12,6 +12,8 @@ interface Live { tab: TermTab; term: any; fit: any; el: HTMLDivElement; ws: WebS
 
 export const termConfigured = signal(false); // a termd token is set
 export const termUp = signal(false); // termd answered and xterm loaded
+export const termBusy = signal(false); // connecting to termd
+export const termURL = signal("");
 export const termTabs = signal<TermTab[]>([]);
 export const termCur = signal<string | null>(null);
 export const termDocked = signal(typeof localStorage !== "undefined" && localStorage.getItem("lookout-term-dock") === "1");
@@ -27,8 +29,9 @@ let TD = { url: "", tok: "" };
 let baseURL = "";
 let themeName: "light" | "dark" = "light";
 
+export const xtermLoaded = () => typeof Terminal !== "undefined" && typeof FitAddon !== "undefined";
 const loadXterm = () => {
-  if (typeof Terminal !== "undefined") return Promise.resolve();
+  if (xtermLoaded()) return Promise.resolve();
   const css = document.createElement("link");
   Object.assign(css, { rel: "stylesheet", href: "https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/css/xterm.css", integrity: "sha384-8Xk9wy/gzEDUKrXtrmCFa2bBuK3BpjpDuL/p0SeKQX19Khl/M+lHOgD/CyYf7efP", crossOrigin: "anonymous" });
   document.head.appendChild(css);
@@ -121,7 +124,7 @@ export async function closeTab(id: string) {
 
 export async function launch(project: string, kind: string) {
   if (!project) return;
-  if (typeof Terminal === "undefined" || typeof FitAddon === "undefined") { toast("Terminal library unavailable", "err"); return; }
+  if (!xtermLoaded()) { toast("Terminal library unavailable", "err"); return; }
   try {
     const tab = await tapi("POST", "/tabs", { project, kind });
     const s = add(tab);
@@ -162,14 +165,20 @@ export async function initTerm() {
   try { ({ termd: TD } = await (await fetch("/api/config")).json()); } catch { return; }
   if (!TD?.tok) return; // no termd: the Terminals view stays hidden and no CDN request is made
   termConfigured.value = true;
-  baseURL = TD.url.replace(/\/+$/, "");
+  termURL.value = baseURL = TD.url.replace(/\/+$/, "");
   addEventListener("resize", () => { dockHeight.value = clampH(dockHeight.value); refit(); });
+  await connectTermd();
+}
+
+// Also the "Try again" button, so tabs already on screen are kept.
+export async function connectTermd() {
+  termBusy.value = true;
   try {
     await loadXterm();
     const list: TermTab[] = await tapi("GET", "/tabs");
-    if (typeof Terminal === "undefined" || typeof FitAddon === "undefined") return;
+    if (!xtermLoaded()) return;
     termUp.value = true;
-    list.forEach(add);
+    list.filter((t) => !T.has(t.id)).forEach(add);
     if (termCur.value) focusTab(termCur.value);
-  } catch { termUp.value = false; }
+  } catch { termUp.value = false; } finally { termBusy.value = false; }
 }

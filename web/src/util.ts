@@ -38,6 +38,17 @@ export function ago(ms: number | undefined, now = Date.now()) {
 export const agoSuffix = (ms: number | undefined, now = Date.now()) => { const v = ago(ms, now); return /^\d+[smhd]$/.test(v) ? v + " ago" : v; };
 export const fmtK = (n: number | undefined) => { n = n || 0; return n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? Math.round(n / 1e3) + "k" : String(n); };
 
+// First real line under "## Current focus" in direction.md; "(" lines are init's fill-in prompts.
+export function currentFocus(dirText: string | undefined) {
+  let on = false;
+  for (const raw of (dirText || "").split("\n")) {
+    const t = raw.trim();
+    if (t.startsWith("#")) on = /^#+\s*current focus\s*$/i.test(t);
+    else if (on && t && !t.startsWith("(")) return t.replace(/^[-*]\s+/, "");
+  }
+  return "";
+}
+
 export const hasAhead = (p: Project) => !!p.ahead && p.ahead !== "0";
 export const needsAttention = (p: Project) => p.dirty > 0 || hasAhead(p);
 

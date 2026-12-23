@@ -4,13 +4,13 @@ import { act } from "../api";
 import { NEED_LABEL, buildNeeds, type Need } from "../needs";
 import { go, href, openProject } from "../router";
 import { allTasks, knownOwners, now, projects, recentSessions, sessions, sessionsLoaded } from "../store";
-import { closeTab, focusTab, launch, refit, setDocked, termCur, termHost, termTabs, termUp } from "../term";
+import { closeTab, connectTermd, focusTab, launch, refit, setDocked, termBusy, termConfigured, termCur, termHost, termTabs, termUp, termURL, xtermLoaded } from "../term";
 import { mountScene, type SceneHandle } from "../scene";
 import { currentTheme } from "../shell";
 import type { Session, TaskStatus } from "../types";
 import { Ago, Avatar, Chip, Empty, IC, Icon, MdInline, ProjIcon, PropRow, SecH, type Tone } from "../ui";
 import { fmtK, sessState } from "../util";
-import { AddTask } from "../tasks";
+import { AddTask, OwnerSelect, taskMatches } from "../tasks";
 import { Page, Pills, SessionCard } from "./common";
 import { TaskGroup } from "./project";
 
@@ -101,13 +101,13 @@ export function TasksView() {
   const [st, setSt] = useState<SF>("active");
   const [owner, setOwner] = useState("");
   const [q, setQ] = useState("");
-  const tasks = allTasks.value.filter((t) => (st === "all" || (st === "active" ? t.status !== "done" : t.status === st)) && (!owner || (owner === "-" ? !t.owner : t.owner === owner)) && (!q || (t.title + " " + t.project).toLowerCase().includes(q.toLowerCase())));
+  const tasks = allTasks.value.filter((t) => (st === "all" || (st === "active" ? t.status !== "done" : t.status === st)) && taskMatches(t, q, owner));
   const names = projects.value.filter((p) => p.look).map((p) => p.name);
   return (
     <Page icon={IC.list} title="All tasks" meta={`${tasks.length} shown`}
       tools={<>
         <Pills label="Status" value={st} onChange={setSt} options={[["active", "Active"], ["doing", "Doing"], ["open", "Open"], ["done", "Done"], ["all", "All"]]} />
-        <select class="field h-[26px] text-[12px]" value={owner} onChange={(e) => setOwner(e.currentTarget.value)} aria-label="Owner"><option value="">Any owner</option><option value="-">No owner</option>{knownOwners.value.map((o) => <option value={o}>@{o}</option>)}</select>
+        <OwnerSelect value={owner} onChange={setOwner} owners={knownOwners.value} />
         <input class="field h-[26px] w-40 text-[12px]" placeholder="Search" value={q} onInput={(e) => setQ(e.currentTarget.value)} aria-label="Search tasks" />
       </>}>
       {names.length > 0 && <div class="border-b border-row px-4 py-2"><AddTask projects={names} /></div>}
@@ -205,15 +205,29 @@ export function TabBar({ docked }: { docked?: boolean }) {
   );
 }
 
+function TerminalsOff() {
+  if (!termConfigured.value) return <Empty title="Terminal tabs are off">They need the optional <code class="mono">termd</code> daemon. Start <code class="mono">termd</code> once so it writes <code class="mono">~/.local/state/termd/token</code>, then restart Lookout.</Empty>;
+  if (termBusy.value) return <Empty title="Connecting to termd" />;
+  return (
+    <Empty title={xtermLoaded() ? "termd is not answering" : "Could not load the terminal library"}>
+      {xtermLoaded()
+        ? <>Lookout tried <code class="mono">{termURL.value}</code>. Start it with <code class="mono">termd</code>, or <code class="mono">systemctl --user start termd</code> if you installed it as a service.</>
+        : <>It comes from <code class="mono">cdn.jsdelivr.net</code>. Check your connection.</>}
+      <span class="mt-3 block"><button class="btn btn-primary" onClick={connectTermd}>Try again</button></span>
+    </Empty>
+  );
+}
+
 export function TerminalsView() {
-  const [proj, setProj] = useState(projects.value[0]?.name || "");
+  const [picked, setProj] = useState("");
+  const proj = picked || projects.value[0]?.name || ""; // projects may load after this view mounts
   return (
     <Page icon={IC.term} title="Terminals" meta={termTabs.value.length ? `${termTabs.value.length} open` : ""}
       tools={termUp.value && <>
         <select class="field h-[26px] text-[12px]" value={proj} onChange={(e) => setProj(e.currentTarget.value)} aria-label="Project">{projects.value.map((p) => <option value={p.name}>{p.name}</option>)}</select>
         {(["shell", "claude", "agy"] as const).map((k) => <button class={"btn btn-sm " + (k === "shell" ? "btn-primary" : "")} onClick={() => launch(proj, k)}>{k === "shell" ? "New terminal" : k}</button>)}
       </>}>
-      {!termUp.value ? <Empty title="Terminal tabs are off">They need the optional <code class="mono">termd</code> daemon running on <code class="mono">-termd</code>.</Empty>
+      {!termUp.value ? <TerminalsOff />
         : !termTabs.value.length ? <Empty title="No terminals open">Pick a project and open a shell, Claude or Agy.</Empty>
         : <div class="flex h-full flex-col"><TabBar /><TerminalHost /></div>}
     </Page>

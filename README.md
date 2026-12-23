@@ -78,6 +78,6 @@ It never reads, stores or reuses agent credentials or OAuth tokens, never modifi
 
 ## License
 
-MIT. Default builds link only the Go standard library on Linux/macOS (and `golang.org/x/sys` on Windows). Building with `-tags agysqlite` includes `modernc.org/sqlite` and `github.com/fsnotify/fsnotify` (`BSD-3-Clause`, `MIT`, plus transitive `MPL-2.0` on `github.com/hashicorp/golang-lru/v2`). Frontend assets loaded from jsDelivr when `termd` is configured (`@xterm/xterm`, `@xterm/addon-fit`) are MIT-licensed. The bundled UI includes Preact and @preact/signals, and the stylesheet includes Tailwind CSS (all MIT).
+MIT. Default builds link only the Go standard library on Linux/macOS (and `golang.org/x/sys` on Windows). Building with `-tags agysqlite` includes `modernc.org/sqlite` and `github.com/fsnotify/fsnotify` (`BSD-3-Clause`, `MIT`, plus transitive `MPL-2.0` on `github.com/hashicorp/golang-lru/v2`). Frontend assets loaded from jsDelivr when `termd` is configured (`@xterm/xterm`, `@xterm/addon-fit`) are MIT-licensed. The bundled UI includes Preact, @preact/signals, Radix UI (dialog and dropdown menu), cmdk, clsx and tailwind-merge, and the stylesheet includes Tailwind CSS (all MIT).
 
 Not affiliated with or endorsed by Anthropic or Google. Claude and Claude Code are trademarks of Anthropic, PBC; Antigravity is a trademark of Google LLC. They are named only to say which log files this tool reads.

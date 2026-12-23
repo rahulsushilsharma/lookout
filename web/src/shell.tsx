@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "preact/hooks";
 import { api, toasts, toast } from "./api";
 import { buildNeeds } from "./needs";
 import { go, href, openProject, route, type Route } from "./router";
-import { allTasks, cmdkOpen, connected, isLive, navCollapsed, navOpenMobile, now, projects, recentSessions, sessions, workingByProject } from "./store";
+import { allTasks, cmdkOpen, connected, isLive, navCollapsed, navOpenMobile, now, projects, recentSessions, sessions, waitingByProject, workingByProject } from "./store";
 import { termConfigured, termTabs } from "./term";
 import { Command, CommandDialog, CommandEmpty, CommandInput, CommandItem, CommandList } from "./components/ui/command";
 import { Sheet, SheetContent, SheetTitle } from "./components/ui/sheet";
@@ -93,7 +93,7 @@ export function Sidebar() {
   const working = workingByProject.value;
   const needs = useMemo(() => buildNeeds(ps, sessions.value.values(), now.value).length, [ps, sessions.value, now.value]);
   const openCount = allTasks.value.filter((t) => t.status !== "done").length;
-  const waiting = new Set([...sessions.value.values()].filter((s) => sessState(s, now.value) === "idle").map((s) => s.project));
+  const waiting = waitingByProject.value;
   const [q, setQ] = useState("");
   const shown = ps.filter((p) => p.bucket !== "Archive" || p.name === (r.view === "project" ? r.name : "")).filter((p) => !q || p.name.toLowerCase().includes(q.toLowerCase()));
   const railActive = (v: string) => (v === "needs" ? !["agents", "terms", "scene"].includes(r.view) : r.view === v);
@@ -107,7 +107,7 @@ export function Sidebar() {
             </a>
           ))}
         </div>
-        <div class="nav-scroll flex w-[232px] flex-col gap-0.5 overflow-y-auto py-2 pr-2">
+        <div class="nav-scroll flex w-[232px] flex-col *:shrink-0 gap-0.5 overflow-y-auto py-2 pr-2">
           <div class="px-2 pb-2 text-[11px] font-semibold uppercase tracking-wide text-muted">Work</div>
           <NavItem to="#needs" icon={IC.inbox} label="Needs you" count={needs} tone="warn" active={r.view === "needs"} />
           <NavItem to="#tasks" icon={IC.list} label="All tasks" count={openCount} active={r.view === "tasks"} />
@@ -124,7 +124,7 @@ export function Sidebar() {
                 <a href={href({ view: "project", name: p.name, tab: on ? r.tab : "overview" })} data-proj={p.name} aria-current={on ? "page" : undefined} class={"flex h-8 items-center gap-2 rounded-md px-2 " + (on ? "font-medium text-ink" : "text-ink-2 hover:bg-hover")}>
                   <ProjIcon p={p} size={16} /><span class="flex-1 truncate">{p.name}</span>
                   {working.has(p.name) && <Dot tone="ok" />}
-                  {waiting.has(p.name) && !working.has(p.name) && <Dot tone="warn" />}
+                  {waiting.has(p.name) && <Dot tone="warn" />}
                 </a>
                 {on && (
                   <div class="mb-1 ml-[25px] flex flex-col border-l border-line pl-2">

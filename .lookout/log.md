@@ -54,3 +54,9 @@
 2026-12-18 16:03 @claude T25 done: Trial shadcn DropdownMenu for StartMenu on preact/compat
 2026-12-18 16:14 @claude T26 started: Move Spotlight to shadcn Command dialog and mobile nav to Sheet
 2026-12-18 16:17 @claude T26 done: Move Spotlight to shadcn Command dialog and mobile nav to Sheet
+2026-12-22 14:18 @claude T20 started: Project header v2: underline tabs, toolbar row (filters, display, Add task), drop duplicate tab-name row
+2026-12-22 14:18 @claude T21 started: Projects view v2: State (agent working/waiting) and Current focus columns, tasks progress bar
+2026-12-22 14:18 @claude T22 started: Terminals empty state: show termd URL and how to start it, not raw -termd flag
+2026-12-22 14:22 @claude T20 done: Project header v2: underline tabs, toolbar row (filters, display, Add task), drop duplicate tab-name row
+2026-12-22 14:22 @claude T21 done: Projects view v2: State (agent working/waiting) and Current focus columns, tasks progress bar
+2026-12-22 14:22 @claude T22 done: Terminals empty state: show termd URL and how to start it, not raw -termd flag

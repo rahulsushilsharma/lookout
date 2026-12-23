@@ -1,5 +1,5 @@
-// One project: header with tab pills, then Overview, Tasks (board), Brain or Sessions.
-import { useState } from "preact/hooks";
+// One project: header with underline tabs, then Overview, Tasks (board), Brain or Sessions.
+import { useRef, useState } from "preact/hooks";
 import { act, copyBrief, copyPath } from "../api";
 import { href, type Tab } from "../router";
 import { editingDoc, flatTasks, now, projects, recentSessions } from "../store";
@@ -7,31 +7,33 @@ import { launch, termUp } from "../term";
 import type { FlatTask, LogEntry, Project, Session, TaskStatus } from "../types";
 import { Avatar, Chip, Empty, IC, Icon, Md, MdInline, ProjIcon, PropRow, SecH, StateIcon } from "../ui";
 import { hasAhead, remoteURL, sessState } from "../util";
-import { AddTask, TaskCard, TaskRow } from "../tasks";
-import { Page, Pills, SessionCard } from "./common";
-
-const TAB_ICON: Record<Tab, string> = { overview: IC.home, tasks: IC.list, brain: IC.doc, sessions: IC.bot };
+import { AddTask, OwnerSelect, TaskCard, TaskRow, taskMatches } from "../tasks";
+import { Page, Panel, Pills, SessionCard } from "./common";
 
 export function ProjectView({ name, tab }: { name: string; tab: Tab }) {
   const p = projects.value.find((x) => x.name === name);
   if (!p) return <Page icon={IC.grid} title={name}>{projects.value.length ? <Empty title="Project not found">It may have been moved or renamed.</Empty> : null}</Page>;
-  const tabs = (
-    <div class="flex flex-wrap items-center gap-1.5 border-b border-line px-4 py-2">
-      <ProjIcon p={p} size={20} />
-      <span class="mr-2 font-semibold">{p.name}</span>
-      {(["overview", "tasks", "brain", "sessions"] as const).map((t) => (
-        <a href={href({ view: "project", name, tab: t })} aria-current={tab === t ? "page" : undefined} class="pill capitalize" aria-pressed={tab === t}>{t}</a>
-      ))}
-      <div class="ml-auto flex flex-wrap gap-1.5">
+  const count = { overview: 0, tasks: (p.look?.open || []).length + (p.look?.doing || []).length, brain: 0, sessions: recentSessions.value.filter((s) => s.project === name).length };
+  const countTitle = { overview: "", tasks: "Open and doing", brain: "", sessions: "Last 24 hours" };
+  const header = (
+    <div class="flex min-h-12 shrink-0 flex-wrap items-center gap-x-5 border-b border-line px-4">
+      <h1 class="flex items-center gap-2 py-2 text-[14px] font-semibold"><ProjIcon p={p} size={20} />{p.name}</h1>
+      <nav aria-label="Project" class="flex gap-4 self-stretch">
+        {(["overview", "tasks", "brain", "sessions"] as const).map((t) => (
+          <a href={href({ view: "project", name, tab: t })} aria-current={tab === t ? "page" : undefined} class={"-mb-px flex items-center gap-1.5 border-b-2 py-3 capitalize " + (tab === t ? "border-accent font-medium text-ink" : "border-transparent text-muted hover:text-ink")}>
+            {t}{count[t] > 0 && <span class="mono text-[11px] text-muted" title={countTitle[t]}>{count[t]}</span>}
+          </a>
+        ))}
+      </nav>
+      <div class="ml-auto flex flex-wrap gap-1.5 py-2">
         {termUp.value && (["shell", "claude", "agy"] as const).map((k) => <button class="btn btn-sm" onClick={() => launch(p.name, k)}><Icon d={IC.term} size={12} />{k === "shell" ? "Terminal" : k[0]!.toUpperCase() + k.slice(1)}</button>)}
         {p.look && <button class="btn btn-sm" onClick={() => copyBrief(p.name, false)} title="Copy the agent brief"><Icon d={IC.copy} size={12} />Brief</button>}
         <button class="btn btn-sm" onClick={() => copyPath(p.name)} title="Copy path"><Icon d={IC.copy} size={12} />Path</button>
       </div>
     </div>
   );
-  const meta = tab === "tasks" && p.look ? `${(p.look.open || []).length + (p.look.doing || []).length} open` : tab === "sessions" ? `${recentSessions.value.filter((s) => s.project === name).length} in 24h` : "";
-  const body = !p.look && tab !== "sessions" && tab !== "overview" ? <NoLookout p={p} /> : tab === "overview" ? <Overview p={p} /> : tab === "tasks" ? <Board p={p} /> : tab === "brain" ? <Brain p={p} /> : <Sessions name={name} />;
-  return <Page tabs={tabs} icon={TAB_ICON[tab]} title={<span class="capitalize">{tab}</span>} meta={meta}>{body}</Page>;
+  const body = !p.look && tab !== "sessions" && tab !== "overview" ? <NoLookout p={p} /> : tab === "overview" ? <Overview p={p} /> : tab === "tasks" ? <Board key={p.name} p={p} /> : tab === "brain" ? <Brain p={p} /> : <Sessions name={name} />;
+  return <Panel header={header}>{body}</Panel>;
 }
 
 function NoLookout({ p }: { p: Project }) {
@@ -180,15 +182,29 @@ function Board({ p }: { p: Project }) {
     return s?.actions?.[s.actions.length - 1]?.a;
   };
   const [layout, setLayout] = useState<"board" | "list">("board");
-  const tasks = flatTasks([p]);
+  const [q, setQ] = useState("");
+  const [owner, setOwner] = useState("");
+  const [label, setLabel] = useState("");
+  const [adding, setAdding] = useState(false);
+  const addBtn = useRef<HTMLButtonElement>(null);
+  const all = flatTasks([p]);
+  const uniq = (xs: string[]) => [...new Set(xs)].sort();
+  const owners = uniq(all.flatMap((t) => t.owner || [])), labels = uniq(all.flatMap((t) => t.labels || []));
+  const tasks = all.filter((t) => taskMatches(t, q, owner) && (!label || !!t.labels?.includes(label)));
   return (
     <div class="flex h-full flex-col">
       <div class="flex flex-wrap items-center gap-2 border-b border-row px-4 py-2">
-        <div class="min-w-[260px] flex-1"><AddTask project={p.name} /></div>
-        <Pills label="Layout" value={layout} onChange={setLayout} options={[["board", "Board"], ["list", "List"]]} />
+        <input class="field h-[26px] w-44 text-[12px]" type="search" placeholder="Search" value={q} onInput={(e) => setQ(e.currentTarget.value)} aria-label="Search tasks" />
+        {owners.length > 0 && <OwnerSelect value={owner} onChange={setOwner} owners={owners} />}
+        {labels.length > 0 && <select class="field h-[26px] text-[12px]" value={label} onChange={(e) => setLabel(e.currentTarget.value)} aria-label="Label"><option value="">Any label</option>{labels.map((l) => <option value={l}>#{l}</option>)}</select>}
+        <div class="ml-auto flex items-center gap-2">
+          <Pills label="Layout" value={layout} onChange={setLayout} options={[["board", "Board"], ["list", "List"]]} />
+          <button ref={addBtn} class="btn btn-sm btn-primary" aria-expanded={adding} onClick={() => setAdding(!adding)}><Icon d={IC.plus} size={12} />Add task</button>
+        </div>
       </div>
+      {adding && <div class="border-b border-row px-4 py-2" onKeyDown={(e) => { if (e.key === "Escape") { setAdding(false); addBtn.current?.focus(); } }}><AddTask project={p.name} focus /></div>}
       {layout === "list" ? (
-        <div>{COLS.map(([st, label]) => <TaskGroup label={label} status={st} tasks={tasks.filter((t) => t.status === st)} />)}</div>
+        <div class="min-h-0 flex-1 overflow-y-auto">{!tasks.length && <Empty title={all.length ? "No tasks match" : "No tasks yet"} />}{COLS.map(([st, label]) => <TaskGroup label={label} status={st} tasks={tasks.filter((t) => t.status === st)} />)}</div>
       ) : (
         <div class="grid min-h-0 flex-1 gap-3 overflow-x-auto p-3 md:grid-cols-3">
           {COLS.map(([st, label]) => {

@@ -4,8 +4,9 @@ import { join } from "node:path";
 import { buildNeeds } from "../web/src/needs";
 import { parseHash } from "../web/src/router";
 import { flatTasks } from "../web/src/store";
-import type { Project, Session } from "../web/src/types";
-import { ago, esc, fmtK, mdBlock, mdInline, parseAction, remoteURL, sessState } from "../web/src/util";
+import { taskMatches } from "../web/src/tasks";
+import type { FlatTask, Project, Session } from "../web/src/types";
+import { ago, currentFocus, esc, fmtK, mdBlock, mdInline, parseAction, remoteURL, sessState } from "../web/src/util";
 
 const WEB = join(import.meta.dir, "..", "web");
 
@@ -23,6 +24,20 @@ describe("built assets", () => {
 });
 
 describe("markdown and formatting", () => {
+  test("currentFocus reads the first real line of its section only", () => {
+    expect(currentFocus("# Direction\n\n## Goal\nShip\n\n## Current focus\n\n- Fix `x`\nmore\n\n## Out of scope\nno")).toBe("Fix `x`");
+    expect(currentFocus("## Current focus\n(what matters now)\n\n## Out of scope\nno")).toBe("");
+    expect(currentFocus(undefined)).toBe("");
+  });
+  test("taskMatches filters by owner, no owner and text", () => {
+    const t = { id: 1, title: "Fix Login", owner: "claude", project: "app", status: "open", stale: false } as FlatTask;
+    expect(taskMatches(t, "", "")).toBe(true);
+    expect(taskMatches(t, "login", "claude")).toBe(true);
+    expect(taskMatches(t, "", "agy")).toBe(false);
+    expect(taskMatches(t, "", "-")).toBe(false);
+    expect(taskMatches({ ...t, owner: undefined }, "", "-")).toBe(true);
+    expect(taskMatches(t, "other", "")).toBe(false);
+  });
   test("esc escapes HTML and handles nullish values", () => {
     expect(esc(`<script>"a"&'b'</script>`)).toBe(`&lt;script&gt;&quot;a&quot;&amp;'b'&lt;/script&gt;`);
     expect(esc(null)).toBe("");
