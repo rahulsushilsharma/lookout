@@ -2,7 +2,6 @@
 
 ## Open
 - [ ] T23 Needs you: Approve/Deny for waiting agents (needs an agent-side approval API) #ui
-- [ ] T24 Agents table: context % bar (needs model context limit from session data) #ui
 
 ## Doing
 
@@ -31,3 +30,4 @@
 - [x] T20 Project header v2: underline tabs, toolbar row (filters, display, Add task), drop duplicate tab-name row @claude #ui 2026-12-22
 - [x] T21 Projects view v2: State (agent working/waiting) and Current focus columns, tasks progress bar @claude #ui 2026-12-22
 - [x] T22 Terminals empty state: show termd URL and how to start it, not raw -termd flag @claude #ui 2026-12-22
+- [x] T24 Agents table: context % bar (needs model context limit from session data) @claude #ui 2026-12-23

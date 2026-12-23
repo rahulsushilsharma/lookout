@@ -6,7 +6,7 @@ import { parseHash } from "../web/src/router";
 import { flatTasks } from "../web/src/store";
 import { taskMatches } from "../web/src/tasks";
 import type { FlatTask, Project, Session } from "../web/src/types";
-import { ago, currentFocus, esc, fmtK, mdBlock, mdInline, parseAction, remoteURL, sessState } from "../web/src/util";
+import { ago, ctxLimit, currentFocus, esc, fmtK, mdBlock, mdInline, parseAction, remoteURL, sessState } from "../web/src/util";
 
 const WEB = join(import.meta.dir, "..", "web");
 
@@ -28,6 +28,15 @@ describe("markdown and formatting", () => {
     expect(currentFocus("# Direction\n\n## Goal\nShip\n\n## Current focus\n\n- Fix `x`\nmore\n\n## Out of scope\nno")).toBe("Fix `x`");
     expect(currentFocus("## Current focus\n(what matters now)\n\n## Out of scope\nno")).toBe("");
     expect(currentFocus(undefined)).toBe("");
+  });
+  test("ctxLimit knows model families and leaves unknown ones at 0", () => {
+    for (const m of ["claude-opus-5-6", "claude-opus-4-7", "claude-sonnet-5", "claude-haiku-5-5", "claude-fable-5-2"]) expect(ctxLimit(m)).toBe(1000000);
+    for (const m of ["claude-opus-4-6", "claude-sonnet-4-20250514", "claude-haiku-4-5-20251001", "claude-3-5-sonnet-20241022"]) expect(ctxLimit(m)).toBe(200000);
+    expect(ctxLimit("claude-opus-4-6", 250000)).toBe(1000000);
+    expect(ctxLimit("gemini-4-neon-high")).toBe(1048576);
+    expect(ctxLimit("gemini-3.8-flash-high")).toBe(1048576);
+    expect(ctxLimit("other-model", 5000)).toBe(0);
+    expect(ctxLimit(undefined)).toBe(0);
   });
   test("taskMatches filters by owner, no owner and text", () => {
     const t = { id: 1, title: "Fix Login", owner: "claude", project: "app", status: "open", stale: false } as FlatTask;

@@ -38,6 +38,17 @@ export function ago(ms: number | undefined, now = Date.now()) {
 export const agoSuffix = (ms: number | undefined, now = Date.now()) => { const v = ago(ms, now); return /^\d+[smhd]$/.test(v) ? v + " ago" : v; };
 export const fmtK = (n: number | undefined) => { n = n || 0; return n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? Math.round(n / 1e3) + "k" : String(n); };
 
+// Model context window in tokens, 0 if unknown. Logs name the model but never its limit.
+// shortcut: published limits by model family, update when a new family ships or the logs start to carry the limit.
+export function ctxLimit(model: string | undefined, ctx = 0) {
+  if (/^gemini-(2\.5|3|4)\b/.test(model || "")) return 1048576;
+  if (!model?.startsWith("claude-")) return 0;
+  const m = /^claude-([a-z]+)-(\d+)(?:-(\d{1,2})(?!\d))?/.exec(model);
+  const since: Record<string, number> = { fable: 0, mythos: 0, opus: 4.7, sonnet: 5, haiku: 5.5 };
+  const native1M = !!m && Number(`${m[2]}.${m[3] || 0}`) >= (since[m[1]!] ?? Infinity);
+  return native1M || ctx > 200000 ? 1000000 : 200000; // older models pass 200K only on their [1m] variant, which logs do not name
+}
+
 // First real line under "## Current focus" in direction.md; "(" lines are init's fill-in prompts.
 export function currentFocus(dirText: string | undefined) {
   let on = false;

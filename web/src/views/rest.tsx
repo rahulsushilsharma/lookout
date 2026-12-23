@@ -9,7 +9,7 @@ import { mountScene, type SceneHandle } from "../scene";
 import { currentTheme } from "../shell";
 import type { Session, TaskStatus } from "../types";
 import { Ago, Avatar, Chip, Empty, IC, Icon, MdInline, ProjIcon, PropRow, SecH, type Tone } from "../ui";
-import { fmtK, sessState } from "../util";
+import { ctxLimit, fmtK, sessState } from "../util";
 import { AddTask, OwnerSelect, taskMatches } from "../tasks";
 import { Page, Pills, SessionCard } from "./common";
 import { TaskGroup } from "./project";
@@ -142,6 +142,22 @@ export function AgentsView() {
 const STATE_TONE = { working: "ok", idle: "warn", ended: "idle" } as const;
 const STATE_LABEL = { working: "Working", idle: "Waiting", ended: "Ended" } as const;
 
+function CtxBar({ s }: { s: Session }) {
+  if (!s.ctx) return <span class="text-[12px] text-muted">—</span>;
+  const max = ctxLimit(s.model, s.ctx);
+  if (!max) return <span class="text-[12px] text-muted" title="Context in use; model limit unknown">{fmtK(s.ctx)}</span>;
+  const pct = Math.min(100, Math.round((s.ctx / max) * 100));
+  const text = `${pct}% of ${s.model}'s context window: ${fmtK(s.ctx)} of ${fmtK(max)} tokens`;
+  return (
+    <span class="flex flex-col gap-1" title={text}>
+      <span class="whitespace-nowrap text-[12px] text-muted">{pct}% · {fmtK(s.ctx)}</span>
+      <span role="img" aria-label={text} class="h-1.5 overflow-hidden rounded-full bg-line">
+        <span class="block h-full" style={{ width: pct + "%", background: pct >= 80 ? "var(--color-dot-warn)" : "var(--color-dot-ok)" }} />
+      </span>
+    </span>
+  );
+}
+
 // One row per session; the full transcript card opens under its row.
 function AgentTable({ list }: { list: Session[] }) {
   const [open, setOpen] = useState("");
@@ -160,7 +176,7 @@ function AgentTable({ list }: { list: Session[] }) {
                 <span><Chip tone={STATE_TONE[st]}>{STATE_LABEL[st]}</Chip></span>
                 <span class="mono truncate text-[12px] text-ink-2" title={last}>{last}</span>
                 <button class="truncate text-left text-[12px] hover:underline" onClick={() => openProject(s.project, "sessions")}>{s.project}</button>
-                <span class="text-[12px] text-muted" title="Context in use">{s.ctx ? fmtK(s.ctx) : "—"}</span>
+                <CtxBar s={s} />
                 <span class="flex justify-end gap-1.5">
                   {termUp.value && <button class="btn btn-sm" onClick={() => launch(s.project, s.agent === "claude" ? "claude" : "shell")}>Terminal</button>}
                   <button class="btn btn-sm" aria-expanded={open === s.id} onClick={() => setOpen(open === s.id ? "" : s.id)}>Transcript</button>

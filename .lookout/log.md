@@ -60,3 +60,5 @@
 2026-12-22 14:22 @claude T20 done: Project header v2: underline tabs, toolbar row (filters, display, Add task), drop duplicate tab-name row
 2026-12-22 14:22 @claude T21 done: Projects view v2: State (agent working/waiting) and Current focus columns, tasks progress bar
 2026-12-22 14:22 @claude T22 done: Terminals empty state: show termd URL and how to start it, not raw -termd flag
+2026-12-23 14:00 @claude T24 started: Agents table: context % bar (needs model context limit from session data)
+2026-12-23 14:02 @claude T24 done: Agents table: context % bar (needs model context limit from session data)
