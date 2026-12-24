@@ -34,6 +34,7 @@ lookout init [project]              # create .lookout/ (never overwrites)
 lookout brief [project] [--full]    # print the project brief (~2k tokens)
 lookout task add "<title>" [@owner] [#label] | start <id> [@owner] | done <id>
 lookout hook start|stop [-for claude|codex|agy|text]  # agent hooks; silent without .lookout/
+lookout -root ~/projects term       # optional: keep terminal tabs alive (term install = start at login)
 ```
 
 | Flag | Default | |
@@ -42,7 +43,7 @@ lookout hook start|stop [-for claude|codex|agy|text]  # agent hooks; silent with
 | `-port` | `4321` | port for `serve` |
 | `-out` | `.` | where `status` writes its files |
 | `-agy-sqlite` | off (requires `-tags agysqlite`) | also read Antigravity's undocumented internal SQLite DBs at your own risk; covers conversations without a transcript |
-| `-termd` | `http://127.0.0.1:4322` | optional terminal-tab daemon (token is only sent to loopback HTTP or HTTPS URLs) |
+| `-termd` | `http://127.0.0.1:4322` | where `lookout term` listens and the dashboard looks for it (token is only sent to loopback HTTP or HTTPS URLs) |
 
 If you add `lookout hook start|stop` globally, set `-root ~/projects` or `$LOOKOUT_ROOT` so untrusted repos outside that folder are ignored.
 
@@ -66,18 +67,24 @@ Projects are grouped by the newest of last file edit and last commit: Active (7 
 
 Agent logs hold your prompts and code. The server binds `127.0.0.1` only, validates `Host` and `Origin` headers to localhost, and has no auth: do not put it behind a proxy or expose the port. The `status` output (`STATUS.md`) is written with `0600` permissions.
 
-The default UI makes zero external network requests (all icons are inline SVGs). Only when the optional `termd` daemon is configured does the live page load `@xterm/xterm` and `@xterm/addon-fit` from `cdn.jsdelivr.net` with Subresource Integrity (`integrity`) hashes.
+The default UI makes zero external network requests (all icons are inline SVGs). Only when the optional terminal service has been set up does the live page load `@xterm/xterm` and `@xterm/addon-fit` from `cdn.jsdelivr.net` with Subresource Integrity (`integrity`) hashes.
 
 ## Terminal tabs (optional)
 
-If a `termd` daemon runs on `-termd` and its token is in `~/.local/state/termd/token`, each project's detail panel gets terminal / claude / agy buttons that open tabs in the Terminals view. Without it, the Terminals tab, xterm assets, and launch buttons stay hidden.
+`lookout -root ~/projects term` is a second, separate process that owns the terminals, so restarting the dashboard never stops an agent. Start it once, then restart the dashboard: each project gets terminal / claude / agy buttons that open tabs in the Terminals view. Until then, the Terminals tab, xterm assets, and launch buttons stay hidden.
+
+- It reads the bottom of each tab's screen to tell when `claude` or `agy` needs an approval, asked you a question, or asks to trust a folder. Those tabs top the "Needs you" list, and one click opens the terminal so you answer there. Lookout never answers for you, and only the state leaves the service, never screen text. A changed agent UI can break detection; the tab then shows no state.
+- Give it the same `-root`, `-port` and `-termd` as the dashboard; it only accepts requests from that dashboard port.
+- `lookout -root ~/projects term install` starts it at login through systemd (Linux). On macOS, start it yourself. On Windows, use WSL2.
+- Stopping it stops the agents in its tabs. On the next start it reopens the tabs and asks `claude` and `agy` to resume their conversations.
+- It can open a shell, so it listens on localhost only and needs the token in `~/.local/state/termd/token`. Tab list and scrollback are saved in the same folder, readable only by you.
 
 ## What it does not do
 
-It never reads, stores or reuses agent credentials or OAuth tokens, never modifies or wraps either agent, and never calls Anthropic or Google services. Terminal tabs only send `{project, kind}` requests to your local `termd` daemon, which should be configured to start the unmodified `claude` and `agy` binaries.
+It never reads, stores or reuses agent credentials or OAuth tokens, never modifies or wraps either agent, and never calls Anthropic or Google services. The dashboard only watches; `lookout term`, if you run it, starts the unmodified `claude` and `agy` binaries in a terminal when you click their button.
 
 ## License
 
-MIT. Default builds link only the Go standard library on Linux/macOS (and `golang.org/x/sys` on Windows). Building with `-tags agysqlite` includes `modernc.org/sqlite` and `github.com/fsnotify/fsnotify` (`BSD-3-Clause`, `MIT`, plus transitive `MPL-2.0` on `github.com/hashicorp/golang-lru/v2`). Frontend assets loaded from jsDelivr when `termd` is configured (`@xterm/xterm`, `@xterm/addon-fit`) are MIT-licensed. The bundled UI includes Preact, @preact/signals, Radix UI (dialog and dropdown menu), cmdk, clsx and tailwind-merge, and the stylesheet includes Tailwind CSS (all MIT).
+MIT. Default builds link the Go standard library plus `github.com/creack/pty`, `github.com/hinshun/vt10x` (both MIT) and `github.com/coder/websocket` (ISC) for `lookout term` on Linux/macOS, and `golang.org/x/sys` on Windows. Building with `-tags agysqlite` includes `modernc.org/sqlite` and `github.com/fsnotify/fsnotify` (`BSD-3-Clause`, `MIT`, plus transitive `MPL-2.0` on `github.com/hashicorp/golang-lru/v2`). Frontend assets loaded from jsDelivr when the terminal service is set up (`@xterm/xterm`, `@xterm/addon-fit`) are MIT-licensed. The bundled UI includes Preact, @preact/signals, Radix UI (dialog and dropdown menu), cmdk, clsx and tailwind-merge, and the stylesheet includes Tailwind CSS (all MIT).
 
 Not affiliated with or endorsed by Anthropic or Google. Claude and Claude Code are trademarks of Anthropic, PBC; Antigravity is a trademark of Google LLC. They are named only to say which log files this tool reads.

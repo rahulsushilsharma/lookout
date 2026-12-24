@@ -91,7 +91,7 @@ export function Sidebar() {
   const r = route.value;
   const ps = projects.value;
   const working = workingByProject.value;
-  const needs = useMemo(() => buildNeeds(ps, sessions.value.values(), now.value).length, [ps, sessions.value, now.value]);
+  const needs = useMemo(() => buildNeeds(ps, sessions.value.values(), now.value, termTabs.value).length, [ps, sessions.value, now.value, termTabs.value]);
   const openCount = allTasks.value.filter((t) => t.status !== "done").length;
   const waiting = waitingByProject.value;
   const [q, setQ] = useState("");

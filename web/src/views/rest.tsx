@@ -1,10 +1,10 @@
 // Cross-project views: Needs you, All tasks, Agents, Terminals, Scene.
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { act } from "../api";
-import { NEED_LABEL, buildNeeds, type Need } from "../needs";
+import { NEED_LABEL, buildNeeds, waitingFor, type Need } from "../needs";
 import { go, href, openProject } from "../router";
 import { allTasks, knownOwners, now, projects, recentSessions, sessions, sessionsLoaded } from "../store";
-import { closeTab, connectTermd, focusTab, launch, refit, setDocked, termBusy, termConfigured, termCur, termHost, termTabs, termUp, termURL, xtermLoaded } from "../term";
+import { closeTab, connectTermd, focusTab, launch, refit, setDocked, showTab, termBusy, termConfigured, termCur, termHost, termTabs, termUp, termURL, xtermLoaded } from "../term";
 import { mountScene, type SceneHandle } from "../scene";
 import { currentTheme } from "../shell";
 import type { Session, TaskStatus } from "../types";
@@ -14,17 +14,17 @@ import { AddTask, OwnerSelect, taskMatches } from "../tasks";
 import { Page, Pills, SessionCard } from "./common";
 import { TaskGroup } from "./project";
 
-const NEED_TONE: Record<Need["kind"], Tone> = { agent: "warn", stale: "bad", git: "accent", unclaimed: "idle" };
+const NEED_TONE: Record<Need["kind"], Tone> = { waiting: "bad", agent: "warn", stale: "bad", git: "accent", unclaimed: "idle" };
 
 // List on the left, the selected item's detail and actions on the right (Plane's Intake).
 export function NeedsView() {
-  const list = useMemo(() => buildNeeds(projects.value, sessions.value.values(), now.value), [projects.value, sessions.value, now.value]);
+  const list = useMemo(() => buildNeeds(projects.value, sessions.value.values(), now.value, termTabs.value), [projects.value, sessions.value, now.value, termTabs.value]);
   const [sel, setSel] = useState("");
   const cur = list.find((n) => n.key === sel) || list[0];
   const byProject = new Map(projects.value.map((p) => [p.name, p]));
   return (
     <Page icon={IC.inbox} title="Needs you" meta={list.length ? `${list.length} open` : ""}>
-      {!list.length || !cur ? <Empty title="Nothing needs you">No quiet agents, stale tasks, unpushed commits or uncommitted changes.</Empty> : (
+      {!list.length || !cur ? <Empty title="Nothing needs you">No waiting or quiet agents, stale tasks, unpushed commits or uncommitted changes.</Empty> : (
         <div class="flex h-full flex-wrap">
           <ul class="min-w-0 flex-[1_1_320px] overflow-y-auto border-line md:max-w-[400px] md:border-r" aria-label="Items">
             {list.map((n) => {
@@ -90,6 +90,7 @@ function NeedDetail({ n }: { n: Need }) {
 
 function NeedAction({ n }: { n: Need }) {
   const t = { project: n.project, id: n.taskId || 0 };
+  if (n.tabId) return <button class="btn btn-sm btn-primary" onClick={() => showTab(n.tabId!)}>Go to terminal</button>;
   if (n.kind === "agent") return termUp.value ? <button class="btn btn-sm btn-primary" onClick={() => launch(n.project, n.session?.agent === "claude" ? "claude" : "shell")}>Open terminal</button> : <button class="btn btn-sm" onClick={() => go({ view: "agents" })}>View agent</button>;
   if (n.kind === "stale") return <span class="flex gap-1"><button class="btn btn-sm" onClick={() => act("/api/tasks/reopen", t, `Moved T${t.id} to Open`)}>Unclaim</button><button class="btn btn-sm btn-ok" onClick={() => act("/api/tasks/done", t, `Completed T${t.id}`)}>Done</button></span>;
   if (n.kind === "unclaimed") return <button class="btn btn-sm" onClick={() => openProject(n.project, "tasks")}>Open board</button>;
@@ -193,7 +194,8 @@ function AgentTable({ list }: { list: Session[] }) {
 
 export function TerminalHost({ class: cls = "" }: { class?: string }) {
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
+  // Layout effect: focusTab focuses on the next frame, and only an attached terminal can take focus.
+  useLayoutEffect(() => {
     ref.current!.appendChild(termHost);
     refit();
     const ro = new ResizeObserver(() => refit());
@@ -208,7 +210,8 @@ export function TabBar({ docked }: { docked?: boolean }) {
     <div role="tablist" class="flex items-center gap-1 overflow-x-auto border-b border-line px-2 py-1.5">
       {termTabs.value.map((t) => (
         <span role="tab" aria-selected={t.id === termCur.value} class={"flex h-7 max-w-52 items-center gap-1 rounded-md pl-2.5 pr-1 text-[12px] " + (t.id === termCur.value ? "bg-hover font-medium" : "text-muted hover:bg-hover")}>
-          <button class="truncate" onClick={() => focusTab(t.id)} title={`${t.project} · ${t.kind}`}>{t.project} · {t.kind}</button>
+          <button class="truncate" onClick={() => focusTab(t.id)} title={`${t.project} · ${t.kind}${waitingFor(t) && ": " + waitingFor(t)}`}>{t.project} · {t.kind}</button>
+          {waitingFor(t) && <Chip tone="bad">waiting</Chip>}
           <button class="rounded p-0.5 hover:bg-line" aria-label={`Close ${t.project} ${t.kind}`} onClick={() => closeTab(t.id)}><Icon d={IC.x} size={12} /></button>
         </span>
       ))}
@@ -222,12 +225,12 @@ export function TabBar({ docked }: { docked?: boolean }) {
 }
 
 function TerminalsOff() {
-  if (!termConfigured.value) return <Empty title="Terminal tabs are off">They need the optional <code class="mono">termd</code> daemon. Start <code class="mono">termd</code> once so it writes <code class="mono">~/.local/state/termd/token</code>, then restart Lookout.</Empty>;
-  if (termBusy.value) return <Empty title="Connecting to termd" />;
+  if (!termConfigured.value) return <Empty title="Terminal tabs are off">They need the optional terminal service. Run <code class="mono">lookout -root &lt;projects folder&gt; term</code>, then restart Lookout.</Empty>;
+  if (termBusy.value) return <Empty title="Connecting to the terminal service" />;
   return (
-    <Empty title={xtermLoaded() ? "termd is not answering" : "Could not load the terminal library"}>
+    <Empty title={xtermLoaded() ? "The terminal service is not answering" : "Could not load the terminal library"}>
       {xtermLoaded()
-        ? <>Lookout tried <code class="mono">{termURL.value}</code>. Start it with <code class="mono">termd</code>, or <code class="mono">systemctl --user start termd</code> if you installed it as a service.</>
+        ? <>Lookout tried <code class="mono">{termURL.value}</code>. Start it with <code class="mono">lookout -root &lt;projects folder&gt; term</code>, or <code class="mono">systemctl --user start termd</code> if you installed it as a service.</>
         : <>It comes from <code class="mono">cdn.jsdelivr.net</code>. Check your connection.</>}
       <span class="mt-3 block"><button class="btn btn-primary" onClick={connectTermd}>Try again</button></span>
     </Empty>

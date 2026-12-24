@@ -1,7 +1,7 @@
 # Tasks
 
 ## Open
-- [ ] T23 Needs you: Approve/Deny for waiting agents (needs an agent-side approval API) #ui
+- [ ] T29 lookout term auto-start on macOS (launchd); Windows later #term
 
 ## Doing
 
@@ -31,3 +31,6 @@
 - [x] T21 Projects view v2: State (agent working/waiting) and Current focus columns, tasks progress bar @claude #ui 2026-12-22
 - [x] T22 Terminals empty state: show termd URL and how to start it, not raw -termd flag @claude #ui 2026-12-22
 - [x] T24 Agents table: context % bar (needs model context limit from session data) @claude #ui 2026-12-23
+- [x] T27 Move termd into Lookout as 'lookout term' (same API, state folder, token) @claude #term 2026-12-24
+- [x] T28 Screen detection in lookout term: approval, question, working, idle for claude and agy @claude #term 2026-12-24
+- [x] T23 Needs you: show which agent is waiting and why, one click opens its tab (replaces Approve/Deny) @claude #ui 2026-12-24

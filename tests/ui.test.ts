@@ -5,6 +5,7 @@ import { buildNeeds } from "../web/src/needs";
 import { parseHash } from "../web/src/router";
 import { flatTasks } from "../web/src/store";
 import { taskMatches } from "../web/src/tasks";
+import type { TermTab } from "../web/src/term";
 import type { FlatTask, Project, Session } from "../web/src/types";
 import { ago, ctxLimit, currentFocus, esc, fmtK, mdBlock, mdInline, parseAction, remoteURL, sessState } from "../web/src/util";
 
@@ -130,5 +131,18 @@ describe("tasks and needs", () => {
       { agent: "claude", id: "s2", project: "a", prompt: "p", last: now - 1000, actions: [], files: [] },
     ];
     expect(buildNeeds(ps, s, now).map((n) => n.key)).toEqual(["a:s1", "s:a:4", "g:a", "o:a:5"]);
+  });
+  test("a waiting terminal tab ranks first and replaces the quiet guess", () => {
+    const now = 10_000_000;
+    const quiet = (id: string): Session => ({ agent: "claude", id, project: "a", prompt: "p", last: now - 5 * 60_000, actions: [], files: [] });
+    const tabs: TermTab[] = [
+      { id: "t1", project: "a", kind: "claude", agentId: "s1", state: "approval", since: now - 9000 },
+      { id: "t2", project: "a", kind: "claude", agentId: "s2", state: "working" },
+      { id: "t3", project: "a", kind: "claude", agentId: "s3", state: "idle" },
+      { id: "t4", project: "a", kind: "agy" },
+    ];
+    const n = buildNeeds([proj({ dirty: 1 })], ["s1", "s2", "s3"].map(quiet), now, tabs);
+    expect(n.map((x) => x.key)).toEqual(["w:t1", "a:s3", "g:a"]);
+    expect(n[0]).toMatchObject({ title: "@claude needs your approval", at: now - 9000, tabId: "t1" });
   });
 });

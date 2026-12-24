@@ -7,7 +7,11 @@ import { route, go } from "./router";
 declare const Terminal: any;
 declare const FitAddon: any;
 
-export interface TermTab { id: string; project: string; kind: string }
+export interface TermTab {
+  id: string; project: string; kind: string; agentId?: string;
+  state?: "approval" | "question" | "trust" | "working" | "idle"; // read from the screen; missing when unknown
+  since?: number;
+}
 interface Live { tab: TermTab; term: any; fit: any; el: HTMLDivElement; ws: WebSocket | null; retries: number }
 
 export const termConfigured = signal(false); // a termd token is set
@@ -116,6 +120,12 @@ export function focusTab(id: string) {
   if (s) requestAnimationFrame(() => { if (termHost.isConnected) s.fit.fit(); s.term.focus(); });
 }
 
+export function showTab(id: string) {
+  if (termDocked.value && route.value.view !== "terms") dockHidden.value = false;
+  else if (route.value.view !== "terms") go({ view: "terms" });
+  focusTab(id);
+}
+
 export async function closeTab(id: string) {
   if (!T.has(id)) return;
   removeLocal(id);
@@ -127,10 +137,8 @@ export async function launch(project: string, kind: string) {
   if (!xtermLoaded()) { toast("Terminal library unavailable", "err"); return; }
   try {
     const tab = await tapi("POST", "/tabs", { project, kind });
-    const s = add(tab);
-    if (termDocked.value && route.value.view !== "terms") dockHidden.value = false;
-    else if (route.value.view !== "terms") go({ view: "terms" });
-    focusTab(s.tab.id);
+    add(tab);
+    showTab(tab.id);
   } catch (err: any) {
     if (!err?.httpStatus) termUp.value = false;
     toast(err?.message || "Could not reach termd", "err");
@@ -168,6 +176,21 @@ export async function initTerm() {
   termURL.value = baseURL = TD.url.replace(/\/+$/, "");
   addEventListener("resize", () => { dockHeight.value = clampH(dockHeight.value); refit(); });
   await connectTermd();
+  setInterval(refreshStates, 3000);
+}
+
+async function refreshStates() {
+  if (!T.size) return;
+  let list: TermTab[] = [];
+  try { list = await tapi("GET", "/tabs"); } catch { /* service is down: every state below becomes unknown */ }
+  let changed = false;
+  for (const s of T.values()) {
+    const t = list.find((x) => x.id === s.tab.id);
+    if (s.tab.state === t?.state && s.tab.since === t?.since && (!t || s.tab.agentId === t.agentId)) continue;
+    s.tab = { ...s.tab, ...t, state: t?.state, since: t?.since };
+    changed = true;
+  }
+  if (changed) sync();
 }
 
 // Also the "Try again" button, so tabs already on screen are kept.

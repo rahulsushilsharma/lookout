@@ -7,3 +7,5 @@
 - Stale = Doing task with no log line naming its ID in 3 days; `task start` logs so a fresh claim isn't stale.
 - Owner names must match live session agent names (`claude`, `agy`) for the dashboard to link agent to task.
 - Antigravity is read from JSONL transcripts by default; `-agy-sqlite` adds its SQLite DBs (lag and missing transcripts).
+- `lookout term` (internal/term) replaces the standalone `termd` project; it keeps the state folder `~/.local/state/termd` and the unit name `termd`. Restarting it stops every agent in its tabs, so test with a separate `HOME`, `-port` and `-termd`.
+- Agent state (`internal/term/screen.go`) comes from footer key hints on the rendered screen. When claude or agy change their UI, capture the new footer as a case in `screen_test.go` first.

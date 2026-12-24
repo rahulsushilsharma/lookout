@@ -1,8 +1,9 @@
 // "Needs you" queue: things waiting on a human decision, built only from data the server already sends.
+import type { TermTab } from "./term";
 import type { Project, Session } from "./types";
 import { hasAhead, sessState } from "./util";
 
-export type NeedKind = "agent" | "stale" | "git" | "unclaimed";
+export type NeedKind = "waiting" | "agent" | "stale" | "git" | "unclaimed";
 export interface Need {
   key: string;
   kind: NeedKind;
@@ -12,15 +13,24 @@ export interface Need {
   at: number; // ms timestamp, for sorting and "ago"
   taskId?: number;
   session?: Session;
+  tabId?: string;
 }
 
-const RANK: Record<NeedKind, number> = { agent: 0, stale: 1, git: 2, unclaimed: 3 };
+const RANK: Record<NeedKind, number> = { waiting: 0, agent: 1, stale: 2, git: 3, unclaimed: 4 };
+const WAITING: Partial<Record<NonNullable<TermTab["state"]>, string>> = { approval: "needs your approval", question: "asked you a question", trust: "asks if you trust this folder" };
+export const waitingFor = (t: TermTab) => (t.state && WAITING[t.state]) || "";
 
-export function buildNeeds(ps: Project[], sess: Iterable<Session>, now = Date.now()): Need[] {
+export function buildNeeds(ps: Project[], sess: Iterable<Session>, now = Date.now(), tabs: TermTab[] = []): Need[] {
   const out: Need[] = [];
+  const known = new Set<string>(); // sessions whose screen already tells us more than silence does
+  for (const t of tabs) {
+    const why = waitingFor(t);
+    if (t.agentId && (why || t.state === "working")) known.add(t.agentId);
+    if (why) out.push({ key: "w:" + t.id, kind: "waiting", project: t.project, title: `${t.kind === "shell" ? "An agent" : "@" + t.kind} ${why}`, detail: "Answer in its terminal tab", at: t.since || now, tabId: t.id });
+  }
   // An agent that went quiet after working is often waiting on a prompt or an approval.
   for (const s of sess) {
-    if (sessState(s, now) !== "idle") continue;
+    if (known.has(s.id) || sessState(s, now) !== "idle") continue;
     const last = s.actions?.[s.actions.length - 1]?.a || "";
     out.push({ key: "a:" + s.id, kind: "agent", project: s.project, title: `@${s.agent} went quiet`, detail: last || s.prompt || "No recent action", at: s.last, session: s });
   }
@@ -42,4 +52,4 @@ export function buildNeeds(ps: Project[], sess: Iterable<Session>, now = Date.no
   return out.sort((a, b) => RANK[a.kind] - RANK[b.kind] || b.at - a.at);
 }
 
-export const NEED_LABEL: Record<NeedKind, string> = { agent: "Agent quiet", stale: "Stale task", git: "Git", unclaimed: "Unclaimed" };
+export const NEED_LABEL: Record<NeedKind, string> = { waiting: "Waiting for you", agent: "Agent quiet", stale: "Stale task", git: "Git", unclaimed: "Unclaimed" };
