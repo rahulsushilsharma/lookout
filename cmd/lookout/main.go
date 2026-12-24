@@ -36,7 +36,7 @@ func run(args []string, in io.Reader, out, errOut io.Writer) int {
 	live.RegisterAgySQLFlag(fs, &agySQL)
 	termd := fs.String("termd", "http://127.0.0.1:4322", "URL of the optional terminal service (lookout term listens here)")
 	fs.Usage = func() {
-		fmt.Fprintln(errOut, "usage: lookout [flags] [serve|status]\n\n  serve   live dashboard on http://127.0.0.1:PORT (default)\n  status  write STATUS.md\n  term [install]           keep terminal tabs alive for the dashboard; install = start at login (systemd)\n  init [project]           create .lookout/ (never overwrites)\n  brief [project] [--full] print the project brief (~2k tokens)\n  task add \"<title>\" [@owner] [#label] | start <id> [@owner] | done <id>\n  hook start|stop          for Claude Code hooks; silent without .lookout/\n\nflags:")
+		fmt.Fprintln(errOut, "usage: lookout [flags] [serve|status]\n\n  serve   live dashboard on http://127.0.0.1:PORT (default)\n  status  write STATUS.md\n  term [install]           keep terminal tabs alive for the dashboard; install = start at login (systemd or launchd)\n  init [project]           create .lookout/ (never overwrites)\n  brief [project] [--full] print the project brief (~2k tokens)\n  task add \"<title>\" [@owner] [#label] | start <id> [@owner] | done <id>\n  hook start|stop          for Claude Code hooks; silent without .lookout/\n\nflags:")
 		fs.PrintDefaults()
 	}
 	if err := fs.Parse(args); err != nil {
@@ -70,8 +70,9 @@ func run(args []string, in io.Reader, out, errOut io.Writer) int {
 		case fs.NArg() == 1:
 			err = term.Serve(abs, home, *termd, *port)
 		case fs.NArg() == 2 && fs.Arg(1) == "install":
-			if err = term.Install(abs, home, *termd, *port); err == nil {
-				fmt.Fprintln(out, "lookout term installed as the user service termd; it starts at login.\nIf termd was already running, it keeps the old version until: systemctl --user restart termd (this stops the agents in its tabs)")
+			var note string
+			if note, err = term.Install(abs, home, *termd, *port); err == nil {
+				fmt.Fprintln(out, note)
 			}
 		default:
 			fs.Usage()

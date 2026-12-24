@@ -11,6 +11,7 @@ import (
 	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
+	"encoding/xml"
 	"errors"
 	"fmt"
 	"log"
@@ -21,7 +22,9 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -677,30 +680,122 @@ WantedBy=default.target
 `, unitQuote(exe), unitQuote(root), unitQuote(rawURL), dashPort, env("PATH", path), env("SHELL", shell))
 }
 
-// Install writes a systemd user service and starts it. The unit keeps the name termd, so it replaces a standalone termd.
-func Install(root, home, rawURL string, dashPort int) error {
-	if _, err := listenAddr(rawURL); err != nil {
-		return err
+// launchdLabel names the macOS login agent.
+const launchdLabel = "lookout.term"
+
+func launchdPlist(exe, root, rawURL string, dashPort int, env map[string]string, logPath string) string {
+	esc := func(v string) string {
+		var b strings.Builder
+		_ = xml.EscapeText(&b, []byte(v)) // a strings.Builder never fails
+		return b.String()
 	}
-	if _, err := exec.LookPath("systemctl"); err != nil {
-		return errors.New("term install needs systemd; run `lookout term` from your own login script instead")
+	envKeys := make([]string, 0, len(env))
+	for k := range env {
+		envKeys = append(envKeys, k)
+	}
+	slices.Sort(envKeys)
+	var args, vars strings.Builder
+	for _, a := range []string{exe, "-root", root, "-termd", rawURL, "-port", strconv.Itoa(dashPort), "term"} {
+		fmt.Fprintf(&args, "\t\t<string>%s</string>\n", esc(a))
+	}
+	for _, k := range envKeys {
+		fmt.Fprintf(&vars, "\t\t<key>%s</key>\n\t\t<string>%s</string>\n", esc(k), esc(env[k]))
+	}
+	return fmt.Sprintf(`<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>%s</string>
+	<key>ProgramArguments</key>
+	<array>
+%s	</array>
+	<key>EnvironmentVariables</key>
+	<dict>
+%s	</dict>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>KeepAlive</key>
+	<dict>
+		<key>SuccessfulExit</key>
+		<false/>
+	</dict>
+	<!-- the default type throttles CPU and disk, which would slow builds run in the tabs -->
+	<key>ProcessType</key>
+	<string>Interactive</string>
+	<key>StandardErrorPath</key>
+	<string>%s</string>
+</dict>
+</plist>
+`, launchdLabel, &args, &vars, esc(logPath))
+}
+
+// Install starts lookout term at login, through launchd on macOS and systemd elsewhere, and returns what to tell the user.
+// It never restarts a running service, because that would stop the agents in its tabs.
+func Install(root, home, rawURL string, dashPort int) (string, error) {
+	if _, err := listenAddr(rawURL); err != nil {
+		return "", err
 	}
 	exe, err := os.Executable()
 	if err != nil {
-		return err
+		return "", err
+	}
+	if runtime.GOOS == "darwin" {
+		return installLaunchd(exe, root, home, rawURL, dashPort)
+	}
+	return installSystemd(exe, root, home, rawURL, dashPort)
+}
+
+func installLaunchd(exe, root, home, rawURL string, dashPort int) (string, error) {
+	// launchd sets a bare PATH and no locale; keep the installing shell's.
+	env := map[string]string{}
+	for _, k := range []string{"PATH", "SHELL", "LANG", "LC_ALL", "LC_CTYPE"} {
+		if v := os.Getenv(k); v != "" {
+			env[k] = v
+		}
+	}
+	dir, logs := filepath.Join(home, "Library/LaunchAgents"), filepath.Join(home, "Library/Logs")
+	for _, d := range []string{dir, logs} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			return "", err
+		}
+	}
+	plist := filepath.Join(dir, launchdLabel+".plist")
+	p := launchdPlist(exe, root, rawURL, dashPort, env, filepath.Join(logs, "lookout-term.log"))
+	if err := os.WriteFile(plist, []byte(p), 0o644); err != nil {
+		return "", err
+	}
+	domain := fmt.Sprintf("gui/%d", os.Getuid())
+	job := domain + "/" + launchdLabel
+	if exec.Command("launchctl", "print", job).Run() == nil {
+		return "lookout term is already loaded; a running one keeps the old version until you log in again, or until:\n  launchctl bootout " + job +
+			"; sleep 2; launchctl bootstrap " + domain + " ~/Library/LaunchAgents/" + launchdLabel + ".plist\nThis stops the agents in its tabs.", nil
+	}
+	for _, a := range [][]string{{"enable", job}, {"bootstrap", domain, plist}} {
+		if out, err := exec.Command("launchctl", a...).CombinedOutput(); err != nil {
+			return "", fmt.Errorf("launchctl %v: %w: %s", a, err, out)
+		}
+	}
+	return "lookout term installed as the launchd agent " + launchdLabel + "; it starts at login.", nil
+}
+
+// installSystemd keeps the unit name termd, so it replaces a standalone termd.
+func installSystemd(exe, root, home, rawURL string, dashPort int) (string, error) {
+	if _, err := exec.LookPath("systemctl"); err != nil {
+		return "", errors.New("term install needs systemd or macOS; run `lookout term` from your own login script instead")
 	}
 	dir := filepath.Join(home, ".config/systemd/user")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return err
+		return "", err
 	}
 	u := unit(exe, root, rawURL, dashPort, os.Getenv("PATH"), os.Getenv("SHELL"))
 	if err := os.WriteFile(filepath.Join(dir, "termd.service"), []byte(u), 0o644); err != nil {
-		return err
+		return "", err
 	}
 	for _, a := range [][]string{{"daemon-reload"}, {"enable", "--now", "termd"}} {
 		if out, err := exec.Command("systemctl", append([]string{"--user"}, a...)...).CombinedOutput(); err != nil {
-			return fmt.Errorf("systemctl %v: %w: %s", a, err, out)
+			return "", fmt.Errorf("systemctl %v: %w: %s", a, err, out)
 		}
 	}
-	return nil
+	return "lookout term installed as the user service termd; it starts at login.\nIf termd was already running, it keeps the old version until: systemctl --user restart termd (this stops the agents in its tabs)", nil
 }

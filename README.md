@@ -75,7 +75,7 @@ The default UI makes zero external network requests (all icons are inline SVGs).
 
 - It reads the bottom of each tab's screen to tell when `claude` or `agy` needs an approval, asked you a question, or asks to trust a folder. Those tabs top the "Needs you" list, and one click opens the terminal so you answer there. Lookout never answers for you, and only the state leaves the service, never screen text. A changed agent UI can break detection; the tab then shows no state.
 - Give it the same `-root`, `-port` and `-termd` as the dashboard; it only accepts requests from that dashboard port.
-- `lookout -root ~/projects term install` starts it at login through systemd (Linux). On macOS, start it yourself. On Windows, use WSL2.
+- `lookout -root ~/projects term install` starts it at login through systemd (Linux) or launchd (macOS; errors go to `~/Library/Logs/lookout-term.log`). If your projects are in Desktop, Documents or Downloads, macOS may ask you to let `lookout` read that folder. On Windows, use WSL2.
 - Stopping it stops the agents in its tabs. On the next start it reopens the tabs and asks `claude` and `agy` to resume their conversations.
 - It can open a shell, so it listens on localhost only and needs the token in `~/.local/state/termd/token`. Tab list and scrollback are saved in the same folder, readable only by you.
 

@@ -1,9 +1,10 @@
 # Tasks
 
 ## Open
-- [ ] T29 lookout term auto-start on macOS (launchd); Windows later #term
+- [ ] T30 lookout term on Windows: run the tabs, then auto-start #term
 
 ## Doing
+- [ ] T29 lookout term auto-start on macOS (launchd); Windows later @claude #term
 
 ## Done
 - [x] T5 brief cap: trim per section instead of cutting the tail @claude #brief 2026-12-08

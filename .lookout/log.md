@@ -68,3 +68,4 @@
 2026-12-24 15:55 @claude T28 done: Screen detection in lookout term: approval, question, working, idle for claude and agy
 2026-12-24 15:55 @claude T23 started: Needs you: show which agent is waiting and why, one click opens its tab (replaces Approve/Deny)
 2026-12-24 15:56 @claude T23 done: Needs you: show which agent is waiting and why, one click opens its tab (replaces Approve/Deny)
+2026-12-24 17:33 @claude T29 started: lookout term auto-start on macOS (launchd); Windows later
