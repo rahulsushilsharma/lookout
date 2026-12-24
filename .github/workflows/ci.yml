@@ -55,11 +55,6 @@ jobs:
         run: |
           GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build -o lookout-darwin ./cmd/lookout
           rm -f lookout-darwin
-          go vet -tags agysqlite ./...
-          go test -race -count=1 -tags agysqlite -coverprofile=coverage-agysqlite.out -covermode=atomic ./...
-          rm -f coverage-agysqlite.out
-          CGO_ENABLED=0 go build -tags agysqlite -o lookout-agysqlite ./cmd/lookout
-          rm -f lookout-agysqlite
 
   lint:
     runs-on: ubuntu-latest

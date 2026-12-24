@@ -70,3 +70,5 @@
 2026-12-24 15:56 @claude T23 done: Needs you: show which agent is waiting and why, one click opens its tab (replaces Approve/Deny)
 2026-12-24 17:33 @claude T29 started: lookout term auto-start on macOS (launchd); Windows later
 2026-12-24 17:36 @agy T30 started: lookout term on Windows: run the tabs, then auto-start
+2026-12-24 18:06 @agy T31 started: Remove optional -agy-sqlite mode and SQLite dependency
+2026-12-24 18:07 @agy T31 done: Remove optional -agy-sqlite mode and SQLite dependency

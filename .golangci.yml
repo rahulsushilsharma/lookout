@@ -1,9 +1,5 @@
 version: "2"
 
-run:
-  build-tags:
-    - agysqlite
-
 linters:
   # Defaults (errcheck, govet, ineffassign, staticcheck, unused) plus:
   enable:

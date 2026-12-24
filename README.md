@@ -5,7 +5,7 @@
 One Go binary that shows every project folder under a root directory: stack, git state (uncommitted, unpushed, no remote), recent commits, TODO count. It also shows what your coding agents are doing right now, read from the logs they already write to disk:
 
 - Claude Code: `~/.claude/projects/**/*.jsonl` (subagents included)
-- Antigravity CLI: `~/.gemini/antigravity-cli/brain/*/.system_generated/logs/transcript.jsonl` (its internal SQLite DBs only with `-agy-sqlite`)
+- Antigravity CLI: `~/.gemini/antigravity-cli/brain/*/.system_generated/logs/transcript.jsonl`
 
 Each session shows its model and token use (uncached input, cache reads, output), summed from those logs.
 
@@ -19,7 +19,7 @@ Download a prebuilt binary from [GitHub Releases](https://github.com/rahulsushil
 go install github.com/rahulsushilsharma/lookout/cmd/lookout@latest
 ```
 
-Or build from source: `CGO_ENABLED=0 go build ./cmd/lookout` (no cgo; add `-tags agysqlite` if you want the optional `-agy-sqlite` flag).
+Or build from source: `CGO_ENABLED=0 go build ./cmd/lookout` (no cgo).
 
 Lint Go code with [golangci-lint](https://golangci-lint.run) v2 (`golangci-lint run`, config in `.golangci.yml`); CI runs it on every push and pull request, and the release workflow runs it before tagging a build.
 
@@ -42,7 +42,6 @@ lookout -root ~/projects term       # optional: keep terminal tabs alive (term i
 | `-root` | `$LOOKOUT_ROOT` (falls back to `$DASH_ROOT`), else current dir | folder whose subfolders are projects (only scan trusted folders; `serve`/`status` run `git` inside them) |
 | `-port` | `4321` | port for `serve` |
 | `-out` | `.` | where `status` writes its files |
-| `-agy-sqlite` | off (requires `-tags agysqlite`) | also read Antigravity's undocumented internal SQLite DBs at your own risk; covers conversations without a transcript |
 | `-termd` | `http://127.0.0.1:4322` | where `lookout term` listens and the dashboard looks for it (token is only sent to loopback HTTP or HTTPS URLs) |
 
 If you add `lookout hook start|stop` globally, set `-root ~/projects` or `$LOOKOUT_ROOT` so untrusted repos outside that folder are ignored.
@@ -85,6 +84,6 @@ It never reads, stores or reuses agent credentials or OAuth tokens, never modifi
 
 ## License
 
-MIT. Default builds link the Go standard library plus `github.com/hinshun/vt10x` (MIT), `github.com/coder/websocket` (ISC), `github.com/creack/pty` (MIT, Linux/macOS) and `golang.org/x/sys` (BSD-3-Clause, Windows) for `lookout term`. Building with `-tags agysqlite` includes `modernc.org/sqlite` and `github.com/fsnotify/fsnotify` (`BSD-3-Clause`, `MIT`, plus transitive `MPL-2.0` on `github.com/hashicorp/golang-lru/v2`). Frontend assets loaded from jsDelivr when the terminal service is set up (`@xterm/xterm`, `@xterm/addon-fit`) are MIT-licensed. The bundled UI includes Preact, @preact/signals, Radix UI (dialog and dropdown menu), cmdk, clsx and tailwind-merge, and the stylesheet includes Tailwind CSS (all MIT).
+MIT. Default builds link the Go standard library plus `github.com/hinshun/vt10x` (MIT), `github.com/coder/websocket` (ISC), `github.com/creack/pty` (MIT, Linux/macOS) and `golang.org/x/sys` (BSD-3-Clause, Windows) for `lookout term`. Frontend assets loaded from jsDelivr when the terminal service is set up (`@xterm/xterm`, `@xterm/addon-fit`) are MIT-licensed. The bundled UI includes Preact, @preact/signals, Radix UI (dialog and dropdown menu), cmdk, clsx and tailwind-merge, and the stylesheet includes Tailwind CSS (all MIT).
 
 Not affiliated with or endorsed by Anthropic or Google. Claude and Claude Code are trademarks of Anthropic, PBC; Antigravity is a trademark of Google LLC. They are named only to say which log files this tool reads.

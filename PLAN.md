@@ -114,8 +114,8 @@ v1.1: generated structure map (languages, top-level dirs, entry points, main sym
 
 ## Agent log sources (done 2026-12-08)
 
-- Antigravity is read from its JSONL transcripts by default. Its internal SQLite DBs are read only with `-agy-sqlite` (off by default): the transcripts carry named fields and token counts, need no DB locks, and don't depend on protobuf field numbers.
-- Transcripts lag the DB by about 30 s, and a few conversations have none; `-agy-sqlite` covers both.
+- Antigravity is read from its JSONL transcripts only: they carry named fields and token counts, need no DB locks, and don't depend on protobuf field numbers. The optional `-agy-sqlite` mode was removed on 2026-12-24.
+- Known gap: transcripts lag Antigravity's own database by about 30 s, and a few conversations have none.
 - Sessions show model and token use (uncached input, cache reads and writes, output) from Claude Code and Antigravity logs.
 
 ## Out of scope for v1

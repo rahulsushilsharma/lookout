@@ -63,7 +63,6 @@ func (s *Server) loop(ctx context.Context) {
 	defer mid.Stop()
 	defer slow.Stop()
 
-	agyEvents := s.live.Watch(ctx)
 	dirty := map[string]bool{}
 	pollAndBroadcast := func() {
 		changed, dirtyProjs := s.live.Poll()
@@ -79,12 +78,6 @@ func (s *Server) loop(ctx context.Context) {
 		select {
 		case <-ctx.Done():
 			return
-		case _, ok := <-agyEvents:
-			if !ok {
-				agyEvents = nil
-				continue
-			}
-			pollAndBroadcast()
 		case <-fast.C:
 			pollAndBroadcast()
 		case <-mid.C:
@@ -369,7 +362,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 var staticFiles = http.FileServer(http.FS(web.FS))
 
-func Serve(root, home string, port int, termdURL string, agySQL bool) error {
+func Serve(root, home string, port int, termdURL string) error {
 	var termdToken string
 	if termdURL != "" {
 		if isSafeTermdURL(termdURL) {
@@ -380,7 +373,6 @@ func Serve(root, home string, port int, termdURL string, agySQL bool) error {
 		}
 	}
 	cfg := live.DefaultConfig(root, home)
-	cfg.AgySQL = agySQL
 	s := New(root, termdURL, termdToken, os.Getenv("USER"), port, live.New(cfg))
 	s.ws.Rescan()
 	s.live.Poll()

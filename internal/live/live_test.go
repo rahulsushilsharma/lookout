@@ -1,7 +1,6 @@
 package live
 
 import (
-	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -290,12 +289,9 @@ func TestAgyArgsAndWriteTools(t *testing.T) {
 	}
 }
 
-func TestWatchNilWithoutSQLiteAndConcurrentPollRecent(t *testing.T) {
+func TestConcurrentPollRecent(t *testing.T) {
 	now := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
 	l, claudeDir, _ := newTestLive(t, "/p", now)
-	if ch := l.Watch(context.Background()); ch != nil {
-		t.Fatalf("expected nil Watch channel when AgySQL=false")
-	}
 
 	projDir := filepath.Join(claudeDir, "proj")
 	_ = os.MkdirAll(projDir, 0o755)

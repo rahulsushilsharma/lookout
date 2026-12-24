@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/rahulsushilsharma/lookout/internal/cli"
-	"github.com/rahulsushilsharma/lookout/internal/live"
 	"github.com/rahulsushilsharma/lookout/internal/project"
 	"github.com/rahulsushilsharma/lookout/internal/server"
 	"github.com/rahulsushilsharma/lookout/internal/term"
@@ -32,8 +31,6 @@ func run(args []string, in io.Reader, out, errOut io.Writer) int {
 	root := fs.String("root", defaultRoot(), "folder whose subfolders are projects (default: $LOOKOUT_ROOT, else current dir)")
 	port := fs.Int("port", 4321, "port for serve (always binds 127.0.0.1)")
 	outDir := fs.String("out", ".", "folder that status writes STATUS.md into")
-	var agySQL bool
-	live.RegisterAgySQLFlag(fs, &agySQL)
 	termd := fs.String("termd", "http://127.0.0.1:4322", "URL of the optional terminal service (lookout term listens here)")
 	fs.Usage = func() {
 		fmt.Fprintln(errOut, "usage: lookout [flags] [serve|status]\n\n  serve   live dashboard on http://127.0.0.1:PORT (default)\n  status  write STATUS.md\n  term [install|start]     keep terminal tabs alive for the dashboard; install = start at login (systemd, launchd, or Windows)\n  init [project]           create .lookout/ (never overwrites)\n  brief [project] [--full] print the project brief (~2k tokens)\n  task add \"<title>\" [@owner] [#label] | start <id> [@owner] | done <id>\n  hook start|stop          for Claude Code hooks; silent without .lookout/\n\nflags:")
@@ -59,7 +56,7 @@ func run(args []string, in io.Reader, out, errOut io.Writer) int {
 
 	switch fs.Arg(0) {
 	case "", "serve":
-		if err := server.Serve(abs, home, *port, *termd, agySQL); err != nil {
+		if err := server.Serve(abs, home, *port, *termd); err != nil {
 			fmt.Fprintln(errOut, "lookout:", err)
 			return 1
 		}
