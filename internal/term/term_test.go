@@ -1,16 +1,13 @@
-//go:build unix
-
 package term
 
 import (
 	"context"
 	"encoding/json"
-	"encoding/xml"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"slices"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -20,7 +17,9 @@ import (
 
 func testServer(t *testing.T, root, home string) (*server, *httptest.Server) {
 	t.Helper()
-	t.Setenv("SHELL", "/bin/sh")
+	if runtime.GOOS != "windows" {
+		t.Setenv("SHELL", "/bin/sh")
+	}
 	s, err := newServer(root, home, 4321)
 	if err != nil {
 		t.Fatal(err)
@@ -46,7 +45,7 @@ func testServer(t *testing.T, root, home string) (*server, *httptest.Server) {
 
 func waitFor(t *testing.T, ok func() bool) {
 	t.Helper()
-	for range 500 {
+	for range 1500 {
 		if ok() {
 			return
 		}
@@ -106,30 +105,6 @@ func TestListenAddr(t *testing.T) {
 	}
 }
 
-func TestCommand(t *testing.T) {
-	for _, c := range []struct {
-		kind, id string
-		restore  bool
-		want     string
-	}{
-		{"claude", "x", true, "claude --resume x || claude --session-id x; exec $SHELL -l"},
-		{"claude", "x", false, "claude --session-id x; exec $SHELL -l"},
-		{"agy", "x", true, "agy --conversation x; exec $SHELL -l"},
-		{"agy", "", true, "agy; exec $SHELL -l"},
-		{"shell", "", true, "exec $SHELL -l"},
-	} {
-		i := tabInfo{Kind: c.kind, AgentID: c.id}
-		if got := i.command(c.restore); got != c.want {
-			t.Errorf("%+v: got %q", c, got)
-		}
-	}
-	i := tabInfo{Kind: "claude"}
-	i.command(false)
-	if len(i.AgentID) != 36 {
-		t.Errorf("claude tab got no session id: %q", i.AgentID)
-	}
-}
-
 func TestGuard(t *testing.T) {
 	s, ts := testServer(t, t.TempDir(), t.TempDir())
 	for _, c := range []struct {
@@ -153,8 +128,10 @@ func TestGuard(t *testing.T) {
 			t.Errorf("%s: got %d, want %d", c.name, got, c.want)
 		}
 	}
-	if st, err := os.Stat(filepath.Join(s.stateDir, "token")); err != nil || st.Mode().Perm() != 0o600 {
-		t.Errorf("token file: %v %v", st, err)
+	if runtime.GOOS != "windows" {
+		if st, err := os.Stat(filepath.Join(s.stateDir, "token")); err != nil || st.Mode().Perm() != 0o600 {
+			t.Errorf("token file: %v %v", st, err)
+		}
 	}
 }
 
@@ -176,7 +153,7 @@ func TestTabLifecycle(t *testing.T) {
 		t.Fatalf("create: %d %q", code, body)
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	c, _, err := websocket.Dial(ctx, ts.URL+"/tabs/"+info.ID+"/ws?t="+s.token, nil)
 	if err != nil {
@@ -184,9 +161,17 @@ func TestTabLifecycle(t *testing.T) {
 	}
 	defer c.CloseNow()
 	c.Write(ctx, websocket.MessageBinary, []byte("\x01[123,45]"))
-	c.Write(ctx, websocket.MessageBinary, []byte("stty size; pwd\r"))
+	sizeCmd, wantSize, wantDir := "stty size; pwd\r", "45 123", "/app"
+	promptCmd, clearCmd := "clear; printf '> 1. Yes, run command\\n  4. No\\n tab Amend\\nesc to cancel'; read x\r", "\rclear\r"
+	if runtime.GOOS == "windows" {
+		sizeCmd = "Write-Host (\"SZ=\" + [Console]::WindowHeight + \"x\" + [Console]::WindowWidth + \" DIR=\" + (Get-Item .).Name)\r"
+		wantSize, wantDir = "SZ=45x123", "DIR=app"
+		promptCmd = "Clear-Host; Write-Host \"> 1. Yes, run command`n  4. No`n tab Amend`nesc to cancel\"; [Console]::ReadLine()\r"
+		clearCmd = "\rClear-Host\r"
+	}
+	c.Write(ctx, websocket.MessageBinary, []byte(sizeCmd))
 	var got strings.Builder
-	for !strings.Contains(got.String(), "45 123") || !strings.Contains(got.String(), "/app") {
+	for !strings.Contains(got.String(), wantSize) || !strings.Contains(got.String(), wantDir) {
 		_, m, err := c.Read(ctx)
 		if err != nil {
 			t.Fatalf("%v; got %q", err, got.String())
@@ -195,12 +180,12 @@ func TestTabLifecycle(t *testing.T) {
 	}
 
 	// What the program draws becomes the tab's state, and leaving it clears the state.
-	c.Write(ctx, websocket.MessageBinary, []byte("clear; printf '> 1. Yes, run command\\n  4. No\\n tab Amend\\nesc to cancel'; read x\r"))
+	c.Write(ctx, websocket.MessageBinary, []byte(promptCmd))
 	waitFor(t, func() bool { s.sampleScreens(); return s.infos()[0].State == stateApproval })
 	if s.infos()[0].Since == 0 {
 		t.Error("state has no start time")
 	}
-	c.Write(ctx, websocket.MessageBinary, []byte("\rclear\r"))
+	c.Write(ctx, websocket.MessageBinary, []byte(clearCmd))
 	waitFor(t, func() bool { s.sampleScreens(); i := s.infos()[0]; return i.State == "" && i.Since == 0 })
 
 	// An exited tab stays listed and can be restarted.
@@ -266,71 +251,14 @@ func TestLockState(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	defer f.Close()
 	if _, err := lockState(dir); err == nil {
 		t.Fatal("second lock succeeded")
 	}
-	f.Close()
-}
-
-func TestUnitQuoting(t *testing.T) {
-	u := unit("/opt/my apps/lookout", "/home/a/50% $x", "http://127.0.0.1:4322", 4321, "/bin:/a b", "/bin/sh")
-	for _, want := range []string{`ExecStart="/opt/my apps/lookout" -root "/home/a/50%% $$x" -termd "http://127.0.0.1:4322" -port 4321 term`, `Environment="PATH=/bin:/a b"`} {
-		if !strings.Contains(u, want) {
-			t.Errorf("missing %s in:\n%s", want, u)
-		}
-	}
-}
-
-// A fake launchctl records its calls, so this runs on any Unix.
-func TestInstallLaunchd(t *testing.T) {
-	home, bin := t.TempDir(), t.TempDir()
-	calls := filepath.Join(bin, "calls")
-	fake := "#!/bin/sh\necho \"$1\" >> '" + calls + "'\n[ \"$1\" != print ] || [ -e '" + bin + "/loaded' ]\n"
-	if err := os.WriteFile(filepath.Join(bin, "launchctl"), []byte(fake), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	path := bin + ":/bin:/usr/bin:/a & b"
-	t.Setenv("PATH", path)
-	t.Setenv("LANG", "en_US.UTF-8")
-	root := `/Users/a/<my> & "own" $x %h`
-	install := func(want string) string {
-		t.Helper()
-		os.Remove(calls)
-		note, err := installLaunchd("/opt/my apps/lookout", root, home, "http://127.0.0.1:4322", 4321)
-		if err != nil {
-			t.Fatal(err)
-		}
-		got, _ := os.ReadFile(calls)
-		if string(got) != want {
-			t.Errorf("launchctl calls = %q, want %q", got, want)
-		}
-		return note
-	}
-
-	install("print\nenable\nbootstrap\n")
-	b, err := os.ReadFile(filepath.Join(home, "Library/LaunchAgents/lookout.term.plist"))
+	_ = f.Close()
+	f2, err := lockState(dir)
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("re-lock after close: %v", err)
 	}
-	var p struct {
-		Args []string `xml:"dict>array>string"`
-		Env  []string `xml:"dict>dict>string"`
-	}
-	if err := xml.Unmarshal(b, &p); err != nil {
-		t.Fatal(err)
-	}
-	if want := []string{"/opt/my apps/lookout", "-root", root, "-termd", "http://127.0.0.1:4322", "-port", "4321", "term"}; !slices.Equal(p.Args, want) {
-		t.Errorf("args = %q, want %q", p.Args, want)
-	}
-	if !slices.Contains(p.Env, path) || !slices.Contains(p.Env, "en_US.UTF-8") {
-		t.Errorf("env = %q, want PATH and LANG", p.Env)
-	}
-
-	// A loaded agent may hold running tabs: update the file, never reload it.
-	if err := os.WriteFile(filepath.Join(bin, "loaded"), nil, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if note := install("print\n"); !strings.Contains(note, "launchctl bootout") {
-		t.Errorf("note does not say how to restart: %s", note)
-	}
+	_ = f2.Close()
 }

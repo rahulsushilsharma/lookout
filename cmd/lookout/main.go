@@ -36,7 +36,7 @@ func run(args []string, in io.Reader, out, errOut io.Writer) int {
 	live.RegisterAgySQLFlag(fs, &agySQL)
 	termd := fs.String("termd", "http://127.0.0.1:4322", "URL of the optional terminal service (lookout term listens here)")
 	fs.Usage = func() {
-		fmt.Fprintln(errOut, "usage: lookout [flags] [serve|status]\n\n  serve   live dashboard on http://127.0.0.1:PORT (default)\n  status  write STATUS.md\n  term [install]           keep terminal tabs alive for the dashboard; install = start at login (systemd or launchd)\n  init [project]           create .lookout/ (never overwrites)\n  brief [project] [--full] print the project brief (~2k tokens)\n  task add \"<title>\" [@owner] [#label] | start <id> [@owner] | done <id>\n  hook start|stop          for Claude Code hooks; silent without .lookout/\n\nflags:")
+		fmt.Fprintln(errOut, "usage: lookout [flags] [serve|status]\n\n  serve   live dashboard on http://127.0.0.1:PORT (default)\n  status  write STATUS.md\n  term [install|start]     keep terminal tabs alive for the dashboard; install = start at login (systemd, launchd, or Windows)\n  init [project]           create .lookout/ (never overwrites)\n  brief [project] [--full] print the project brief (~2k tokens)\n  task add \"<title>\" [@owner] [#label] | start <id> [@owner] | done <id>\n  hook start|stop          for Claude Code hooks; silent without .lookout/\n\nflags:")
 		fs.PrintDefaults()
 	}
 	if err := fs.Parse(args); err != nil {
@@ -74,6 +74,8 @@ func run(args []string, in io.Reader, out, errOut io.Writer) int {
 			if note, err = term.Install(abs, home, *termd, *port); err == nil {
 				fmt.Fprintln(out, note)
 			}
+		case fs.NArg() == 2 && fs.Arg(1) == "start":
+			err = term.StartBackground(abs, home, *termd, *port)
 		default:
 			fs.Usage()
 			return 2

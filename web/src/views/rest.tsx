@@ -230,7 +230,7 @@ function TerminalsOff() {
   return (
     <Empty title={xtermLoaded() ? "The terminal service is not answering" : "Could not load the terminal library"}>
       {xtermLoaded()
-        ? <>Lookout tried <code class="mono">{termURL.value}</code>. Start it with <code class="mono">lookout -root &lt;projects folder&gt; term</code>, or, if you installed it as a service, <code class="mono">systemctl --user start termd</code> (Linux) or <code class="mono">launchctl kickstart gui/$(id -u)/lookout.term</code> (macOS).</>
+        ? <>Lookout tried <code class="mono">{termURL.value}</code>. Start it with <code class="mono">lookout -root &lt;projects folder&gt; term</code>, or, if you installed it as a service, <code class="mono">systemctl --user start termd</code> (Linux), <code class="mono">launchctl kickstart gui/$(id -u)/lookout.term</code> (macOS), or <code class="mono">lookout -root &lt;projects folder&gt; term start</code> (Windows).</>
         : <>It comes from <code class="mono">cdn.jsdelivr.net</code>. Check your connection.</>}
       <span class="mt-3 block"><button class="btn btn-primary" onClick={connectTermd}>Try again</button></span>
     </Empty>
