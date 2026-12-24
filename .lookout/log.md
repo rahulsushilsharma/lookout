@@ -72,3 +72,5 @@
 2026-12-24 17:36 @agy T30 started: lookout term on Windows: run the tabs, then auto-start
 2026-12-24 18:06 @agy T31 started: Remove optional -agy-sqlite mode and SQLite dependency
 2026-12-24 18:07 @agy T31 done: Remove optional -agy-sqlite mode and SQLite dependency
+2026-12-24 22:51 @claude T32 started: Phase 0: interview guide for 10 developers who use coding agents
+2026-12-24 22:51 @claude T32 done: Phase 0: interview guide for 10 developers who use coding agents

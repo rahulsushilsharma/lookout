@@ -36,3 +36,4 @@
 - [x] T28 Screen detection in lookout term: approval, question, working, idle for claude and agy @claude #term 2026-12-24
 - [x] T23 Needs you: show which agent is waiting and why, one click opens its tab (replaces Approve/Deny) @claude #ui 2026-12-24
 - [x] T31 Remove optional -agy-sqlite mode and SQLite dependency @agy 2026-12-24
+- [x] T32 Phase 0: interview guide for 10 developers who use coding agents @claude #research 2026-12-24
