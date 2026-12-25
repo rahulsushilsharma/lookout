@@ -169,7 +169,8 @@ func TestStopNudge(t *testing.T) {
 	if got := run(`{"stop_hook_active":true}`); got != "" {
 		t.Fatalf("second stop: want silence, got %q", got)
 	}
-	agy := `{"hookEventName":"Stop","cwd":"` + dir + `"}`
+	jsonDir, _ := json.Marshal(dir) // Windows paths need their backslashes escaped
+	agy := `{"hookEventName":"Stop","cwd":` + string(jsonDir) + `}`
 	if got := run(agy); !strings.Contains(got, `"decision":"continue"`) {
 		t.Fatalf("agy detected from stdin: want continue, got %q", got)
 	}
@@ -188,7 +189,7 @@ func TestStopNudge(t *testing.T) {
 		t.Fatalf("stdin cwd: err=%v out=%q", err, out.String())
 	}
 	out.Reset()
-	if err := hook(Env{Cwd: t.TempDir(), In: strings.NewReader(`{"hookEventName":"SessionStart","cwd":"` + dir + `"}`), Out: &out}, []string{"start"}); err != nil {
+	if err := hook(Env{Cwd: t.TempDir(), In: strings.NewReader(`{"hookEventName":"SessionStart","cwd":` + string(jsonDir) + `}`), Out: &out}, []string{"start"}); err != nil {
 		t.Fatal(err)
 	}
 	var start struct {
