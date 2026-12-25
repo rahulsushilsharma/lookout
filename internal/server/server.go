@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -353,8 +354,11 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	default:
-		if strings.HasSuffix(r.URL.Path, ".webmanifest") { // not in Go's mime table
+		switch path.Ext(r.URL.Path) {
+		case ".webmanifest": // not in Go's mime table
 			w.Header().Set("content-type", "application/manifest+json")
+		case ".js": // Windows takes this type from the registry, which can be wrong
+			w.Header().Set("content-type", "text/javascript; charset=utf-8")
 		}
 		staticFiles.ServeHTTP(w, r)
 	}

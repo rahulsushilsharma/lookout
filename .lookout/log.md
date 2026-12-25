@@ -74,3 +74,5 @@
 2026-12-24 18:07 @agy T31 done: Remove optional -agy-sqlite mode and SQLite dependency
 2026-12-24 22:51 @claude T32 started: Phase 0: interview guide for 10 developers who use coding agents
 2026-12-24 22:51 @claude T32 done: Phase 0: interview guide for 10 developers who use coding agents
+2026-12-25 20:06 @claude T33 started: Fix PR CI: errcheck lint and .js content type on Windows
+2026-12-25 20:06 @claude T33 done: Fix PR CI: errcheck lint and .js content type on Windows

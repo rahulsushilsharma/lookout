@@ -498,7 +498,7 @@ func (s *server) attachTab(w http.ResponseWriter, r *http.Request, t *tab) {
 	if err != nil {
 		return
 	}
-	defer c.CloseNow()
+	defer func() { _ = c.CloseNow() }()
 	c.SetReadLimit(1 << 20)
 	ch := make(chan []byte, 1024)
 	t.mu.Lock()

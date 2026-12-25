@@ -76,10 +76,17 @@ func do(t *testing.T, method, url, body string, hdr map[string]string) (int, str
 	}
 }
 
+func must(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestValidProject(t *testing.T) {
 	r := t.TempDir()
-	os.Mkdir(filepath.Join(r, "app"), 0o755)
-	os.WriteFile(filepath.Join(r, "file"), nil, 0o644)
+	must(t, os.Mkdir(filepath.Join(r, "app"), 0o755))
+	must(t, os.WriteFile(filepath.Join(r, "file"), nil, 0o644))
 	for p, want := range map[string]bool{"app": true, "": false, ".": false, "..": false, "app/..": false, "../x": false, "missing": false, "file": false} {
 		if got := validProject(r, p); got != want {
 			t.Errorf("validProject(%q) = %v, want %v", p, got, want)
@@ -137,7 +144,7 @@ func TestGuard(t *testing.T) {
 
 func TestTabLifecycle(t *testing.T) {
 	root, home := t.TempDir(), t.TempDir()
-	os.Mkdir(filepath.Join(root, "app"), 0o755)
+	must(t, os.Mkdir(filepath.Join(root, "app"), 0o755))
 	s, ts := testServer(t, root, home)
 	auth := map[string]string{"X-Token": s.token}
 
@@ -159,8 +166,8 @@ func TestTabLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer c.CloseNow()
-	c.Write(ctx, websocket.MessageBinary, []byte("\x01[123,45]"))
+	defer func() { _ = c.CloseNow() }()
+	must(t, c.Write(ctx, websocket.MessageBinary, []byte("\x01[123,45]")))
 	sizeCmd, wantSize, wantDir := "stty size; pwd\r", "45 123", "/app"
 	promptCmd, clearCmd := "clear; printf '> 1. Yes, run command\\n  4. No\\n tab Amend\\nesc to cancel'; read x\r", "\rclear\r"
 	if runtime.GOOS == "windows" {
@@ -169,7 +176,7 @@ func TestTabLifecycle(t *testing.T) {
 		promptCmd = "Clear-Host; Write-Host \"> 1. Yes, run command`n  4. No`n tab Amend`nesc to cancel\"; [Console]::ReadLine()\r"
 		clearCmd = "\rClear-Host\r"
 	}
-	c.Write(ctx, websocket.MessageBinary, []byte(sizeCmd))
+	must(t, c.Write(ctx, websocket.MessageBinary, []byte(sizeCmd)))
 	var got strings.Builder
 	for !strings.Contains(got.String(), wantSize) || !strings.Contains(got.String(), wantDir) {
 		_, m, err := c.Read(ctx)
@@ -180,16 +187,16 @@ func TestTabLifecycle(t *testing.T) {
 	}
 
 	// What the program draws becomes the tab's state, and leaving it clears the state.
-	c.Write(ctx, websocket.MessageBinary, []byte(promptCmd))
+	must(t, c.Write(ctx, websocket.MessageBinary, []byte(promptCmd)))
 	waitFor(t, func() bool { s.sampleScreens(); return s.infos()[0].State == stateApproval })
 	if s.infos()[0].Since == 0 {
 		t.Error("state has no start time")
 	}
-	c.Write(ctx, websocket.MessageBinary, []byte(clearCmd))
+	must(t, c.Write(ctx, websocket.MessageBinary, []byte(clearCmd)))
 	waitFor(t, func() bool { s.sampleScreens(); i := s.infos()[0]; return i.State == "" && i.Since == 0 })
 
 	// An exited tab stays listed and can be restarted.
-	c.Write(ctx, websocket.MessageBinary, []byte("exit 3\r"))
+	must(t, c.Write(ctx, websocket.MessageBinary, []byte("exit 3\r")))
 	waitFor(t, func() bool { e := s.infos()[0].Exited; return e != nil && *e == 3 })
 	if code, _ := do(t, "POST", ts.URL+"/tabs/"+info.ID+"/restart", "", auth); code != 204 || s.infos()[0].Exited != nil {
 		t.Fatalf("restart: %d %+v", code, s.infos()[0])
@@ -205,12 +212,12 @@ func TestTabLifecycle(t *testing.T) {
 
 func TestRestore(t *testing.T) {
 	root, home := t.TempDir(), t.TempDir()
-	os.Mkdir(filepath.Join(root, "app"), 0o755)
+	must(t, os.Mkdir(filepath.Join(root, "app"), 0o755))
 	s, _ := testServer(t, root, home)
 	tabs := filepath.Join(s.stateDir, "tabs.json")
 	// The format the standalone termd wrote.
-	os.WriteFile(tabs, []byte(`[{"id":"a","project":"app","kind":"shell","created":1,"exited":0,"state":"approval","since":5},{"id":"b","project":"gone","kind":"claude","agentId":"keep-me","created":2}]`), 0o600)
-	os.WriteFile(s.scrollPath("a"), []byte("old output"), 0o600)
+	must(t, os.WriteFile(tabs, []byte(`[{"id":"a","project":"app","kind":"shell","created":1,"exited":0,"state":"approval","since":5},{"id":"b","project":"gone","kind":"claude","agentId":"keep-me","created":2}]`), 0o600))
+	must(t, os.WriteFile(s.scrollPath("a"), []byte("old output"), 0o600))
 	if err := s.restore(); err != nil {
 		t.Fatal(err)
 	}
@@ -232,7 +239,7 @@ func TestRestore(t *testing.T) {
 
 func TestRestoreKeepsUnreadableList(t *testing.T) {
 	s, _ := testServer(t, t.TempDir(), t.TempDir())
-	os.WriteFile(filepath.Join(s.stateDir, "tabs.json"), []byte("{broken"), 0o600)
+	must(t, os.WriteFile(filepath.Join(s.stateDir, "tabs.json"), []byte("{broken"), 0o600))
 	if err := s.restore(); err == nil {
 		t.Fatal("want an error, not an empty start that overwrites the list")
 	}
