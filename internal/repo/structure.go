@@ -37,7 +37,7 @@ func clip(s string, n int) string {
 // skipping common dependency and build directories.
 func LastMtime(dir string) int64 {
 	var max int64
-	filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+	_ = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return nil
 		}
@@ -178,7 +178,9 @@ func StructureMap(dir string) string {
 	var b strings.Builder
 	b.WriteString("## Structure\n")
 	if s := DetectStack(dir); len(s) > 0 {
-		b.WriteString("stack: " + strings.Join(s, ", ") + "\n")
+		b.WriteString("stack: ")
+		b.WriteString(strings.Join(s, ", "))
+		b.WriteString("\n")
 	}
 	fmt.Fprintf(&b, "files: %d, %d code\n", len(files), len(code))
 	if len(dirs) > 0 {
@@ -191,7 +193,9 @@ func StructureMap(dir string) string {
 		for i, d := range names {
 			parts[i] = fmt.Sprintf("%s/ (%d)", d, dirs[d])
 		}
-		b.WriteString("dirs: " + strings.Join(parts, ", ") + "\n")
+		b.WriteString("dirs: ")
+		b.WriteString(strings.Join(parts, ", "))
+		b.WriteString("\n")
 	}
 	// entry points first, then shallow files, so a cut drops deep files
 	sort.SliceStable(code, func(i, j int) bool {

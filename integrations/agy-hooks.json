@@ -1,0 +1,6 @@
+{
+  "lookout": {
+    "SessionStart": [{ "type": "command", "command": "lookout -root ~/projects hook start -for agy" }],
+    "Stop": [{ "type": "command", "command": "lookout -root ~/projects hook stop -for agy" }]
+  }
+}

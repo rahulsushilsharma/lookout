@@ -3,6 +3,8 @@
 ## Open
 
 ## Doing
+- [ ] T29 lookout term auto-start on macOS (launchd); Windows later @claude #term
+- [ ] T30 lookout term on Windows: run the tabs, then auto-start @agy #term
 
 ## Done
 - [x] T5 brief cap: trim per section instead of cutting the tail @claude #brief 2026-12-08
@@ -14,3 +16,25 @@
 - [x] T6 research on the studio page so that we can add some 3d animations and better visualize the project ,tasks , brain , sessions and agents working @claude 2026-12-16
 - [x] T8 research 3D models for Scene view @claude 2026-12-16
 - [x] T9 fix CI: Windows build step env, Linux runner check @claude 2026-12-16
+- [x] T10 fix terminal tab bar layout @claude 2026-12-17
+- [x] T11 agent hooks for agy, codex, opencode, pi + AGENTS.md pointer @claude 2026-12-17
+- [x] T12 stronger first-run nudge for direction.md @claude 2026-12-17
+- [x] T13 UI redesign from contentarchitecture.dev reference @claude 2026-12-17
+- [x] T14 Per-view layout rework (projects, tasks, agents) @claude 2026-12-17
+- [x] T15 Split frontend into web/, Go serves API + embedded files @claude 2026-12-17
+- [x] T16 Split concatenated WriteString calls @claude 2026-12-17
+- [x] T17 Add golangci-lint to CI and local workflow @claude 2026-12-17
+- [x] T18 Migrate UI to Preact+TSX and build Plane v2 design @claude 2026-12-17
+- [x] T19 Close v2 design gaps: Needs detail, Agents table, Board cards, Overview aside, fonts @claude 2026-12-17
+- [x] T25 Trial shadcn DropdownMenu for StartMenu on preact/compat @claude #ui 2026-12-18
+- [x] T26 Move Spotlight to shadcn Command dialog and mobile nav to Sheet @claude #ui 2026-12-18
+- [x] T20 Project header v2: underline tabs, toolbar row (filters, display, Add task), drop duplicate tab-name row @claude #ui 2026-12-22
+- [x] T21 Projects view v2: State (agent working/waiting) and Current focus columns, tasks progress bar @claude #ui 2026-12-22
+- [x] T22 Terminals empty state: show termd URL and how to start it, not raw -termd flag @claude #ui 2026-12-22
+- [x] T24 Agents table: context % bar (needs model context limit from session data) @claude #ui 2026-12-23
+- [x] T27 Move termd into Lookout as 'lookout term' (same API, state folder, token) @claude #term 2026-12-24
+- [x] T28 Screen detection in lookout term: approval, question, working, idle for claude and agy @claude #term 2026-12-24
+- [x] T23 Needs you: show which agent is waiting and why, one click opens its tab (replaces Approve/Deny) @claude #ui 2026-12-24
+- [x] T31 Remove optional -agy-sqlite mode and SQLite dependency @agy 2026-12-24
+- [x] T32 Phase 0: interview guide for 10 developers who use coding agents @claude #research 2026-12-24
+- [x] T33 Fix PR CI: errcheck lint and .js content type on Windows @claude #ci 2026-12-25

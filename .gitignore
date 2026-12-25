@@ -2,3 +2,4 @@
 STATUS.md
 index.html
 node_modules/
+!web/index.html

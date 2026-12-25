@@ -2,14 +2,29 @@
   "name": "lookout-ui",
   "private": true,
   "scripts": {
-    "css": "tailwindcss -i internal/ui/assets/tw.css -o internal/ui/assets/ui.css --minify",
-    "three": "bun build internal/ui/assets/three-entry.js --minify --format esm --outfile internal/ui/assets/three.min.js",
-    "css:watch": "tailwindcss -i internal/ui/assets/tw.css -o internal/ui/assets/ui.css --watch"
+    "build": "bun build web/src/main.tsx --outdir web/dist --minify --target browser && bun run css",
+    "css": "tailwindcss -i web/tw.css -o web/dist/ui.css --minify",
+    "three": "bun build web/three-entry.js --minify --format esm --outfile web/three.min.js",
+    "dev": "bun build web/src/main.tsx --outdir web/dist --target browser --watch",
+    "css:watch": "tailwindcss -i web/tw.css -o web/dist/ui.css --watch",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test",
+    "check:assets": "bun run build && bun run three && git diff --exit-code web/dist web/three.min.js"
   },
   "devDependencies": {
     "@tailwindcss/cli": "^4.3.5",
-    "daisyui": "^5.8.3",
+    "bun-types": "^1.4.5",
     "tailwindcss": "^4.3.5",
-    "three": "^0.187.0"
+    "three": "^0.187.0",
+    "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "@preact/signals": "^2.12.0",
+    "@radix-ui/react-dialog": "^1.3.6",
+    "@radix-ui/react-dropdown-menu": "^2.3.1",
+    "clsx": "^2.1.1",
+    "cmdk": "^1.1.1",
+    "preact": "^11.3.0",
+    "tailwind-merge": "^3.7.3"
   }
 }

@@ -23,7 +23,8 @@ const hookSnippet = `Claude Code hooks (add to .claude/settings.json yourself; i
     "SessionStart": [{"hooks": [{"type": "command", "command": "lookout hook start"}]}],
     "Stop": [{"hooks": [{"type": "command", "command": "lookout hook stop"}]}]
   }
-Both stay silent in folders without .lookout/.`
+Both stay silent in folders without .lookout/.
+Other agents (Codex, Antigravity, OpenCode, pi): see integrations/ in the lookout repo.`
 
 type Env struct {
 	Root, TrustedRoot, Cwd string
@@ -97,7 +98,7 @@ func Run(env Env, cmd string, args []string) error {
 		fmt.Fprint(env.Out, b)
 		return nil
 	case "hook":
-		return hook(env, firstArg(args))
+		return hook(env, args)
 	case "task":
 		if len(args) < 2 {
 			return errors.New(`usage: lookout task add "<title>" [@owner] [#label] | start <id> [@owner] | done <id>`)
@@ -130,25 +131,34 @@ func initProject(dir string, in io.Reader, out io.Writer) error {
 	for _, f := range files {
 		if f.Created {
 			fmt.Fprintf(out, "wrote  %s\n", f.Path)
+			if filepath.Base(f.Path) == "direction.md" {
+				defer fmt.Fprintln(out, "\nnext: start an agent here; it will draft direction.md and ask you to approve it.")
+			}
 		} else {
 			fmt.Fprintf(out, "kept   %s\n", f.Path)
 		}
 	}
-	cm := filepath.Join(dir, "CLAUDE.md")
-	old, _ := os.ReadFile(cm)
-	if !strings.Contains(string(old), claudeLine) {
-		fmt.Fprintf(out, "\nAdd this line to %s?\n  %s\n[y/N] ", cm, claudeLine)
-		ans, _ := bufio.NewReader(in).ReadString('\n')
-		if strings.EqualFold(strings.TrimSpace(ans), "y") {
-			sep := ""
-			if len(old) > 0 && !strings.HasSuffix(string(old), "\n") {
-				sep = "\n"
-			}
-			if err := os.WriteFile(cm, append(old, []byte(sep+claudeLine+"\n")...), 0o644); err != nil {
-				return err
-			}
-			fmt.Fprintln(out, "added.")
+	// CLAUDE.md for Claude Code; AGENTS.md for Codex, Antigravity, OpenCode, pi and others.
+	r := bufio.NewReader(in)
+	for _, name := range []string{"CLAUDE.md", "AGENTS.md"} {
+		cm := filepath.Join(dir, name)
+		old, _ := os.ReadFile(cm)
+		if strings.Contains(string(old), claudeLine) {
+			continue
 		}
+		fmt.Fprintf(out, "\nAdd this line to %s?\n  %s\n[y/N] ", cm, claudeLine)
+		ans, _ := r.ReadString('\n')
+		if !strings.EqualFold(strings.TrimSpace(ans), "y") {
+			continue
+		}
+		sep := ""
+		if len(old) > 0 && !strings.HasSuffix(string(old), "\n") {
+			sep = "\n"
+		}
+		if err := os.WriteFile(cm, append(old, []byte(sep+claudeLine+"\n")...), 0o644); err != nil {
+			return err
+		}
+		fmt.Fprintln(out, "added.")
 	}
 	fmt.Fprintln(out, "\n"+hookSnippet)
 	return nil
@@ -213,60 +223,112 @@ func withinRoot(dir, trustedRoot string) bool {
 	return d == r || strings.HasPrefix(d, r+string(filepath.Separator))
 }
 
-// hook runs from Claude Code hooks. It is silent and succeeds where there is no .lookout/
-// or when dir is outside trustedRoot, so it can be set globally.
-func hook(env Env, event string) error {
-	dir, err := projectDir("", env.Cwd, "")
-	if err != nil {
-		return nil
+// hookInput holds the stdin fields lookout reads. Claude Code and Codex send snake_case,
+// Antigravity sends camelCase; cwd is the agent's working directory in all three.
+type hookInput struct {
+	Cwd          string `json:"cwd"`
+	ClaudeActive bool   `json:"stop_hook_active"`
+	AgyActive    bool   `json:"continuationActive"`
+	AgyEvent     string `json:"hookEventName"`
+}
+
+// readHookInput skips a terminal stdin so a manual `lookout hook start` does not block.
+func readHookInput(r io.Reader) (hookInput, bool) {
+	var in hookInput
+	if r == nil {
+		return in, false
 	}
-	if !withinRoot(dir, env.TrustedRoot) {
+	if f, ok := r.(*os.File); ok {
+		if st, err := f.Stat(); err != nil || st.Mode()&os.ModeCharDevice != 0 {
+			return in, false
+		}
+	}
+	b, _ := io.ReadAll(r)
+	return in, json.Unmarshal(b, &in) == nil
+}
+
+const stopReason = "lookout: this repo has uncommitted changes but no task in Doing. If this work belongs to a task, run `lookout task start <id> @<agent>` (or `lookout task add \"<title>\" @<agent>` then start it), and `lookout task done <id>` if it is finished. If not, say so in one line and stop."
+
+// hook runs from agent hooks: `lookout hook start|stop [-for claude|codex|agy|text]`.
+// Without -for it detects Antigravity from its camelCase stdin, else uses the Claude Code format.
+// It is silent and succeeds where there is no .lookout/ or when dir is outside trustedRoot,
+// so it can be set globally.
+func hook(env Env, args []string) error {
+	event, format := firstArg(args), ""
+	for i, a := range args {
+		if (a == "-for" || a == "--for") && i+1 < len(args) {
+			format = args[i+1]
+		}
+	}
+	switch format {
+	case "", "claude", "codex", "agy", "text":
+	default:
+		return fmt.Errorf("unknown hook format %q (want claude, codex, agy or text)", format)
+	}
+	if event != "start" && event != "stop" {
+		return fmt.Errorf("unknown hook %q (want start or stop)", event)
+	}
+	in, _ := readHookInput(env.In)
+	if format == "" {
+		format = "claude"
+		if in.AgyEvent != "" {
+			format = "agy"
+		}
+	}
+	cwd := env.Cwd
+	if in.Cwd != "" {
+		cwd = in.Cwd // agy runs hooks from the hooks.json folder, not the repo
+	}
+	dir, err := projectDir("", cwd, "")
+	if err != nil || !withinRoot(dir, env.TrustedRoot) {
 		return nil
 	}
 	store := knowledge.Open(dir)
 	if !store.Exists() {
 		return nil
 	}
-	switch event {
-	case "start":
-		if b, err := store.Brief(false); err == nil {
-			fmt.Fprint(env.Out, b)
-		}
-		return nil
-	case "stop":
-		return stopNudge(env, dir, store)
-	}
-	return fmt.Errorf("unknown hook %q (want start or stop)", event)
-}
-
-// stopNudge blocks a Claude Code stop once when the repo has uncommitted work but no task in Doing,
-// so the agent claims or adds a task instead of leaving the board stale. stop_hook_active prevents a loop.
-func stopNudge(env Env, dir string, store knowledge.Store) error {
-	if env.In != nil {
-		var in struct {
-			Active bool `json:"stop_hook_active"`
-		}
-		if b, _ := io.ReadAll(env.In); json.Unmarshal(b, &in) == nil && in.Active {
+	if event == "start" {
+		b, err := store.Brief(false)
+		if err != nil {
 			return nil
 		}
-	}
-	if store.HasDoingTask() {
+		if format == "agy" {
+			return writeJSON(env.Out, map[string]any{"injectSteps": []any{map[string]any{"systemMessage": map[string]string{"systemMessage": b}}}})
+		}
+		fmt.Fprint(env.Out, b) // Claude Code and Codex add plain stdout to context
 		return nil
 	}
-	dirty := false
+	if in.ClaudeActive || in.AgyActive || !needsNudge(dir, store) {
+		return nil
+	}
+	switch format {
+	case "agy":
+		return writeJSON(env.Out, map[string]string{"decision": "continue", "reason": stopReason})
+	case "text":
+		fmt.Fprintln(env.Out, stopReason)
+		return nil
+	}
+	return writeJSON(env.Out, map[string]string{"decision": "block", "reason": stopReason})
+}
+
+func writeJSON(w io.Writer, v any) error {
+	b, err := json.Marshal(v)
+	if err == nil {
+		fmt.Fprintln(w, string(b))
+	}
+	return err
+}
+
+// needsNudge is true when the repo has uncommitted work outside .lookout/ but no task in Doing,
+// so the agent claims or adds a task instead of leaving the board stale.
+func needsNudge(dir string, store knowledge.Store) bool {
+	if store.HasDoingTask() {
+		return false
+	}
 	for _, f := range repo.ChangedFiles(dir) {
 		if f != knowledge.DirName && !strings.HasPrefix(f, knowledge.DirName+"/") {
-			dirty = true
-			break
+			return true
 		}
 	}
-	if !dirty {
-		return nil
-	}
-	out, _ := json.Marshal(map[string]string{
-		"decision": "block",
-		"reason":   "lookout: this repo has uncommitted changes but no task in Doing. If this work belongs to a task, run `lookout task start <id> @<agent>` (or `lookout task add \"<title>\" @<agent>` then start it), and `lookout task done <id>` if it is finished. If not, say so in one line and stop.",
-	})
-	fmt.Fprintln(env.Out, string(out))
-	return nil
+	return false
 }

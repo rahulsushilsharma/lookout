@@ -157,7 +157,9 @@ func BriefSummary(dir string) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "## Git\nbranch: %s (%s)\n", branch, state)
 	for _, c := range gs.Commits {
-		b.WriteString("- " + c + "\n")
+		b.WriteString("- ")
+		b.WriteString(c)
+		b.WriteString("\n")
 	}
 	return b.String()
 }

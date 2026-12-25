@@ -74,12 +74,15 @@ Rules for agents:
 5. Never edit `direction.md` without the human's approval.
 6. New work found along the way goes in as `lookout task add`, not done silently.
 
-## Hooks (Claude Code, zero tokens)
+## Hooks (zero tokens)
 
 Hooks are shell commands run by the harness, so they cost no model tokens.
 
 - `SessionStart`: runs `lookout brief` and injects its output into the session, so the agent does not need to remember to.
-- `Stop`: no-op since 2026-12-16 (a changed-files log line only repeated `git status`); kept so existing hook configs work.
+- `Stop`: blocks once when the repo has uncommitted work outside `.lookout/` but no task in Doing, so the agent claims or adds one.
+- One Go core, one output format per agent (`-for claude|codex|agy|text`; agy detected from its camelCase stdin). The project dir comes from stdin `cwd` when present (agy runs hooks from the hooks.json folder).
+- Adapters in `integrations/`: Codex and Antigravity use `hooks.json`. OpenCode and pi have no shell hooks, so a small TS plugin calls `lookout hook … -for text`. `AGENTS.md` pointer covers agents without hooks.
+- Later: live sessions for Codex, OpenCode and pi need new `sessionSource`s in `internal/live/`.
 
 `lookout init` can print the hook config snippet. It never edits `settings.json` without asking.
 
@@ -111,8 +114,8 @@ v1.1: generated structure map (languages, top-level dirs, entry points, main sym
 
 ## Agent log sources (done 2026-12-08)
 
-- Antigravity is read from its JSONL transcripts by default. Its internal SQLite DBs are read only with `-agy-sqlite` (off by default): the transcripts carry named fields and token counts, need no DB locks, and don't depend on protobuf field numbers.
-- Transcripts lag the DB by about 30 s, and a few conversations have none; `-agy-sqlite` covers both.
+- Antigravity is read from its JSONL transcripts only: they carry named fields and token counts, need no DB locks, and don't depend on protobuf field numbers. The optional `-agy-sqlite` mode was removed on 2026-12-24.
+- Known gap: transcripts lag Antigravity's own database by about 30 s, and a few conversations have none.
 - Sessions show model and token use (uncached input, cache reads and writes, output) from Claude Code and Antigravity logs.
 
 ## Out of scope for v1

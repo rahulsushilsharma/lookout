@@ -30,3 +30,49 @@
 2026-12-16 20:15 @claude T8 done: research 3D models for Scene view
 2026-12-16 21:18 @claude T9 started: fix CI: Windows build step env, Linux runner check
 2026-12-16 21:18 @claude T9 done: fix CI: Windows build step env, Linux runner check
+2026-12-17 10:01 @claude T10 started: fix terminal tab bar layout
+2026-12-17 10:01 @claude T10 done: fix terminal tab bar layout
+2026-12-17 11:03 @claude T11 started: agent hooks for agy, codex, opencode, pi + AGENTS.md pointer
+2026-12-17 11:06 @claude T11 done: agent hooks for agy, codex, opencode, pi + AGENTS.md pointer
+2026-12-17 13:01 @claude T12 started: stronger first-run nudge for direction.md
+2026-12-17 13:01 @claude T12 done: stronger first-run nudge for direction.md
+2026-12-17 15:31 @claude T13 started: UI redesign from contentarchitecture.dev reference
+2026-12-17 15:34 @claude T13 done: UI redesign from contentarchitecture.dev reference
+2026-12-17 15:36 @claude T14 started: Per-view layout rework (projects, tasks, agents)
+2026-12-17 15:37 @claude T14 done: Per-view layout rework (projects, tasks, agents)
+2026-12-17 16:25 @claude T15 started: Split frontend into web/, Go serves API + embedded files
+2026-12-17 16:27 @claude T15 done: Split frontend into web/, Go serves API + embedded files
+2026-12-17 16:37 @claude T16 started: Split concatenated WriteString calls
+2026-12-17 16:37 @claude T16 done: Split concatenated WriteString calls
+2026-12-17 16:40 @claude T17 started: Add golangci-lint to CI and local workflow
+2026-12-17 16:42 @claude T17 done: Add golangci-lint to CI and local workflow
+2026-12-17 17:53 @claude T18 started: Migrate UI to Preact+TSX and build Plane v2 design
+2026-12-17 18:08 @claude T18 done: Migrate UI to Preact+TSX and build Plane v2 design
+2026-12-17 19:05 @claude T19 started: Close v2 design gaps: Needs detail, Agents table, Board cards, Overview aside, fonts
+2026-12-17 19:05 @claude T19 done: Close v2 design gaps: Needs detail, Agents table, Board cards, Overview aside, fonts
+2026-12-18 16:00 @claude T25 started: Trial shadcn DropdownMenu for StartMenu on preact/compat
+2026-12-18 16:03 @claude T25 done: Trial shadcn DropdownMenu for StartMenu on preact/compat
+2026-12-18 16:14 @claude T26 started: Move Spotlight to shadcn Command dialog and mobile nav to Sheet
+2026-12-18 16:17 @claude T26 done: Move Spotlight to shadcn Command dialog and mobile nav to Sheet
+2026-12-22 14:18 @claude T20 started: Project header v2: underline tabs, toolbar row (filters, display, Add task), drop duplicate tab-name row
+2026-12-22 14:18 @claude T21 started: Projects view v2: State (agent working/waiting) and Current focus columns, tasks progress bar
+2026-12-22 14:18 @claude T22 started: Terminals empty state: show termd URL and how to start it, not raw -termd flag
+2026-12-22 14:22 @claude T20 done: Project header v2: underline tabs, toolbar row (filters, display, Add task), drop duplicate tab-name row
+2026-12-22 14:22 @claude T21 done: Projects view v2: State (agent working/waiting) and Current focus columns, tasks progress bar
+2026-12-22 14:22 @claude T22 done: Terminals empty state: show termd URL and how to start it, not raw -termd flag
+2026-12-23 14:00 @claude T24 started: Agents table: context % bar (needs model context limit from session data)
+2026-12-23 14:02 @claude T24 done: Agents table: context % bar (needs model context limit from session data)
+2026-12-24 15:42 @claude T27 started: Move termd into Lookout as 'lookout term' (same API, state folder, token)
+2026-12-24 15:44 @claude T27 done: Move termd into Lookout as 'lookout term' (same API, state folder, token)
+2026-12-24 15:50 @claude T28 started: Screen detection in lookout term: approval, question, working, idle for claude and agy
+2026-12-24 15:55 @claude T28 done: Screen detection in lookout term: approval, question, working, idle for claude and agy
+2026-12-24 15:55 @claude T23 started: Needs you: show which agent is waiting and why, one click opens its tab (replaces Approve/Deny)
+2026-12-24 15:56 @claude T23 done: Needs you: show which agent is waiting and why, one click opens its tab (replaces Approve/Deny)
+2026-12-24 17:33 @claude T29 started: lookout term auto-start on macOS (launchd); Windows later
+2026-12-24 17:36 @agy T30 started: lookout term on Windows: run the tabs, then auto-start
+2026-12-24 18:06 @agy T31 started: Remove optional -agy-sqlite mode and SQLite dependency
+2026-12-24 18:07 @agy T31 done: Remove optional -agy-sqlite mode and SQLite dependency
+2026-12-24 22:51 @claude T32 started: Phase 0: interview guide for 10 developers who use coding agents
+2026-12-24 22:51 @claude T32 done: Phase 0: interview guide for 10 developers who use coding agents
+2026-12-25 20:06 @claude T33 started: Fix PR CI: errcheck lint and .js content type on Windows
+2026-12-25 20:06 @claude T33 done: Fix PR CI: errcheck lint and .js content type on Windows

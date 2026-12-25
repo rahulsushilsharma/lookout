@@ -2,9 +2,12 @@ package knowledge
 
 import (
 	"encoding/json"
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 )
@@ -149,5 +152,296 @@ func TestLookJSON(t *testing.T) {
 	_ = json.Unmarshal(b, &m)
 	if len(m["open"]) != 1 || len(m["doing"]) != 1 {
 		t.Fatalf("Look JSON = %s", b)
+	}
+}
+
+func TestInitIdempotent(t *testing.T) {
+	dir := t.TempDir()
+	store := Open(dir)
+
+	first, err := store.Init()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(first) != len(starterFiles) {
+		t.Fatalf("Init returned %d files, want %d", len(first), len(starterFiles))
+	}
+	for _, f := range first {
+		if !f.Created {
+			t.Fatalf("expected Created=true for %s", f.Path)
+		}
+	}
+
+	custom := "# Direction\n\nCustom goal\n"
+	if err := os.WriteFile(store.path("direction.md"), []byte(custom), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	second, err := store.Init()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range second {
+		if f.Created {
+			t.Fatalf("expected Created=false on second Init for %s", f.Path)
+		}
+	}
+	if got := store.readFile("direction.md"); got != strings.TrimSpace(custom) {
+		t.Fatalf("Init overwrote existing file: %q", got)
+	}
+}
+
+func TestTaskLifecycleAndErrors(t *testing.T) {
+	if got := (Task{}).Line(); got != "- [ ]" {
+		t.Fatalf("empty Task.Line() = %q", got)
+	}
+
+	uninit := Open(t.TempDir())
+	if uninit.HasDoingTask() {
+		t.Fatal("uninitialized store should not have Doing tasks")
+	}
+	if _, err := uninit.AddTask("orphan"); err == nil || !strings.Contains(err.Error(), "lookout init") {
+		t.Fatalf("AddTask on uninitialized store: %v", err)
+	}
+
+	dir := t.TempDir()
+	store := Open(dir)
+	if _, err := store.Init(); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 12, 10, 9, 30, 0, 0, time.UTC)
+
+	if _, err := store.AddTask("@claude #bug"); err == nil {
+		t.Fatal("expected error when task has no title")
+	}
+
+	added, err := store.AddTask("T99 real title #ci")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if added.ID != 1 || added.Title != "real title" {
+		t.Fatalf("added = %+v", added)
+	}
+	if store.HasDoingTask() {
+		t.Fatal("HasDoingTask should be false with only Open task")
+	}
+
+	started, err := store.StartTask(added.ID, "@alice", "fallback", now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if started.Owner != "alice" || started.Done || started.Date != "" {
+		t.Fatalf("started = %+v", started)
+	}
+	if !store.HasDoingTask() {
+		t.Fatal("HasDoingTask should be true after StartTask")
+	}
+
+	// Empty owner falls back to fallbackAgent in log.
+	t2, err := store.AddTask("second task")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.StartTask(t2.ID, "", "agy", now); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.CompleteTask(t2.ID, "agy", now); err != nil {
+		t.Fatal(err)
+	}
+	// Starting a Done task moves it back to Doing and clears Done/Date.
+	restarted, err := store.StartTask(t2.ID, "", "agy", now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if restarted.Done || restarted.Date != "" {
+		t.Fatalf("restarted Done task = %+v", restarted)
+	}
+
+	// Complete all doing tasks and verify HasDoingTask becomes false.
+	if _, err := store.CompleteTask(added.ID, "fallback", now); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.CompleteTask(t2.ID, "agy", now); err != nil {
+		t.Fatal(err)
+	}
+	if store.HasDoingTask() {
+		t.Fatal("HasDoingTask should be false after completing all tasks")
+	}
+
+	// Reopen with empty actor falls back to task owner.
+	if _, err := store.ReopenTask(added.ID, "", now); err != nil {
+		t.Fatal(err)
+	}
+	l := store.Read(now)
+	if last := l.Log[len(l.Log)-1]; last.Agent != "alice" || last.Text != "reopened: real title" {
+		t.Fatalf("reopen log = %+v", last)
+	}
+
+	// Missing task IDs fail cleanly.
+	if _, err := store.StartTask(999, "", "agy", now); err == nil {
+		t.Fatal("StartTask missing ID should fail")
+	}
+	if _, err := store.CompleteTask(999, "agy", now); err == nil {
+		t.Fatal("CompleteTask missing ID should fail")
+	}
+	if _, err := store.ReopenTask(999, "human", now); err == nil {
+		t.Fatal("ReopenTask missing ID should fail")
+	}
+
+	// Hand-edited tasks.md missing ## Doing and ## Done auto-creates those sections.
+	if err := os.WriteFile(store.path("tasks.md"), []byte("# Tasks\n\n## Open\n- [ ] T5 solo\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.StartTask(5, "@bob", "bob", now); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.CompleteTask(5, "bob", now); err != nil {
+		t.Fatal(err)
+	}
+	tf := ParseTasks(store.readFile("tasks.md"))
+	if tf.Section("Doing") == nil || tf.Section("Done") == nil || len(tf.Section("Done").Tasks) != 1 {
+		t.Fatalf("missing auto-created sections:\n%s", store.readFile("tasks.md"))
+	}
+}
+
+func TestLogAndAppendLog(t *testing.T) {
+	dir := t.TempDir()
+	store := Open(dir)
+	if _, err := store.Init(); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 12, 11, 8, 5, 0, 0, time.UTC)
+
+	for _, blank := range []string{"", "   \t\n"} {
+		if err := store.Log("human", 1, blank, now); !errors.Is(err, ErrLogTextRequired) {
+			t.Fatalf("Log(%q) = %v, want ErrLogTextRequired", blank, err)
+		}
+	}
+
+	if err := store.Log("claude", 4, "checked edge cases", now); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Log("", 0, "general note", now); err != nil {
+		t.Fatal(err)
+	}
+
+	// Missing trailing newline in log.md must get a newline inserted before appending.
+	if err := os.WriteFile(store.path("log.md"), []byte("# Log\n\n2026-12-10 @dev initial"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Log("dev", 0, "second line", now); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(store.path("log.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "# Log\n\n2026-12-10 @dev initial\n2026-12-11 08:05 @dev second line\n"
+	if string(raw) != want {
+		t.Fatalf("log.md:\ngot:\n%q\nwant:\n%q", string(raw), want)
+	}
+}
+
+func TestBriefContentAndTrimming(t *testing.T) {
+	if _, err := Open(t.TempDir()).Brief(false); err == nil || !strings.Contains(err.Error(), "lookout init") {
+		t.Fatalf("Brief without .lookout/: %v", err)
+	}
+
+	if !unfilled(starterFiles[0].body) || !unfilled(starterFiles[2].body) {
+		t.Fatal("starter direction.md and memory.md should be unfilled")
+	}
+	if unfilled("# Direction\nShip tests\n") {
+		t.Fatal("filled direction.md reported unfilled")
+	}
+
+	dir := t.TempDir()
+	store := Open(dir)
+	if _, err := store.Init(); err != nil {
+		t.Fatal(err)
+	}
+
+	// Unfilled starter files emit "Not set yet." and omit memory.
+	b, err := store.Brief(false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(b, "Not set yet.") || !strings.Contains(b, "Workflow: claim before working") || strings.Contains(b, "# Memory") {
+		t.Fatalf("starter brief unexpected:\n%s", b)
+	}
+
+	// Populate direction, memory, tasks (Doing, Open, Done), and 15 log entries.
+	if err := store.SaveDoc("direction.md", "# Direction\n\nBuild fast tests."); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SaveDoc("memory.md", "# Memory\n\n- Keep locks in place."); err != nil {
+		t.Fatal(err)
+	}
+	t1, _ := store.AddTask("doing item @claude")
+	_, _ = store.StartTask(t1.ID, "claude", "claude", time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC))
+	_, _ = store.AddTask("open item @agy")
+	t3, _ := store.AddTask("done item")
+	_, _ = store.CompleteTask(t3.ID, "dev", time.Date(2026, 12, 1, 11, 0, 0, 0, time.UTC))
+
+	// Rewrite log.md with 15 distinct entries so we verify newest-10 ordering.
+	var logBuf strings.Builder
+	logBuf.WriteString("# Log\n\n")
+	for i := 1; i <= 15; i++ {
+		fmt.Fprintf(&logBuf, "2026-12-%02d 10:00 @dev entry-%02d\n", i, i)
+	}
+	if err := os.WriteFile(store.path("log.md"), []byte(logBuf.String()), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	b, err = store.Brief(false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"Build fast tests.",
+		"- Keep locks in place.",
+		"## Tasks: Doing",
+		"T1 doing item @claude",
+		"## Tasks: Open",
+		"T2 open item @agy",
+		"## Recent log",
+		"entry-15",
+		"entry-06",
+	} {
+		if !strings.Contains(b, want) {
+			t.Errorf("brief missing %q:\n%s", want, b)
+		}
+	}
+	for _, unwanted := range []string{"done item", "entry-05", "entry-01"} {
+		if strings.Contains(b, unwanted) {
+			t.Errorf("brief should omit %q:\n%s", unwanted, b)
+		}
+	}
+	if strings.Index(b, "entry-15") > strings.Index(b, "entry-06") {
+		t.Fatalf("recent log not newest-first:\n%s", b)
+	}
+
+	// Over-cap trimming: huge memory (rank 1) gets trimmed while direction (rank 5) and Doing (rank 0) stay intact.
+	bigMem := "# Memory\n\n" + strings.Repeat("- important convention line for trimming test\n", 400)
+	if err := store.SaveDoc("memory.md", bigMem); err != nil {
+		t.Fatal(err)
+	}
+	trimmed, err := store.Brief(false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(trimmed) > BriefCap+200 {
+		t.Fatalf("trimmed brief exceeded cap: %d", len(trimmed))
+	}
+	if !strings.Contains(trimmed, "[trimmed: run `lookout brief --full`]") ||
+		!strings.Contains(trimmed, "T1 doing item @claude") ||
+		!strings.Contains(trimmed, "Build fast tests.") {
+		t.Fatalf("trimmed brief missing expected sections:\n%s", trimmed)
+	}
+	full, err := store.Brief(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(full) <= len(bigMem) {
+		t.Fatalf("Brief(true) was truncated: %d <= %d", len(full), len(bigMem))
 	}
 }

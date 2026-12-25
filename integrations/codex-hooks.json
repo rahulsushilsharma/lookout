@@ -1,0 +1,6 @@
+{
+  "hooks": {
+    "SessionStart": [{ "hooks": [{ "type": "command", "command": "lookout -root ~/projects hook start -for codex" }] }],
+    "Stop": [{ "hooks": [{ "type": "command", "command": "lookout -root ~/projects hook stop -for codex" }] }]
+  }
+}

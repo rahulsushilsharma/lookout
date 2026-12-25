@@ -19,7 +19,7 @@ flowchart LR
     SK["~/.claude/skills/lookout/SKILL.md<br/>(symlink to skill/lookout)"]
     HK["~/.claude/settings.json<br/>SessionStart hook: lookout hook start"]
     CL["~/.claude/projects/*.jsonl<br/>Claude transcripts"]
-    AL["~/.gemini/antigravity-cli/<br/>conversations + brain transcripts"]
+    AL["~/.gemini/antigravity-cli/<br/>brain transcripts"]
   end
 
   subgraph Repos["Projects root (every repo)"]
@@ -33,7 +33,7 @@ flowchart LR
     CLI["internal/cli<br/>init · brief · task add/start/done · hook"]
     KN["internal/knowledge<br/>tasks.md parser + Format (flock)"]
     SC["internal/project + internal/repo<br/>projects, git, structure map"]
-    LV["internal/live<br/>session tailer (+ agy_sqlite)"]
+    LV["internal/live<br/>session tailer"]
     SV["internal/server + internal/ui<br/>/api/* · /events (SSE) · HTML"]
   end
 

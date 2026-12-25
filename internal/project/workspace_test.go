@@ -12,7 +12,7 @@ func TestWorkspaceLifecycleAndSafety(t *testing.T) {
 	outside := t.TempDir()
 	_ = os.Mkdir(filepath.Join(root, "alpha"), 0o755)
 	_ = os.WriteFile(filepath.Join(root, "notes.txt"), []byte("loose\n"), 0o644)
-	_ = os.Symlink(outside, filepath.Join(root, "escape"))
+	symlinkOK := os.Symlink(outside, filepath.Join(root, "escape")) == nil
 
 	now := time.Date(2026, 12, 10, 9, 0, 0, 0, time.UTC)
 	ws := NewWorkspace(root, func() time.Time { return now })
@@ -35,7 +35,11 @@ func TestWorkspaceLifecycleAndSafety(t *testing.T) {
 	}
 
 	// Open rejects traversal, dot-dirs, missing dirs, and symlink escapes.
-	for _, bad := range []string{"", ".", ".git", "../outside", "a/b", "missing", "escape"} {
+	badNames := []string{"", ".", ".git", "../outside", "a/b", "missing"}
+	if symlinkOK {
+		badNames = append(badNames, "escape")
+	}
+	for _, bad := range badNames {
 		if _, err := ws.Open(bad); err == nil {
 			t.Fatalf("Open(%q) should fail", bad)
 		}
@@ -52,5 +56,33 @@ func TestWorkspaceLifecycleAndSafety(t *testing.T) {
 	p, full := ws.RefreshProject("alpha")
 	if p.Name != "alpha" || p.Look == nil || len(full.Projects) == 0 {
 		t.Fatalf("RefreshProject = %+v, full=%+v", p, full)
+	}
+
+	// Refresh edge cases: nil/empty and invalid names return false.
+	if _, ok := ws.Refresh(nil); ok {
+		t.Fatal("Refresh(nil) should return false")
+	}
+	if _, ok := ws.Refresh([]string{"missing", "../escape"}); ok {
+		t.Fatal("Refresh with only invalid names should return false")
+	}
+
+	// Refresh adds a newly created project folder and RefreshProject on missing returns zero Project.
+	beforeCount := len(ws.Snapshot().Projects)
+	if err := os.Mkdir(filepath.Join(root, "beta"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	refreshed, ok := ws.Refresh([]string{"beta"})
+	if !ok || len(refreshed.Projects) != beforeCount+1 {
+		t.Fatalf("Refresh(beta) ok=%v len=%d, want %d", ok, len(refreshed.Projects), beforeCount+1)
+	}
+	missingP, snapAfter := ws.RefreshProject("missing")
+	if missingP.Name != "" || len(snapAfter.Projects) != beforeCount+1 {
+		t.Fatalf("RefreshProject(missing) = %+v, len=%d", missingP, len(snapAfter.Projects))
+	}
+
+	// NewWorkspace with nil clock uses time.Now cleanly.
+	defaultWS := NewWorkspace(root, nil)
+	if s := defaultWS.Rescan(); s.ScannedAt == 0 || len(s.Projects) != beforeCount+1 {
+		t.Fatalf("defaultWS.Rescan() = %+v", s)
 	}
 }

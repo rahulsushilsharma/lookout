@@ -1,7 +1,6 @@
 package live
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -14,7 +13,7 @@ import (
 	"time"
 )
 
-// Reads agent logs already on disk (Claude Code JSONL, agy transcript JSONL, agy SQLite only with -agy-sqlite). Costs zero agent tokens.
+// Reads agent logs already on disk (Claude Code JSONL, agy transcript JSONL). Costs zero agent tokens.
 
 const (
 	maxActions = 15
@@ -63,10 +62,7 @@ type Tokens struct {
 type Config struct {
 	Root, Home string
 	ClaudeDir  string
-	AgyDir     string
 	AgyBrain   string
-	AgySQL     bool
-	Quiet      time.Duration
 	Now        func() time.Time
 }
 
@@ -75,9 +71,7 @@ func DefaultConfig(root, home string) Config {
 		Root:      root,
 		Home:      home,
 		ClaudeDir: filepath.Join(home, ".claude/projects"),
-		AgyDir:    filepath.Join(home, ".gemini/antigravity-cli/conversations"),
 		AgyBrain:  filepath.Join(home, ".gemini/antigravity-cli/brain"),
-		Quiet:     300 * time.Millisecond,
 		Now:       time.Now,
 	}
 }
@@ -86,13 +80,8 @@ type sessionSource interface {
 	poll(l *Live, b *pollBatch)
 }
 
-type watchingSource interface {
-	sessionSource
-	watch(ctx context.Context) <-chan struct{}
-}
-
 // Live holds session state. Poll runs under pollMu and publishes snapshots under snapMu so
-// HTTP reads via Recent never stall on disk I/O or SQLite busy timeouts.
+// HTTP reads via Recent never stall on disk I/O.
 type Live struct {
 	root    string
 	now     func() time.Time
@@ -115,24 +104,16 @@ func New(cfg Config) *Live {
 	if cfg.ClaudeDir == "" {
 		cfg.ClaudeDir = filepath.Join(cfg.Home, ".claude/projects")
 	}
-	if cfg.AgyDir == "" {
-		cfg.AgyDir = filepath.Join(cfg.Home, ".gemini/antigravity-cli/conversations")
-	}
 	if cfg.AgyBrain == "" {
 		cfg.AgyBrain = filepath.Join(cfg.Home, ".gemini/antigravity-cli/brain")
 	}
 	if cfg.Now == nil {
 		cfg.Now = time.Now
 	}
-	sources := []sessionSource{&claudeSource{dir: cfg.ClaudeDir}}
-	var agySrc sessionSource
-	if cfg.AgySQL {
-		agySrc = newAgySQLiteSource(cfg)
+	sources := []sessionSource{
+		&claudeSource{dir: cfg.ClaudeDir},
+		&agyTranscriptSource{brainDir: cfg.AgyBrain},
 	}
-	if agySrc == nil {
-		agySrc = &agyTranscriptSource{brainDir: cfg.AgyBrain}
-	}
-	sources = append(sources, agySrc)
 	return &Live{
 		root:      cfg.Root,
 		now:       cfg.Now,
@@ -262,7 +243,7 @@ func (l *Live) claudeLine(b *pollBatch, s *Session, line string) {
 	var text string
 	var parts []map[string]any
 	if json.Unmarshal(e.Message.Content, &text) != nil {
-		json.Unmarshal(e.Message.Content, &parts)
+		_ = json.Unmarshal(e.Message.Content, &parts) // neither shape: no text to show
 	}
 	if e.Type == "user" {
 		if text == "" {
@@ -530,7 +511,7 @@ func (l *Live) applyAgyTranscript(b *pollBatch, id string, ls []string) *Session
 			a := map[string]any{}
 			for k, raw := range c.Args {
 				var v any
-				json.Unmarshal(raw, &v)
+				_ = json.Unmarshal(raw, &v)    // unparsable arg: v stays nil and is skipped
 				if str, ok := v.(string); ok { // args are JSON-encoded inside strings
 					var inner any
 					if json.Unmarshal([]byte(str), &inner) == nil {
@@ -570,18 +551,6 @@ func (l *Live) applyAgyTranscript(b *pollBatch, id string, ls []string) *Session
 		l.touch(b, s, t)
 	}
 	return s
-}
-
-// Watch emits a signal when a configured watching source sees activity, or returns nil.
-func (l *Live) Watch(ctx context.Context) <-chan struct{} {
-	for _, src := range l.sources {
-		if ws, ok := src.(watchingSource); ok {
-			if ch := ws.watch(ctx); ch != nil {
-				return ch
-			}
-		}
-	}
-	return nil
 }
 
 // Poll reads any new agent log entries and returns the changed sessions and dirty project names.

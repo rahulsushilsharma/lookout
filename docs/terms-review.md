@@ -4,9 +4,9 @@ Checked 2026-12-08. Not legal advice. Re-check when either company updates its t
 
 ## Summary
 
-Nothing in either company's terms prohibits lookout as it works by default: it reads the agents' own local log files, calls no service, never touches credentials, and terminal tabs delegate to the user's local `termd` daemon to launch the unmodified `claude` and `agy` binaries.
+Nothing in either company's terms prohibits lookout as it works: it reads the agents' own local JSONL log files, calls no service, never touches credentials, and terminal tabs launch the unmodified `claude` and `agy` binaries.
 
-The one plausible risk is Google's reverse-engineering clause, and it applies only to the opt-in `-agy-sqlite` mode, which decodes undocumented protobuf fields in Antigravity's internal databases. It stays off by default.
+Lookout never opens Antigravity's internal SQLite databases (the optional `-agy-sqlite` mode was removed).
 
 ## Sources
 
@@ -43,21 +43,20 @@ Not fetched: Anthropic Trademark Guidelines, Google Brand Permissions, Google Pr
 
 ## Google Antigravity
 
-| Topic | Clause | Default transcript mode | `-agy-sqlite` mode |
-|---|---|---|---|
-| Reverse engineering | Google ToS, "Don't abuse our services": no "reverse engineering our services or underlying technology", and no attempt "to extract trade secrets or other proprietary information, except as allowed by applicable law". The Gemini API terms add no attempt to "reverse engineer, extract or replicate any component of the Services", but cover the API only. Antigravity terms: no explicit clause. | Unlikely. Lookout reads plain JSONL logs the user owns. | **Most plausible risk.** Decoding undocumented protobuf fields in internal databases reads an internal data format. The terms do not say whether this covers the user's own data. |
-| Automated access | Google ToS: no "using automated means to access content from any of our services in violation of the machine-readable instructions". Antigravity §6 permits running the CLI in headless mode. | No | No |
-| Credentials | Antigravity §6(a): no "using entitlements or credentials (such as OAuth tokens)" "directly within third-party software, tools, or services outside the official Antigravity runtime". Penalty can include "suspension of your Antigravity access". | No | No. The databases checked contain only these tables: `trajectory_meta`, `steps`, `gen_metadata`, `executor_metadata`, `parent_references`, `trajectory_metadata_blob`, `battle_mode_infos`. None hold tokens. |
-| Modifying the runtime | Antigravity §6(b): no "modifying or bypassing the Antigravity runtime". Permitted: "running the unmodified Antigravity harness through its supported interfaces". | No | No. Lookout opens the databases with `mode=ro`, so it never writes; a short `busy_timeout` keeps it from holding locks. |
-| Competing products | Gemini API terms only: no developing "models that compete with the Services". | No | No |
-| Branding | Google ToS, "Google content": do not "remove, obscure, or alter any of our branding, logos, or legal notices". Use of logos goes through Google Brand Permissions. Antigravity terms say nothing about naming the product. | Plain-text naming with a non-affiliation note is fine. | Same |
-| Local data | Antigravity §3 and §5 cover server-side interaction data. Nothing addresses files on the user's own disk. | No restriction | No restriction |
+| Topic | Clause | Transcript mode |
+|---|---|---|
+| Reverse engineering | Google ToS, "Don't abuse our services": no "reverse engineering our services or underlying technology", and no attempt "to extract trade secrets or other proprietary information, except as allowed by applicable law". The Gemini API terms add no attempt to "reverse engineer, extract or replicate any component of the Services", but cover the API only. Antigravity terms: no explicit clause. | Unlikely. Lookout reads plain JSONL logs the user owns. |
+| Automated access | Google ToS: no "using automated means to access content from any of our services in violation of the machine-readable instructions". Antigravity §6 permits running the CLI in headless mode. | No |
+| Credentials | Antigravity §6(a): no "using entitlements or credentials (such as OAuth tokens)" "directly within third-party software, tools, or services outside the official Antigravity runtime". Penalty can include "suspension of your Antigravity access". | No |
+| Modifying the runtime | Antigravity §6(b): no "modifying or bypassing the Antigravity runtime". Permitted: "running the unmodified Antigravity harness through its supported interfaces". | No |
+| Competing products | Gemini API terms only: no developing "models that compete with the Services". | No |
+| Branding | Google ToS, "Google content": do not "remove, obscure, or alter any of our branding, logos, or legal notices". Use of logos goes through Google Brand Permissions. Antigravity terms say nothing about naming the product. | Plain-text naming with a non-affiliation note is fine. |
+| Local data | Antigravity §3 and §5 cover server-side interaction data. Nothing addresses files on the user's own disk. | No restriction |
 
 ## Rules for lookout
 
-1. Keep the Antigravity transcript as the default source. Keep `-agy-sqlite` off by default.
-2. Describe `-agy-sqlite` in the README as reading undocumented internal data, at the user's own risk.
-3. Never read, store or forward OAuth tokens, API keys or session credentials. Both companies forbid this, and Google can suspend access for it.
-4. Open other apps' data read-only and never modify or wrap either agent.
-5. Name Claude Code and Antigravity in plain text only. Never use either company's name or logo in lookout's name, icon or branding. Keep the non-affiliation note.
-6. Keep the dashboard bound to localhost with `Host`/`Origin` validation. The logs hold prompts and code.
+1. Keep reading only plain JSONL transcripts for Antigravity; never open its internal SQLite databases.
+2. Never read, store or forward OAuth tokens, API keys or session credentials. Both companies forbid this, and Google can suspend access for it.
+3. Open other apps' data read-only and never modify or wrap either agent.
+4. Name Claude Code and Antigravity in plain text only. Never use either company's name or logo in lookout's name, icon or branding. Keep the non-affiliation note.
+5. Keep the dashboard bound to localhost with `Host`/`Origin` validation. The logs hold prompts and code.
