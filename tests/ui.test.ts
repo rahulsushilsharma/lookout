@@ -4,9 +4,8 @@ import { join } from "node:path";
 import { buildNeeds } from "../web/src/needs";
 import { parseHash } from "../web/src/router";
 import { flatTasks } from "../web/src/store";
-import { taskMatches } from "../web/src/tasks";
 import type { TermTab } from "../web/src/term";
-import type { FlatTask, Project, Session } from "../web/src/types";
+import type { Project, Session } from "../web/src/types";
 import { ago, ctxLimit, currentFocus, esc, fmtK, mdBlock, mdInline, parseAction, remoteURL, sessState } from "../web/src/util";
 
 const WEB = join(import.meta.dir, "..", "web");
@@ -18,9 +17,8 @@ describe("built assets", () => {
     expect(html).toContain('href="/dist/ui.css"');
     expect(html).toContain(" live\">");
   });
-  test("dist and three.min.js exist", () => {
-    for (const f of ["dist/main.js", "dist/ui.css", "three.min.js"]) expect(existsSync(join(WEB, f))).toBe(true);
-    expect(readFileSync(join(WEB, "three.min.js"), "utf8")).toContain("OrbitControls");
+  test("dist exists", () => {
+    for (const f of ["dist/main.js", "dist/ui.css"]) expect(existsSync(join(WEB, f))).toBe(true);
   });
 });
 
@@ -38,15 +36,6 @@ describe("markdown and formatting", () => {
     expect(ctxLimit("gemini-3.8-flash-high")).toBe(1048576);
     expect(ctxLimit("other-model", 5000)).toBe(0);
     expect(ctxLimit(undefined)).toBe(0);
-  });
-  test("taskMatches filters by owner, no owner and text", () => {
-    const t = { id: 1, title: "Fix Login", owner: "claude", project: "app", status: "open", stale: false } as FlatTask;
-    expect(taskMatches(t, "", "")).toBe(true);
-    expect(taskMatches(t, "login", "claude")).toBe(true);
-    expect(taskMatches(t, "", "agy")).toBe(false);
-    expect(taskMatches(t, "", "-")).toBe(false);
-    expect(taskMatches({ ...t, owner: undefined }, "", "-")).toBe(true);
-    expect(taskMatches(t, "other", "")).toBe(false);
   });
   test("esc escapes HTML and handles nullish values", () => {
     expect(esc(`<script>"a"&'b'</script>`)).toBe(`&lt;script&gt;&quot;a&quot;&amp;'b'&lt;/script&gt;`);
@@ -98,12 +87,13 @@ describe("router", () => {
     expect(parseHash("")).toEqual({ view: "board", name: "" });
     expect(parseHash("#b")).toEqual({ view: "board", name: "" });
     expect(parseHash("#b/my%20app")).toEqual({ view: "board", name: "my app" });
-    expect(parseHash("#studio")).toEqual({ view: "needs" });
-    expect(parseHash("#tasks")).toEqual({ view: "tasks" });
-    expect(parseHash("#p/my%20app/brain")).toEqual({ view: "project", name: "my app", tab: "brain" });
-    expect(parseHash("#p/x/workspace")).toEqual({ view: "project", name: "x", tab: "overview" });
-    expect(parseHash("#p/x/bogus")).toEqual({ view: "project", name: "x", tab: "overview" });
-    expect(parseHash("#p/%E0%A4")).toEqual({ view: "project", name: "%E0%A4", tab: "overview" });
+    expect(parseHash("#terms")).toEqual({ view: "terms" });
+    // Old tabs land on the board.
+    expect(parseHash("#studio")).toEqual({ view: "board", name: "" });
+    expect(parseHash("#tasks")).toEqual({ view: "board", name: "" });
+    expect(parseHash("#needs")).toEqual({ view: "board", name: "", sel: "root" });
+    expect(parseHash("#p/my%20app/brain")).toEqual({ view: "board", name: "my app", sel: "p:my app" });
+    expect(parseHash("#p/%E0%A4")).toEqual({ view: "board", name: "%E0%A4", sel: "p:%E0%A4" });
   });
 });
 

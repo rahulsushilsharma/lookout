@@ -153,7 +153,7 @@ export function setDocked(on: boolean) {
 
 export function toggleDock() {
   if (!T.size) return;
-  if (route.value.view === "terms") { setDocked(true); go({ view: "needs" }); }
+  if (route.value.view === "terms") { setDocked(true); go({ view: "board", name: "" }); }
   else if (termDocked.value && !dockHidden.value) dockHidden.value = true;
   else setDocked(true);
 }

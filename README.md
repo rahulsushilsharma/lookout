@@ -9,6 +9,8 @@ One Go binary that shows every project folder under a root directory: stack, git
 
 Each session shows its model and token use (uncached input, cache reads, output), summed from those logs.
 
+The dashboard is one board, the Agent Tree. Zoomed out, it shows every project. Zoomed in (`#b/<project>`), it shows the project's Doing tasks, the agent sessions working on them and their subagents. A session sits under the task it claimed with `lookout task start`. Click a card for its details in the side panel; the "Needs you" chip lists everything waiting on you. Terminals are the only other view.
+
 Dashboard monitoring reads these files only and never calls a model, so it costs zero tokens. Optional `.lookout/` CLI commands (`init`, `brief`, `task`, `hook`) manage plain-markdown project files under `.lookout/` (`init` asks before adding a pointer line to `CLAUDE.md`).
 
 ## Install

@@ -61,7 +61,6 @@ export function currentFocus(dirText: string | undefined) {
 }
 
 export const hasAhead = (p: Project) => !!p.ahead && p.ahead !== "0";
-export const needsAttention = (p: Project) => p.dirty > 0 || hasAhead(p);
 
 export type SessState = "working" | "idle" | "ended";
 export const sessState = (s: Pick<Session, "last">, now = Date.now()): SessState => {

@@ -3,5 +3,5 @@ package web
 
 import "embed"
 
-//go:embed index.html manifest.webmanifest three.min.js dist
+//go:embed index.html manifest.webmanifest dist
 var FS embed.FS

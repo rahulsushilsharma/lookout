@@ -232,7 +232,7 @@ func TestStaticAssetsAndNotFound(t *testing.T) {
 	dir := t.TempDir()
 	s := New(dir, "", "", "", 4321, live.New(live.DefaultConfig(dir, dir)))
 
-	for _, path := range []string{"/dist/main.js", "/three.min.js"} {
+	for _, path := range []string{"/dist/main.js"} {
 		want, _ := web.FS.ReadFile(path[1:])
 		req := httptest.NewRequest(http.MethodGet, path, nil)
 		req.Host = "127.0.0.1:4321"
