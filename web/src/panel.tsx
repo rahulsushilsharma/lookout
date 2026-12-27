@@ -35,7 +35,7 @@ export function SidePanel({ tree }: { tree: TNode }) {
       <header class="flex shrink-0 items-start gap-2.5 border-b border-line px-4 py-3">
         <Tile n={n} size={30} />
         <div class="min-w-0 flex-1">
-          <div class="flex flex-wrap items-center gap-2"><h2 class="truncate text-[15px] font-semibold">{n.kind === "root" ? "Needs you" : n.title}</h2>{n.kind !== "root" && <StatusPill n={n} />}</div>
+          <div class="flex flex-wrap items-center gap-2"><h2 class="truncate text-[15px] font-semibold">{n.key === "root" ? "Needs you" : n.kind === "root" ? "Needs you: " + n.title : n.title}</h2>{n.kind !== "root" && <StatusPill n={n} />}</div>
           {n.meta && n.kind !== "root" && <p class="truncate text-[12px] text-muted">{n.meta}</p>}
         </div>
         <button class="btn btn-icon btn-sm border-transparent" onClick={close} aria-label="Close details"><Icon d={IC.x} /></button>
@@ -45,7 +45,7 @@ export function SidePanel({ tree }: { tree: TNode }) {
           : n.kind === "sub" ? <SubPanel n={n} />
           : n.kind === "task" ? <TaskPanel n={n} />
           : n.kind === "project" ? <ProjectPanel n={n} zoomed={tree.kind === "project"} />
-          : n.kind === "root" ? <NeedsPanel />
+          : n.kind === "root" ? <NeedsPanel project={n.key === "root" ? undefined : n.title} />
           : <GroupPanel n={n} />}
       </div>
     </div>
@@ -329,8 +329,8 @@ function NeedAction({ x }: { x: Need }) {
 }
 
 // The Decision Inbox: everything that waits on a human, with one action each.
-export function NeedsPanel() {
-  const list = buildNeeds(projects.value, sessions.value.values(), now.value, termTabs.value);
+export function NeedsPanel({ project }: { project?: string }) {
+  const list = buildNeeds(projects.value, sessions.value.values(), now.value, termTabs.value).filter((x) => !project || x.project === project);
   if (!list.length) return <Empty title="All caught up">No waiting or quiet agents, stale tasks, unpushed commits or uncommitted changes.</Empty>;
   return (
     <ul class="flex flex-col gap-2">
