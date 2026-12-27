@@ -78,3 +78,5 @@ export const navCollapsed = signal(typeof localStorage !== "undefined" && localS
 export const navOpenMobile = signal(false);
 export const cmdkOpen = signal(false);
 export const editingDoc = signal<string | null>(null);
+// The board card whose details the side panel shows; "" when none.
+export const selected = signal("");

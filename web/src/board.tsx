@@ -1,16 +1,16 @@
 // The Agent Tree board: one view for every level. Zoomed out it shows all projects; #b/<project> shows one.
 import { signal } from "@preact/signals";
 import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./components/ui/dropdown-menu";
-import { buildNeeds, NEED_LABEL } from "./needs";
+import { buildNeeds } from "./needs";
+import { SidePanel } from "./panel";
 import { go } from "./router";
-import { now, projects, sessions, sessionsLoaded, isLive } from "./store";
+import { actText, elapsed, PILL, StatusPill, Tile } from "./card";
+import { now, projects, selected, sessions, sessionsLoaded, isLive } from "./store";
 import { termTabs } from "./term";
-import { buildTree, countAll, defaultOpen, totals, type Status, type TNode } from "./tree";
-import { Ago, Empty, IC, Icon, ProjIcon, StateIcon } from "./ui";
-import { agentColors, fmtK, parseAction } from "./util";
+import { buildTree, countAll, defaultOpen, totals, type TNode } from "./tree";
+import { Ago, Empty, IC, Icon } from "./ui";
+import { fmtK } from "./util";
 
-export const selected = signal("");
 const folds = signal<Map<string, boolean>>(new Map());
 const mode = signal<"board" | "list">((typeof localStorage !== "undefined" && localStorage.getItem("lookout-board-mode") === "list") ? "list" : "board");
 const narrowMq = typeof matchMedia !== "undefined" ? matchMedia("(max-width: 639px)") : null;
@@ -19,47 +19,6 @@ narrowMq?.addEventListener("change", (e) => (narrow.value = e.matches));
 
 const isOpen = (n: TNode) => n.children.length > 0 && (folds.value.get(n.key) ?? defaultOpen(n));
 const setOpen = (n: TNode, v: boolean) => { const m = new Map(folds.value); m.set(n.key, v); folds.value = m; };
-
-const PILL: Record<Status, [string, string]> = {
-  running: ["Running", "bg-accent-soft text-accent"],
-  needs: ["Needs you", "bg-warn-soft text-warn"],
-  quiet: ["Quiet", "bg-warn-soft text-warn"],
-  idle: ["Idle", "bg-sunk text-muted"],
-  done: ["Done", "bg-ok-soft text-ok"],
-  doing: ["Doing", "bg-sunk text-ink-2"],
-  stale: ["Stale", "bg-bad-soft text-bad"],
-  open: ["Open", "bg-sunk text-muted"],
-};
-
-export function StatusPill({ n }: { n: TNode }) {
-  const [label, cls] = PILL[n.status];
-  const text = n.kind === "session" && n.status === "done" ? "Ended" : label;
-  return (
-    <span class={"spill " + cls} title={n.why || undefined}>
-      {n.status === "running" && <svg class="spin" width="10" height="10" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-opacity="0.25" stroke-width="1.6" /><path d="M6 1.5a4.5 4.5 0 014.5 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>}
-      {n.status === "needs" && <Icon d="M12 7v5l3 2M12 21a9 9 0 110-18 9 9 0 010 18z" size={11} />}
-      {n.status === "done" && n.kind !== "session" && <Icon d={IC.check} size={11} sw={2.2} />}
-      {n.status === "stale" && <Icon d="M12 9v4M12 17h.01M10.3 3.9L2.4 18a2 2 0 001.7 3h15.8a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z" size={11} />}
-      {text}
-    </span>
-  );
-}
-
-function Tile({ n, size = 26 }: { n: TNode; size?: number }) {
-  const box = { width: size + "px", height: size + "px" };
-  if (n.kind === "project") return <ProjIcon p={{ name: n.title, stack: projects.value.find((p) => p.name === n.title)?.stack || null }} size={size} />;
-  if (n.kind === "task") return <span class="grid shrink-0 place-items-center rounded-md border border-line" style={box}><StateIcon status={n.task!.status} stale={n.task!.stale} /></span>;
-  if (n.kind === "session" || n.kind === "sub") {
-    const c = agentColors(n.agent || "");
-    const letter = n.kind === "sub" ? (n.title[0] || "S") : (n.agent?.[0] || "?");
-    return <span class={"grid shrink-0 place-items-center rounded-md font-semibold " + (n.kind === "sub" ? "border border-line" : "")} style={{ ...box, background: n.kind === "sub" ? "var(--color-panel)" : c.bg, color: c.ink, fontSize: Math.round(size * 0.46) + "px" }} aria-hidden="true">{letter.toUpperCase()}</span>;
-  }
-  return <span class="grid shrink-0 place-items-center rounded-md border border-line text-muted" style={box}><Icon d={n.kind === "root" ? IC.grid : IC.list} size={Math.round(size * 0.55)} /></span>;
-}
-
-const actText = (a?: string) => { const p = parseAction(a); return p.tag ? `${p.tag} ${p.body}` : p.body; };
-const elapsed = (n: TNode) => n.start && n.last ? fmtDur(n.last - n.start) : "";
-function fmtDur(ms: number) { const s = Math.max(0, Math.round(ms / 1000)); return s < 60 ? s + "s" : s < 3600 ? Math.round(s / 60) + "m" : (s / 3600).toFixed(1) + "h"; }
 
 function Fold({ n }: { n: TNode }) {
   if (!n.children.length) return null;
@@ -178,24 +137,10 @@ function Edges({ host, deps }: { host: { current: HTMLDivElement | null }; deps:
   );
 }
 
-function NeedsChip() {
-  const list = useMemo(() => buildNeeds(projects.value, sessions.value.values(), now.value, termTabs.value), [projects.value, sessions.value, now.value, termTabs.value]);
-  if (!list.length) return <span class="spill bg-ok-soft text-ok"><Icon d={IC.check} size={11} sw={2.2} />All caught up</span>;
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger className="spill cursor-pointer bg-warn-soft text-warn hover:brightness-95">{list.length} need{list.length === 1 ? "s" : ""} you<Icon d={IC.chevron} size={11} /></DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="max-h-[60vh] w-80 overflow-y-auto">
-        {list.map((x) => (
-          <DropdownMenuItem onSelect={() => { zoomTo(x.project); selected.value = x.session ? "s:" + x.session.id : x.taskId ? `t:${x.project}:${x.taskId}` : "p:" + x.project; }}>
-            <span class="flex min-w-0 flex-col">
-              <span class="truncate font-medium">{x.title}</span>
-              <span class="truncate text-[11px] text-muted">{x.project} · {NEED_LABEL[x.kind]}</span>
-            </span>
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
+function NeedsChip({ zoomed }: { zoomed: boolean }) {
+  const count = useMemo(() => buildNeeds(projects.value, sessions.value.values(), now.value, termTabs.value).length, [projects.value, sessions.value, now.value, termTabs.value]);
+  if (!count) return <span class="spill bg-ok-soft text-ok"><Icon d={IC.check} size={11} sw={2.2} />All caught up</span>;
+  return <button class="spill cursor-pointer bg-warn-soft text-warn hover:brightness-95" aria-pressed={selected.value === "root"} onClick={() => { if (zoomed) go({ view: "board", name: "" }); selected.value = selected.value === "root" ? "" : "root"; }}>{count} need{count === 1 ? "s" : ""} you</button>;
 }
 
 export function BoardView({ zoom }: { zoom: string }) {
@@ -227,7 +172,8 @@ export function BoardView({ zoom }: { zoom: string }) {
       e.preventDefault();
       if (e.key === "Enter" && node.kind === "project" && !zoomed) zoomTo(node.title);
       else selected.value = node.key;
-    } else if (e.key === "Escape" && zoomed) go({ view: "board", name: "" });
+    } else if (e.key === "Escape" && selected.value) selected.value = "";
+    else if (e.key === "Escape" && zoomed) go({ view: "board", name: "" });
   };
 
   return (
@@ -241,7 +187,7 @@ export function BoardView({ zoom }: { zoom: string }) {
           {!zoomed && <span class="text-muted">{t.projects} projects</span>}
           <span class="text-muted">{t.agents} agent{t.agents === 1 ? "" : "s"}</span>
           {t.running > 0 && <span class="text-accent">{t.running} running</span>}
-          <NeedsChip />
+          <NeedsChip zoomed={zoomed} />
           <span class="text-muted"><span class="font-medium text-ink">{fmtK(t.tokens)}</span> tok · 24h</span>
           {!narrow.value && (
             <div class="flex rounded-md border border-line bg-panel p-0.5" role="group" aria-label="Layout">
@@ -252,13 +198,16 @@ export function BoardView({ zoom }: { zoom: string }) {
       </header>
       {isLive && !sessionsLoaded.value && !projects.value.length ? <p class="p-4 text-muted">Connecting…</p>
         : !projects.value.length ? <Empty title="No projects yet">Lookout scans the root folder for projects. Run <code class="mono">lookout init</code> in one to give it a task list.</Empty> : (
-        <div class="min-h-0 flex-1 overflow-auto">
+        <div class="flex min-h-0 flex-1">
+        <div class="min-h-0 min-w-0 flex-1 overflow-auto">
           <div ref={host} class={"relative " + (list ? "p-4" : "mx-auto w-max min-w-full px-8 pt-4 pb-16")}>
             {!list && <Edges host={host} deps={[tree, folds.value, list]} />}
             <ul role="tree" aria-label={zoomed ? tree.title + " agents" : "All projects"} onKeyDown={onKey} onFocusIn={(e) => { const k = (e.target as HTMLElement).dataset?.key; if (k) setFocus(k); }} class={list ? "flex flex-col" : "relative flex justify-center"}>
               <Branch n={tree} level={1} list={list} focus={cur} />
             </ul>
           </div>
+        </div>
+        <SidePanel tree={tree} />
         </div>
       )}
     </section>
