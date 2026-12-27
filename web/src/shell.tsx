@@ -72,6 +72,7 @@ export function TopBar() {
 }
 
 const RAIL: { view: Route["view"]; icon: string; label: string; live?: boolean; term?: boolean }[] = [
+  { view: "board", icon: IC.branch, label: "Board" },
   { view: "needs", icon: IC.inbox, label: "Work" },
   { view: "agents", icon: IC.bot, label: "Agents", live: true },
   { view: "terms", icon: IC.term, label: "Terms", term: true },
@@ -96,12 +97,12 @@ export function Sidebar() {
   const waiting = waitingByProject.value;
   const [q, setQ] = useState("");
   const shown = ps.filter((p) => p.bucket !== "Archive" || p.name === (r.view === "project" ? r.name : "")).filter((p) => !q || p.name.toLowerCase().includes(q.toLowerCase()));
-  const railActive = (v: string) => (v === "needs" ? !["agents", "terms", "scene"].includes(r.view) : r.view === v);
+  const railActive = (v: string) => (v === "needs" ? !["agents", "terms", "scene", "board"].includes(r.view) : r.view === v);
   const body = (
     <>
         <div class="flex w-14 flex-col items-center gap-1 py-2">
           {RAIL.filter((i) => (!i.live || isLive) && (!i.term || termConfigured.value)).map((i) => (
-            <a href={"#" + i.view} aria-current={railActive(i.view) ? "page" : undefined} class={"flex w-12 flex-col items-center gap-0.5 rounded-md py-1.5 text-[10px] " + (railActive(i.view) ? "bg-panel text-ink shadow-[0_0_0_1px_var(--color-line)]" : "text-muted hover:bg-hover")}>
+            <a href={i.view === "board" ? "#b" : "#" + i.view} aria-current={railActive(i.view) ? "page" : undefined} class={"flex w-12 flex-col items-center gap-0.5 rounded-md py-1.5 text-[10px] " + (railActive(i.view) ? "bg-panel text-ink shadow-[0_0_0_1px_var(--color-line)]" : "text-muted hover:bg-hover")}>
               <Icon d={i.icon} size={16} />{i.label}
               {i.term && termTabs.value.length > 0 && <span class="mono text-[10px] text-accent">{termTabs.value.length}</span>}
             </a>

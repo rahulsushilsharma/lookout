@@ -6,6 +6,7 @@ import { go, route } from "./router";
 import { Sidebar, Spotlight, Toasts, TopBar, applyTheme, currentTheme, focusNavFilter, toggleNav } from "./shell";
 import { cmdkOpen, isLive, navCollapsed, navOpenMobile } from "./store";
 import { dockHeight, dockHidden, initTerm, setDockHeight, setTermTheme, termDocked, termTabs, toggleDock } from "./term";
+import { BoardView } from "./board";
 import { ProjectView } from "./views/project";
 import { ProjectsView } from "./views/projects";
 import { AgentsView, NeedsView, SceneView, TabBar, TasksView, TerminalHost, TerminalsView } from "./views/rest";
@@ -13,6 +14,7 @@ import { AgentsView, NeedsView, SceneView, TabBar, TasksView, TerminalHost, Term
 function View() {
   const r = route.value;
   switch (r.view) {
+    case "board": return <BoardView zoom={r.name} />;
     case "project": return <ProjectView name={r.name} tab={r.tab} />;
     case "projects": return <ProjectsView />;
     case "tasks": return <TasksView />;

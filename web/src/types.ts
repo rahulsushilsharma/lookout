@@ -51,6 +51,7 @@ export interface Session {
   tokens?: { in?: number; out?: number; cacheRead?: number; cacheWrite?: number };
   ctx?: number;
   subs?: Sub[];
+  task?: number;
 }
 export interface Sub {
   id: string;

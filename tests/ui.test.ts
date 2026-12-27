@@ -95,7 +95,9 @@ describe("markdown and formatting", () => {
 
 describe("router", () => {
   test("parses views, projects and legacy links", () => {
-    expect(parseHash("")).toEqual({ view: "needs" });
+    expect(parseHash("")).toEqual({ view: "board", name: "" });
+    expect(parseHash("#b")).toEqual({ view: "board", name: "" });
+    expect(parseHash("#b/my%20app")).toEqual({ view: "board", name: "my app" });
     expect(parseHash("#studio")).toEqual({ view: "needs" });
     expect(parseHash("#tasks")).toEqual({ view: "tasks" });
     expect(parseHash("#p/my%20app/brain")).toEqual({ view: "project", name: "my app", tab: "brain" });
