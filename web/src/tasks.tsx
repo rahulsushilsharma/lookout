@@ -1,4 +1,4 @@
-// Task rows, board cards and the owner menu, shared by Board, All tasks and Overview.
+// Task rows, actions and the add form, used by the side panel.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { act } from "./api";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./components/ui/dropdown-menu";
@@ -50,43 +50,13 @@ export function TaskRow({ t, showProject }: { t: FlatTask; showProject?: boolean
       <MdInline src={t.title} class={"min-w-0 flex-1 truncate " + (t.status === "done" ? "text-muted" : "")} />
       {t.stale && <Chip tone="bad">stale</Chip>}
       <Labels t={t} />
-      {showProject && <button class="chip hover:bg-hover" onClick={() => openProject(t.project, "tasks")}>{t.project}</button>}
+      {showProject && <button class="chip hover:bg-hover" onClick={() => openProject(t.project)}>{t.project}</button>}
       {t.date && <span class="mono text-[11px] text-muted">{t.date}</span>}
       <Avatar agent={t.owner} size={20} />
       <span class="opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100 lg:has-[[data-state=open]]:opacity-100"><TaskActions t={t} /></span>
     </div>
   );
 }
-
-export function TaskCard({ t, showProject, live }: { t: FlatTask; showProject?: boolean; live?: string }) {
-  return (
-    <div class={"group rounded-lg border bg-panel p-3 shadow-[0_1px_1px_rgba(0,0,0,.03)] " + (t.stale ? "border-bad-line" : live ? "border-accent-line" : "border-line")}>
-      <div class="mb-1.5 flex items-center gap-1.5 text-[12px] text-muted">
-        <StateIcon status={t.status} stale={t.stale} /><span class="mono">{t.id ? "T" + t.id : "—"}</span>
-        {showProject && <span class="truncate">· {t.project}</span>}
-        <span class="ml-auto"><Avatar agent={t.owner} size={18} /></span>
-      </div>
-      <MdInline src={t.title} class={"block leading-snug " + (t.status === "done" ? "text-muted" : "")} />
-      <div class="mt-2 flex flex-wrap items-center gap-1">
-        {t.stale && <Chip tone="bad">stale</Chip>}
-        <Labels t={t} />
-        {t.date && <span class="mono text-[11px] text-muted">{t.date}</span>}
-        <span class="ml-auto opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100 lg:has-[[data-state=open]]:opacity-100"><TaskActions t={t} /></span>
-      </div>
-      {live && <div class="mono mt-2 truncate rounded bg-accent px-2 py-1 text-[11.5px] text-accent-ink" title={live}>@{t.owner} · {live}</div>}
-    </div>
-  );
-}
-
-// owner: "" is any, "-" is unowned.
-export const taskMatches = (t: FlatTask, q: string, owner: string) =>
-  (!owner || (owner === "-" ? !t.owner : t.owner === owner)) && (!q || (t.title + " " + t.project).toLowerCase().includes(q.toLowerCase()));
-
-export const OwnerSelect = ({ value, onChange, owners }: { value: string; onChange: (v: string) => void; owners: string[] }) => (
-  <select class="field h-[26px] text-[12px]" value={value} onChange={(e) => onChange(e.currentTarget.value)} aria-label="Owner">
-    <option value="">Any owner</option><option value="-">No owner</option>{owners.map((o) => <option value={o}>@{o}</option>)}
-  </select>
-);
 
 export function AddTask({ project, projects, focus }: { project?: string; projects?: string[]; focus?: boolean }) {
   const [raw, setRaw] = useState("");

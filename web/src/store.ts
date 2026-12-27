@@ -35,25 +35,6 @@ export const recentSessions = computed(() => {
     .sort((a, b) => Number(sessState(b, t) === "working") - Number(sessState(a, t) === "working") || b.last - a.last);
 });
 
-export const workingByProject = computed(() => {
-  const m = new Map<string, Session[]>();
-  for (const s of recentSessions.value) {
-    if (sessState(s, now.value) !== "working") continue;
-    if (!m.has(s.project)) m.set(s.project, []);
-    m.get(s.project)!.push(s);
-  }
-  return m;
-});
-
-// Projects whose agent went quiet but has not ended, and none is working.
-export const waitingByProject = computed(() => {
-  const m = new Map<string, Session[]>();
-  for (const s of recentSessions.value) {
-    if (sessState(s, now.value) === "idle" && !workingByProject.value.has(s.project)) m.set(s.project, [...(m.get(s.project) || []), s]);
-  }
-  return m;
-});
-
 export function flatTasks(ps: Project[]): FlatTask[] {
   const out: FlatTask[] = [];
   for (const p of ps) {
@@ -74,7 +55,7 @@ export const knownOwners = computed(() => {
 });
 
 // UI preferences.
-export const navCollapsed = signal(typeof localStorage !== "undefined" && localStorage.getItem("lookout-st-col") === "1");
-export const navOpenMobile = signal(false);
 export const cmdkOpen = signal(false);
 export const editingDoc = signal<string | null>(null);
+// The board card whose details the side panel shows; "" when none.
+export const selected = signal("");

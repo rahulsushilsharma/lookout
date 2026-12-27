@@ -2,100 +2,106 @@
 @source "./index.html";
 @source "./src";
 
-/* Direction: Plane-style v2 (canvas "Plane redesign v2"). Grey shell, one white panel, thin borders, one blue accent.
-   Every text/background pair below is at least 4.5:1. */
+/* Direction: AffectUI-style (Agent Tree showcase). Near-white page, white cards with a hairline border and a soft
+   shadow, small tinted status pills, one blue accent. Every text/background pair below is at least 4.5:1. */
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
 
-  --color-shell: #efefed;
+  --color-shell: #fafafa;
   --color-panel: #ffffff;
-  --color-sunk: #f7f7f6;
-  --color-hover: #f5f5f4;
-  --color-line: #e2e2df;
-  --color-line-soft: #ececea;
-  --color-row: #f0f0ee;
-  --color-ink: #1d1f20;
-  --color-ink-2: #3c3f44;
-  --color-muted: #60646c;
-  --color-accent: #1e5bd6;
+  --color-sunk: #f4f4f4;
+  --color-hover: #f2f2f2;
+  --color-line: #e6e6e6;
+  --color-line-soft: #efefef;
+  --color-row: #f0f0f0;
+  --color-ink: #171717;
+  --color-ink-2: #404040;
+  --color-muted: #6b6b6b;
+  --color-accent: #1d5fc2;
   --color-accent-ink: #ffffff;
-  --color-accent-soft: #f3f6ff;
-  --color-accent-line: #c9d8ff;
-  --color-ok: #15803d;
-  --color-ok-soft: #f0faf3;
-  --color-ok-line: #bbe5c8;
-  --color-warn: #b45309;
-  --color-warn-soft: #fff8eb;
-  --color-warn-line: #f3d9b1;
-  --color-bad: #b91c1c;
-  --color-bad-soft: #fef2f2;
-  --color-bad-line: #f5c2c2;
+  --color-accent-soft: #ebf3fd;
+  --color-accent-line: #c6dcf7;
+  --color-ok: #1c7a3e;
+  --color-ok-soft: #e9f6ee;
+  --color-ok-line: #bfe3cb;
+  --color-warn: #a24d07;
+  --color-warn-soft: #fdf1e3;
+  --color-warn-line: #f3d3ac;
+  --color-bad: #b3261e;
+  --color-bad-soft: #fdeceb;
+  --color-bad-line: #f4c4c0;
   --color-dot-ok: #16a34a;
   --color-dot-warn: #d97706;
   --color-dot-idle: #a1a1aa;
+  --color-tree: #9fc4ee;
   --color-crystal: #8b7cf6;
   --color-claude: #c2410c;
   --color-term: #1d1f20;
   --color-term-ink: #e5e5e3;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.04), 0 2px 8px rgb(0 0 0 / 0.04);
 }
 
 /* Dark: same roles, warm near-black. Follows the OS unless the theme menu pins one. */
 @layer base {
   :root[data-theme="dark"] {
     color-scheme: dark;
-    --color-shell: #121314;
-    --color-panel: #1a1b1d;
-    --color-sunk: #202124;
-    --color-hover: #26272a;
-    --color-line: #34363a;
-    --color-line-soft: #2b2d30;
-    --color-row: #26282b;
-    --color-ink: #ecebe8;
-    --color-ink-2: #c9c8c4;
-    --color-muted: #a2a5ab;
-    --color-accent: #7fa6ff;
+    --color-shell: #1f1f21;
+    --color-panel: #1c1c1e;
+    --color-sunk: #262628;
+    --color-hover: #2a2a2d;
+    --color-line: #2f2f33;
+    --color-line-soft: #29292c;
+    --color-row: #29292c;
+    --color-ink: #ececec;
+    --color-ink-2: #c8c8c8;
+    --color-muted: #9d9da3;
+    --color-accent: #7fb0f5;
     --color-accent-ink: #0f1420;
-    --color-accent-soft: #1d2640;
-    --color-accent-line: #34487a;
+    --color-accent-soft: #1b2a40;
+    --color-accent-line: #2f4a70;
     --color-ok: #6fd391;
-    --color-ok-soft: #16271c;
+    --color-ok-soft: #16281d;
     --color-ok-line: #2c5a3a;
     --color-warn: #f0b062;
-    --color-warn-soft: #2a2012;
+    --color-warn-soft: #2d2214;
     --color-warn-line: #5e4520;
     --color-bad: #f59a9a;
-    --color-bad-soft: #2c1616;
+    --color-bad-soft: #2e1818;
     --color-bad-line: #5e2a2a;
+    --color-tree: #3f6ea8;
     --color-term: #0e0f10;
+    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3);
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
       color-scheme: dark;
-      --color-shell: #121314;
-      --color-panel: #1a1b1d;
-      --color-sunk: #202124;
-      --color-hover: #26272a;
-      --color-line: #34363a;
-      --color-line-soft: #2b2d30;
-      --color-row: #26282b;
-      --color-ink: #ecebe8;
-      --color-ink-2: #c9c8c4;
-      --color-muted: #a2a5ab;
-      --color-accent: #7fa6ff;
+      --color-shell: #1f1f21;
+      --color-panel: #1c1c1e;
+      --color-sunk: #262628;
+      --color-hover: #2a2a2d;
+      --color-line: #2f2f33;
+      --color-line-soft: #29292c;
+      --color-row: #29292c;
+      --color-ink: #ececec;
+      --color-ink-2: #c8c8c8;
+      --color-muted: #9d9da3;
+      --color-accent: #7fb0f5;
       --color-accent-ink: #0f1420;
-      --color-accent-soft: #1d2640;
-      --color-accent-line: #34487a;
+      --color-accent-soft: #1b2a40;
+      --color-accent-line: #2f4a70;
       --color-ok: #6fd391;
-      --color-ok-soft: #16271c;
+      --color-ok-soft: #16281d;
       --color-ok-line: #2c5a3a;
       --color-warn: #f0b062;
-      --color-warn-soft: #2a2012;
+      --color-warn-soft: #2d2214;
       --color-warn-line: #5e4520;
       --color-bad: #f59a9a;
-      --color-bad-soft: #2c1616;
+      --color-bad-soft: #2e1818;
       --color-bad-line: #5e2a2a;
+      --color-tree: #3f6ea8;
       --color-term: #0e0f10;
+      --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3);
     }
   }
   html { background: var(--color-shell); color: var(--color-ink); }
@@ -126,7 +132,18 @@
   .field { height: 32px; border: 1px solid var(--color-line); border-radius: 6px; background: var(--color-panel); padding: 0 10px; color: var(--color-ink); }
   .panel { background: var(--color-panel); border: 1px solid var(--color-line); border-radius: 10px; }
   .mono { font-family: var(--font-mono); }
+  /* Agent Tree */
+  .tcard { width: 248px; background: var(--color-panel); border: 1px solid var(--color-line); border-radius: 10px; box-shadow: var(--shadow-card); padding: 10px 12px; text-align: left; animation: tcard-in 0.35s ease-out both; }
+  .tcard[aria-selected="true"] { border-color: var(--color-accent); box-shadow: 0 0 0 1px var(--color-accent), var(--shadow-card); }
+  .tcard-wide { width: 288px; }
+  .spill { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 6px; border-radius: 5px; font-size: 11px; font-weight: 500; white-space: nowrap; }
+  .shimmer { background: linear-gradient(90deg, var(--color-muted) 35%, var(--color-ink) 50%, var(--color-muted) 65%) 0 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shimmer 2.2s linear infinite; }
+  .spin { animation: spin 0.9s linear infinite; }
 }
+
+@keyframes tcard-in { from { opacity: 0; transform: translateY(6px); } }
+@keyframes shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@keyframes spin { to { transform: rotate(360deg); } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }

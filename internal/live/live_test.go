@@ -314,3 +314,83 @@ func TestConcurrentPollRecent(t *testing.T) {
 		t.Fatalf("concurrent Recent = %+v", rec)
 	}
 }
+
+func TestSubagentRecords(t *testing.T) {
+	now := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	l, claudeDir, _ := newTestLive(t, "/p", now)
+	projDir := filepath.Join(claudeDir, "proj")
+	subDir := filepath.Join(projDir, "x", "subagents")
+	if err := os.MkdirAll(subDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write := func(name, body string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(subDir, name), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	appendTo := func(name, body string) {
+		t.Helper()
+		f, err := os.OpenFile(filepath.Join(subDir, name), os.O_APPEND|os.O_WRONLY, 0o600)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer f.Close()
+		if _, err := f.WriteString(body); err != nil {
+			t.Fatal(err)
+		}
+	}
+	main := `{"type":"user","timestamp":"2026-01-01T11:00:00.000Z","cwd":"/p/app","message":{"content":"go"}}` + "\n"
+	if err := os.WriteFile(filepath.Join(projDir, "x.jsonl"), []byte(main), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	line := func(ts, id, tool string) string {
+		return `{"type":"assistant","timestamp":"2026-01-01T11:00:0` + ts + `.000Z","message":{"id":"` + id + `","model":"claude-haiku","content":[{"type":"tool_use","name":"` + tool + `","input":{}}],"usage":{"input_tokens":1,"output_tokens":2,"cache_read_input_tokens":0,"cache_creation_input_tokens":0}}}` + "\n"
+	}
+	// a: finished, with meta. b: no meta file, and its message m2 is split across two polls.
+	write("agent-a.jsonl", line("1", "m1", "Read")+line("2", "m1", "Grep"))
+	write("agent-a.meta.json", `{"agentType":"Explore","description":"find  the thing","model":"haiku","finished":false}`)
+	write("agent-b.jsonl", line("3", "m2", "Edit"))
+	l.Poll()
+	appendTo("agent-b.jsonl", line("4", "m2", "Write"))
+	write("agent-a.meta.json", `{"agentType":"Explore","description":"find  the thing","model":"haiku","finished":true}`)
+	if changed, _ := l.Poll(); len(changed) != 1 {
+		t.Fatalf("second poll changed = %d", len(changed))
+	}
+
+	s := l.Recent()[0]
+	if len(s.Subs) != 2 {
+		t.Fatalf("subs = %+v", s.Subs)
+	}
+	a, b := s.Subs[0], s.Subs[1]
+	if a.ID != "agent-a" || a.Type != "Explore" || a.Desc != "find the thing" || !a.Done || a.Act != "Grep: " || a.Model != "claude-haiku" {
+		t.Fatalf("sub a = %+v", a)
+	}
+	if a.Start != now.Add(-time.Hour+time.Second).UnixMilli() || a.Last != now.Add(-time.Hour+2*time.Second).UnixMilli() {
+		t.Fatalf("sub a times = %d..%d", a.Start, a.Last)
+	}
+	if b.Type != "" || b.Done || b.Act != "Write: " {
+		t.Fatalf("sub b = %+v", b)
+	}
+	one := Tokens{In: 1, Out: 2}
+	if a.Tokens != one || b.Tokens != one {
+		t.Fatalf("sub tokens a=%+v b=%+v, want each %+v", a.Tokens, b.Tokens, one)
+	}
+	if s.Tokens != (Tokens{In: 2, Out: 4}) {
+		t.Fatalf("session tokens = %+v", s.Tokens)
+	}
+}
+
+func TestClaimTask(t *testing.T) {
+	s := newSession("claude", "x")
+	claim(s, "cd /p/app && lookout task start T35 @claude")
+	claim(s, "lookout task add \"T9 later\"")
+	claim(s, nil)
+	if s.Task != 35 {
+		t.Fatalf("task = %d", s.Task)
+	}
+	claim(s, "lookout task start 7")
+	if s.Task != 7 {
+		t.Fatalf("task = %d", s.Task)
+	}
+}

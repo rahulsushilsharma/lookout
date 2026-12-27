@@ -50,6 +50,19 @@ export interface Session {
   model?: string;
   tokens?: { in?: number; out?: number; cacheRead?: number; cacheWrite?: number };
   ctx?: number;
+  subs?: Sub[];
+  task?: number;
+}
+export interface Sub {
+  id: string;
+  type?: string;
+  desc?: string;
+  model?: string;
+  done: boolean;
+  start: number;
+  last: number;
+  act?: string;
+  tokens: { in: number; out: number; cacheRead: number; cacheWrite: number };
 }
 export type TaskStatus = "doing" | "open" | "done";
 export interface FlatTask extends Task { project: string; status: TaskStatus; stale: boolean }
