@@ -380,3 +380,17 @@ func TestSubagentRecords(t *testing.T) {
 		t.Fatalf("session tokens = %+v", s.Tokens)
 	}
 }
+
+func TestClaimTask(t *testing.T) {
+	s := newSession("claude", "x")
+	claim(s, "cd /p/app && lookout task start T35 @claude")
+	claim(s, "lookout task add \"T9 later\"")
+	claim(s, nil)
+	if s.Task != 35 {
+		t.Fatalf("task = %d", s.Task)
+	}
+	claim(s, "lookout task start 7")
+	if s.Task != 7 {
+		t.Fatalf("task = %d", s.Task)
+	}
+}

@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -49,6 +50,7 @@ type Session struct {
 	Tokens  Tokens   `json:"tokens"`
 	Ctx     int64    `json:"ctx,omitempty"` // context size: prompt tokens of the latest main-thread turn
 	Subs    []Sub    `json:"subs,omitempty"`
+	Task    int      `json:"task,omitempty"` // last task this session claimed with `lookout task start`
 	lastMsg string   // Claude repeats usage on every line of one message; count it once
 	first   int64
 }
@@ -231,6 +233,17 @@ func toolText(name string, in map[string]any) string {
 
 var editTools = regexp.MustCompile(`^(Edit|Write|NotebookEdit)$`)
 
+var taskStart = regexp.MustCompile(`\blookout\s+task\s+start\s+T?(\d+)\b`)
+
+// claim links a session to the task it starts, so the board can hang the session under it.
+func claim(s *Session, cmd any) {
+	if m := taskStart.FindStringSubmatch(str(cmd)); m != nil {
+		if n, err := strconv.Atoi(m[1]); err == nil {
+			s.Task = n
+		}
+	}
+}
+
 func (l *Live) claudeLine(b *pollBatch, s *Session, line string) {
 	var e struct {
 		Type          string          `json:"type"`
@@ -296,6 +309,7 @@ func (l *Live) claudeLine(b *pollBatch, s *Session, line string) {
 				in, _ := x["input"].(map[string]any)
 				name := str(x["name"])
 				act(s, t, toolText(name, in))
+				claim(s, in["command"])
 				if editTools.MatchString(name) && in != nil {
 					l.addFile(s, in["file_path"])
 				}
@@ -561,6 +575,7 @@ func fileExists(p string) bool {
 
 func (l *Live) agyTool(s *Session, t int64, name string, a map[string]any) {
 	act(s, t, agyArgs(name, a))
+	claim(s, a["CommandLine"])
 	if writeTool.MatchString(name) {
 		for _, k := range []string{"TargetFile", "AbsolutePath", "Path"} {
 			if a[k] != nil {
