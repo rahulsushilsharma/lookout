@@ -48,7 +48,24 @@ type Session struct {
 	Model   string   `json:"model,omitempty"`
 	Tokens  Tokens   `json:"tokens"`
 	Ctx     int64    `json:"ctx,omitempty"` // context size: prompt tokens of the latest main-thread turn
+	Subs    []Sub    `json:"subs,omitempty"`
 	lastMsg string   // Claude repeats usage on every line of one message; count it once
+	first   int64
+}
+
+// Sub is one subagent a Claude session started, read from subagents/<id>.jsonl and its .meta.json.
+type Sub struct {
+	ID      string `json:"id"`
+	Type    string `json:"type,omitempty"`
+	Desc    string `json:"desc,omitempty"`
+	Model   string `json:"model,omitempty"`
+	Done    bool   `json:"done"`
+	Start   int64  `json:"start"`
+	Last    int64  `json:"last"`
+	Act     string `json:"act,omitempty"`
+	Tokens  Tokens `json:"tokens"`
+	lastMsg string
+	meta    bool // meta read at least once
 }
 
 // Tokens sums model usage over a session, as reported in the agent's own log.
@@ -166,6 +183,9 @@ func act(s *Session, t int64, a string) {
 func (l *Live) touch(b *pollBatch, s *Session, t int64) {
 	if t > s.Last {
 		s.Last = t
+	}
+	if t > 0 && (s.first == 0 || t < s.first) {
+		s.first = t
 	}
 	if b == nil {
 		return
@@ -381,25 +401,54 @@ func (c *claudeSource) poll(l *Live, b *pollBatch) {
 	}
 }
 
-// Subagent steps go to the parent session, marked with ↳.
-func (l *Live) pollSubagents(b *pollBatch, sub, id string) {
-	entries, err := os.ReadDir(sub)
+// Subagent steps go to the parent session, marked with ↳, and each subagent also gets its own Sub record.
+func (l *Live) pollSubagents(b *pollBatch, dir, id string) {
+	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return
 	}
 	for _, e := range entries {
-		if !strings.HasSuffix(e.Name(), ".jsonl") {
+		subID, ok := strings.CutSuffix(e.Name(), ".jsonl")
+		if !ok {
 			continue
 		}
-		ls := l.readNew(filepath.Join(sub, e.Name()))
+		ls := l.readNew(filepath.Join(dir, e.Name()))
+		s := l.sessions[id]
+		var sub *Sub
+		if s != nil {
+			sub = s.findSub(subID)
+		}
+		if sub == nil {
+			if len(ls) == 0 {
+				continue
+			}
+			s = l.sess("claude", id)
+			s.Subs = append(s.Subs, Sub{ID: subID})
+			sub = &s.Subs[len(s.Subs)-1]
+		}
+		metaChanged := readSubMeta(filepath.Join(dir, subID+".meta.json"), sub)
 		if len(ls) == 0 {
+			if metaChanged {
+				l.touch(b, s, s.Last)
+			}
 			continue
 		}
-		s := l.sess("claude", id)
 		tmp := newSession("claude", id)
-		tmp.Project, tmp.Last = s.Project, s.Last
+		tmp.Project, tmp.lastMsg = s.Project, sub.lastMsg
 		for _, x := range ls {
 			l.claudeLine(nil, tmp, x)
+		}
+		sub.lastMsg = tmp.lastMsg
+		addTokens(&sub.Tokens, tmp.Tokens)
+		if tmp.Model != "" {
+			sub.Model = tmp.Model
+		}
+		if sub.Start == 0 || (tmp.first > 0 && tmp.first < sub.Start) {
+			sub.Start = tmp.first
+		}
+		sub.Last = max(sub.Last, tmp.Last)
+		if n := len(tmp.Actions); n > 0 {
+			sub.Act = tmp.Actions[n-1].A
 		}
 		for _, a := range tmp.Actions {
 			act(s, a.T, "↳ "+a.A)
@@ -407,10 +456,7 @@ func (l *Live) pollSubagents(b *pollBatch, sub, id string) {
 		for i := len(tmp.Files) - 1; i >= 0; i-- {
 			l.addFile(s, tmp.Files[i])
 		}
-		s.Tokens.In += tmp.Tokens.In
-		s.Tokens.CacheRead += tmp.Tokens.CacheRead
-		s.Tokens.CacheWrite += tmp.Tokens.CacheWrite
-		s.Tokens.Out += tmp.Tokens.Out
+		addTokens(&s.Tokens, tmp.Tokens)
 		if s.Model == "" && tmp.Model != "" {
 			s.Model = tmp.Model
 		}
@@ -419,6 +465,50 @@ func (l *Live) pollSubagents(b *pollBatch, sub, id string) {
 		}
 		l.touch(b, s, tmp.Last)
 	}
+}
+
+func (s *Session) findSub(id string) *Sub {
+	for i := range s.Subs {
+		if s.Subs[i].ID == id {
+			return &s.Subs[i]
+		}
+	}
+	return nil
+}
+
+func addTokens(dst *Tokens, t Tokens) {
+	dst.In += t.In
+	dst.CacheRead += t.CacheRead
+	dst.CacheWrite += t.CacheWrite
+	dst.Out += t.Out
+}
+
+// readSubMeta fills type, description and the finished flag from Claude Code's undocumented
+// meta file; a missing or changed file leaves the record as it is. Reports whether anything changed.
+func readSubMeta(path string, sub *Sub) bool {
+	if sub.Done {
+		return false
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return false
+	}
+	var m struct {
+		AgentType   string `json:"agentType"`
+		Description string `json:"description"`
+		Model       string `json:"model"`
+		Finished    bool   `json:"finished"`
+	}
+	if json.Unmarshal(raw, &m) != nil {
+		return false
+	}
+	changed := !sub.meta || m.Finished
+	sub.meta = true
+	sub.Type, sub.Desc, sub.Done = m.AgentType, clip(m.Description, 120), m.Finished
+	if sub.Model == "" {
+		sub.Model = m.Model
+	}
+	return changed
 }
 
 func agyArgs(name string, a map[string]any) string {
@@ -589,6 +679,7 @@ func copySession(s *Session) Session {
 	c := *s
 	c.Actions = append([]Action{}, s.Actions...)
 	c.Files = append([]string{}, s.Files...)
+	c.Subs = append([]Sub(nil), s.Subs...)
 	return c
 }
 
