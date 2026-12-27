@@ -1,0 +1,10 @@
+{
+	"name": "lookout-site",
+	"compatibility_date": "2026-12-01",
+	"assets": { "directory": "./public", "not_found_handling": "404-page" },
+	"workers_dev": false,
+	"preview_urls": false,
+	"routes": [
+		{ "pattern": "lookout.rahulsharma.app", "custom_domain": true }
+	]
+}

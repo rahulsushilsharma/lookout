@@ -9,3 +9,4 @@
 - Antigravity is read from JSONL transcripts (`~/.gemini/antigravity-cli/brain/*/.system_generated/logs/transcript.jsonl`).
 - `lookout term` (internal/term) replaces the standalone `termd` project; it keeps the state folder `~/.local/state/termd` and the unit name `termd`. Restarting it stops every agent in its tabs, so test with a separate `HOME`, `-port` and `-termd`.
 - Agent state (`internal/term/screen.go`) comes from footer key hints on the rendered screen. When claude or agy change their UI, capture the new footer as a case in `screen_test.go` first.
+- Website: edit `site/public`, then deploy from `site/` with `bunx wrangler deploy` (Cloudflare Worker `lookout-site`, lookout.rahulsharma.app). CI does not deploy it. Screenshots use made-up data, never real projects.

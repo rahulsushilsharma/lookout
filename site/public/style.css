@@ -1,0 +1,101 @@
+@font-face { font-family: Geist; font-weight: 400; font-display: swap; src: url(/fonts/Geist-Regular.woff2) format("woff2"); }
+@font-face { font-family: Geist; font-weight: 600; font-display: swap; src: url(/fonts/Geist-SemiBold.woff2) format("woff2"); }
+@font-face { font-family: "Geist Mono"; font-display: swap; src: url(/fonts/GeistMono-Regular.woff2) format("woff2"); }
+
+/* The app's own colors (web/tw.css). */
+:root {
+  color-scheme: light dark;
+  --bg: #fafafa; --panel: #ffffff; --hover: #f2f2f2; --line: #e6e6e6;
+  --ink: #171717; --ink-2: #404040; --muted: #6b6b6b;
+  --accent: #1d5fc2; --on-accent: #ffffff; --accent-soft: #ebf3fd;
+  --ok: #1c7a3e; --tree: #9fc4ee;
+  --shadow: 0 1px 2px rgb(0 0 0 / .04), 0 8px 24px -12px rgb(0 0 0 / .12);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1f1f21; --panel: #1c1c1e; --hover: #2a2a2d; --line: #2f2f33;
+    --ink: #ececec; --ink-2: #c8c8c8; --muted: #9d9da3;
+    --accent: #7fb0f5; --on-accent: #0f1420; --accent-soft: #1b2a40;
+    --ok: #6fd391; --tree: #3f6ea8;
+    --shadow: 0 1px 2px rgb(0 0 0 / .3), 0 8px 24px -12px rgb(0 0 0 / .6);
+  }
+}
+
+*, ::before, ::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 1.0625rem/1.6 Geist, system-ui, sans-serif; }
+h1, h2, p, figure, pre, dl, dd, ul { margin: 0; }
+h1, h2 { font-weight: 600; letter-spacing: -.025em; line-height: 1.12; text-wrap: balance; }
+h1 { font-size: clamp(2.1rem, 4.6vw, 3.6rem); max-width: 20ch; }
+h2 { font-size: clamp(1.4rem, 2.4vw, 1.85rem); }
+p { text-wrap: pretty; }
+a { color: inherit; text-underline-offset: .2em; text-decoration-color: var(--muted); }
+a:hover { text-decoration-color: currentColor; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+code, pre { font-family: "Geist Mono", ui-monospace, monospace; font-size: .9em; }
+:not(pre) > code { background: var(--hover); border: 1px solid var(--line); border-radius: 6px; padding: .05em .35em; overflow-wrap: anywhere; }
+img { display: block; max-width: 100%; height: auto; }
+.hero > *, .node > *, .install > *, .privacy > *, .steps > div, .steps dd { min-width: 0; }
+
+.wrap { width: min(1120px, 100% - 2.5rem); margin-inline: auto; }
+.skip { position: absolute; left: -999px; top: .5rem; background: var(--panel); padding: .5rem .75rem; border-radius: 8px; }
+.skip:focus { left: .75rem; z-index: 1; }
+
+.top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-block: 1.25rem; }
+.brand { display: flex; align-items: center; gap: .6rem; font-weight: 600; text-decoration: none; font-size: 1.05rem; }
+.top nav { display: flex; gap: 1.4rem; font-size: .95rem; color: var(--ink-2); }
+.top nav a { text-decoration: none; }
+.top nav a:hover { color: var(--ink); text-decoration: underline; }
+
+.hero { padding-block: clamp(2.5rem, 7vw, 5rem) 2.5rem; display: grid; gap: 1.4rem; justify-items: start; }
+.kicker { display: inline-flex; align-items: center; gap: .55rem; font-size: .875rem; color: var(--muted); border: 1px solid var(--line); background: var(--panel); border-radius: 999px; padding: .25rem .8rem; }
+.dot { width: .5rem; height: .5rem; border-radius: 50%; background: var(--ok); }
+.lede { font-size: 1.15rem; color: var(--ink-2); max-width: 62ch; }
+.actions { display: flex; flex-wrap: wrap; gap: .75rem; }
+.btn { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1.15rem; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); font-weight: 600; font-size: .95rem; text-decoration: none; }
+.btn:hover { background: var(--hover); }
+.btn.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.btn.primary:hover { opacity: .88; }
+
+.cmd { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: .8rem 1rem; overflow-x: auto; line-height: 1.7; }
+.cmd .p { color: var(--muted); user-select: none; }
+.hero .cmd { min-width: min(100%, 22rem); }
+
+.shot img { border-radius: 14px; border: 1px solid var(--line); box-shadow: var(--shadow); background: var(--panel); }
+@media (max-width: 600px) { .hero-shot img { max-width: min(100%, 390px); margin-inline: auto; } }
+.hero-shot { padding-bottom: clamp(3rem, 8vw, 6rem); }
+figcaption { margin-top: .8rem; font-size: .875rem; color: var(--muted); }
+
+/* Sections hang off one line, like cards on the board. */
+.tree { position: relative; display: grid; gap: clamp(3.5rem, 8vw, 6rem); padding-left: 2.25rem; padding-bottom: clamp(3rem, 8vw, 6rem); }
+.tree::before { content: ""; position: absolute; left: .4rem; top: .7rem; bottom: clamp(3rem, 8vw, 6rem); border-left: 2px solid var(--tree); border-bottom: 2px solid var(--tree); border-bottom-left-radius: 12px; width: 1rem; }
+.node { position: relative; display: grid; gap: 1.75rem; }
+.node h2::before { content: ""; position: absolute; left: -1.85rem; top: .55em; width: 1.4rem; height: 12px; border-bottom: 2px solid var(--tree); }
+.node h2 { position: relative; }
+.text { display: grid; gap: .9rem; max-width: 68ch; }
+.text p { color: var(--ink-2); }
+.cmd.block { max-width: 40rem; }
+@media (min-width: 960px) {
+  .node:has(> .shot) { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: start; }
+  .node:has(> .shot) .text { position: sticky; top: 2rem; }
+}
+
+.install, .privacy { padding-block: clamp(2.5rem, 6vw, 4rem); border-top: 1px solid var(--line); display: grid; gap: 1.2rem; }
+.install > p, .privacy li { color: var(--ink-2); max-width: 68ch; }
+.steps { display: grid; gap: 1rem; }
+.steps dt { font-weight: 600; margin-bottom: .4rem; }
+@media (min-width: 760px) { .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } .steps .wide { grid-column: 1 / -1; } }
+.privacy ul { padding-left: 1.1rem; display: grid; gap: .6rem; }
+.privacy strong { color: var(--ink); }
+
+.foot { border-top: 1px solid var(--line); padding-block: 2rem 3rem; display: grid; gap: .6rem; font-size: .95rem; color: var(--ink-2); }
+.foot .small { font-size: .8rem; color: var(--muted); max-width: 80ch; }
+
+.missing { padding-block: 6rem; display: grid; gap: 1rem; }
+
+@media (max-width: 560px) {
+  .top nav { gap: 1rem; }
+  .tree { padding-left: 1.6rem; }
+  .node h2::before { left: -1.25rem; width: .9rem; }
+}

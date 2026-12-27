@@ -2,6 +2,8 @@
 
 > One page for every project you have and every coding agent working on them.
 
+Website: [lookout.rahulsharma.app](https://lookout.rahulsharma.app)
+
 One Go binary that shows every project folder under a root directory: stack, git state (uncommitted, unpushed, no remote), recent commits, TODO count. It also shows what your coding agents are doing right now, read from the logs they already write to disk:
 
 - Claude Code: `~/.claude/projects/**/*.jsonl` (subagents included)
