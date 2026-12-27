@@ -44,6 +44,12 @@
 
 /* Dark: same roles, warm near-black. Follows the OS unless the theme menu pins one. */
 @layer base {
+  /* One colour per agent for sparks (≥5:1 on panel). Here, not in @theme: Tailwind drops theme variables no utility uses. */
+  :root {
+    --color-agent-claude: #a8481a;
+    --color-agent-agy: #1e5bd6;
+    --color-agent-other: #5f6068;
+  }
   :root[data-theme="dark"] {
     color-scheme: dark;
     --color-shell: #1f1f21;
@@ -70,6 +76,9 @@
     --color-bad-soft: #2e1818;
     --color-bad-line: #5e2a2a;
     --color-tree: #3f6ea8;
+    --color-agent-claude: #f0965f;
+    --color-agent-agy: #7fb0f5;
+    --color-agent-other: #a9a9b0;
     --color-term: #0e0f10;
     --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3);
   }
@@ -100,6 +109,9 @@
       --color-bad-soft: #2e1818;
       --color-bad-line: #5e2a2a;
       --color-tree: #3f6ea8;
+      --color-agent-claude: #f0965f;
+      --color-agent-agy: #7fb0f5;
+      --color-agent-other: #a9a9b0;
       --color-term: #0e0f10;
       --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3);
     }
@@ -139,11 +151,21 @@
   .spill { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 6px; border-radius: 5px; font-size: 11px; font-weight: 500; white-space: nowrap; }
   .shimmer { background: linear-gradient(90deg, var(--color-muted) 35%, var(--color-ink) 50%, var(--color-muted) 65%) 0 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shimmer 2.2s linear infinite; }
   .spin { animation: spin 0.9s linear infinite; }
+  /* Motion: sparks run down the tree lines to a card with a new step; hover traces a branch. */
+  .tcard { transition: opacity 0.2s, border-color 0.2s; }
+  .tfaded { opacity: 0.4; }
+  .tline { transition: opacity 0.2s, stroke-width 0.2s; }
+  .spark { stroke-dasharray: 9 100; stroke-dashoffset: 9; animation: spark 0.55s ease-in-out both; }
+  .spark-tail { stroke-dasharray: 26 100; stroke-dashoffset: 26; stroke-opacity: 0.25; animation: spark 0.55s ease-in-out both; }
+  .blur-in { animation: blur-in 0.5s ease-out both; }
 }
 
 @keyframes tcard-in { from { opacity: 0; transform: translateY(6px); } }
 @keyframes shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
 @keyframes spin { to { transform: rotate(360deg); } }
+/* Fades at both ends: the round caps would leave a dot where the dash enters and leaves the path. */
+@keyframes spark { 0% { opacity: 0; } 15%, 85% { opacity: 1; } to { stroke-dashoffset: -100; opacity: 0; } }
+@keyframes blur-in { from { opacity: 0; filter: blur(4px); } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }

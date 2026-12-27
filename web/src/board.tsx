@@ -1,6 +1,6 @@
 // The Agent Tree board: one view for every level. Zoomed out it shows all projects; #b/<project> shows one.
-import { signal } from "@preact/signals";
-import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { computed, signal } from "@preact/signals";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { buildNeeds } from "./needs";
 import { SidePanel } from "./panel";
 import { go } from "./router";
@@ -16,6 +16,25 @@ const mode = signal<"board" | "list">((typeof localStorage !== "undefined" && lo
 const narrowMq = typeof matchMedia !== "undefined" ? matchMedia("(max-width: 639px)") : null;
 const narrow = signal(!!narrowMq?.matches);
 narrowMq?.addEventListener("change", (e) => (narrow.value = e.matches));
+
+// Hover or focus traces a card: its parents, itself and everything under it stay; the rest fades.
+const lit = signal("");
+const shown = signal<TNode | null>(null);
+const related = computed(() => {
+  const root = shown.value;
+  if (!lit.value || !root) return null;
+  const up = (n: TNode, path: string[]): string[] | undefined => n.key === lit.value ? [...path, n.key] : n.children.map((c) => up(c, [...path, n.key])).find(Boolean);
+  const path = up(root, []);
+  if (!path) return null;
+  const out = new Set(path);
+  const down = (n: TNode) => { out.add(n.key); n.children.forEach(down); };
+  let node: TNode | undefined = root;
+  for (const k of path.slice(1)) node = node?.children.find((c) => c.key === k);
+  if (node) down(node);
+  return out;
+});
+const trace = { onMouseEnter: (k: string) => (lit.value = k), onMouseLeave: () => (lit.value = "") };
+const faded = (k: string) => (related.value && !related.value.has(k) ? " tfaded" : "");
 
 const isOpen = (n: TNode) => n.children.length > 0 && (folds.value.get(n.key) ?? defaultOpen(n));
 const setOpen = (n: TNode, v: boolean) => { const m = new Map(folds.value); m.set(n.key, v); folds.value = m; };
@@ -34,7 +53,7 @@ function Card({ n, wide }: { n: TNode; wide?: boolean }) {
   const live = n.status === "running" && n.act;
   const zoomable = n.kind === "project" && route_zoom.value !== n.title;
   return (
-    <div class={"tcard " + (wide ? "tcard-wide" : "")} data-card={n.key} aria-selected={selected.value === n.key} onClick={() => (selected.value = n.key)} onDblClick={() => zoomable && zoomTo(n.title)}>
+    <div class={"tcard " + (wide ? "tcard-wide" : "") + faded(n.key)} data-card={n.key} aria-selected={selected.value === n.key} onClick={() => (selected.value = n.key)} onDblClick={() => zoomable && zoomTo(n.title)} onMouseEnter={() => trace.onMouseEnter(n.key)} onMouseLeave={trace.onMouseLeave}>
       <div class="flex items-start gap-2">
         <Tile n={n} />
         <div class="min-w-0 flex-1">
@@ -43,7 +62,7 @@ function Card({ n, wide }: { n: TNode; wide?: boolean }) {
         </div>
       </div>
       {n.text && <p class="mt-2 line-clamp-2 text-[12.5px] leading-[1.45] text-ink-2">{n.text}</p>}
-      {(live || (n.why && n.status !== "running")) && <p class={"mono mt-1.5 truncate text-[11.5px] " + (live ? "shimmer" : "text-warn")} title={live ? n.act : n.why}>{live ? actText(n.act) : n.why}</p>}
+      {(live || (n.why && n.status !== "running")) && <p key={live ? n.act : n.why} class="blur-in mono mt-1.5 truncate text-[11.5px]" title={live ? n.act : n.why}><span class={live ? "shimmer" : "text-warn"}>{live ? actText(n.act) : n.why}</span></p>}
       <div class="mt-2 flex items-center gap-1.5 text-[11.5px] text-muted">
         {n.tokens > 0 && <span><span class="font-medium text-ink">{fmtK(n.tokens)}</span> tok</span>}
         {n.tokens > 0 && (n.last || elapsed(n)) && <span aria-hidden="true">·</span>}
@@ -61,7 +80,7 @@ function Row({ n }: { n: TNode }) {
     <div class="tcard flex w-full max-w-[760px] flex-wrap items-center gap-x-2.5 gap-y-1 py-2" data-card={n.key} aria-selected={selected.value === n.key} onClick={() => (selected.value = n.key)} onDblClick={() => n.kind === "project" && zoomTo(n.title)}>
       <Tile n={n} size={22} />
       <span class="min-w-0 truncate font-semibold max-sm:flex-1 sm:w-28 sm:shrink-0">{n.title}</span>
-      <span class={"min-w-0 truncate text-[12.5px] max-sm:order-last max-sm:basis-full sm:flex-1 " + (live ? "mono shimmer" : "text-ink-2")}>{live ? actText(n.act) : n.text || n.meta}</span>
+      <span key={live ? n.act : "text"} class={"blur-in min-w-0 truncate text-[12.5px] max-sm:order-last max-sm:basis-full sm:flex-1 " + (live ? "mono" : "text-ink-2")}><span class={live ? "shimmer" : ""}>{live ? actText(n.act) : n.text || n.meta}</span></span>
       <span class="hidden shrink-0 text-[11.5px] text-muted sm:inline">{n.tokens > 0 ? fmtK(n.tokens) + " tok" : ""}</span>
       <StatusPill n={n} />
       <span class="flex w-10 shrink-0 justify-end"><Fold n={n} /></span>
@@ -90,8 +109,11 @@ function Branch({ n, level, list, focus }: { n: TNode; level: number; list: bool
 }
 
 // Elbow lines drawn over the laid-out cards: one row under the root, stacked branches below that.
-function Edges({ host, deps }: { host: { current: HTMLDivElement | null }; deps: unknown[] }) {
-  const [paths, setPaths] = useState<{ d: string; dot: [number, number] }[]>([]);
+interface Spark { id: string; chain: string[]; agent: string }
+const tone = (agent: string) => `var(--color-agent-${agent === "claude" || agent === "agy" ? agent : "other"})`;
+
+function Edges({ host, deps, sparks }: { host: { current: HTMLDivElement | null }; deps: unknown[]; sparks: Spark[] }) {
+  const [paths, setPaths] = useState<{ key: string; d: string; dot: [number, number] }[]>([]);
   useLayoutEffect(() => {
     const el = host.current;
     if (!el) return;
@@ -101,7 +123,7 @@ function Edges({ host, deps }: { host: { current: HTMLDivElement | null }; deps:
       raf = requestAnimationFrame(() => {
         const base = el.getBoundingClientRect();
         const box = (c: Element) => { const r = c.getBoundingClientRect(); return { l: r.left - base.left, t: r.top - base.top, w: r.width, h: r.height }; };
-        const out: { d: string; dot: [number, number] }[] = [];
+        const out: { key: string; d: string; dot: [number, number] }[] = [];
         for (const li of el.querySelectorAll<HTMLElement>("li[role=treeitem]")) {
           const card = li.querySelector(":scope > [data-card]");
           const kids = li.querySelectorAll(":scope > ul > li > [data-card]");
@@ -111,12 +133,13 @@ function Edges({ host, deps }: { host: { current: HTMLDivElement | null }; deps:
           const x0 = row ? p.l + p.w / 2 : p.l + 20, y0 = p.t + p.h;
           for (const k of kids) {
             const c = box(k);
+            const key = (k as HTMLElement).dataset.card || "";
             if (row) {
               const cx = c.l + c.w / 2, my = y0 + (c.t - y0) / 2, r = Math.min(8, Math.abs(cx - x0) / 2), s = Math.sign(cx - x0);
-              out.push({ d: s ? `M${x0},${y0}V${my - r}Q${x0},${my} ${x0 + s * r},${my}H${cx - s * r}Q${cx},${my} ${cx},${my + r}V${c.t}` : `M${x0},${y0}V${c.t}`, dot: [x0, y0] });
+              out.push({ key, d: s ? `M${x0},${y0}V${my - r}Q${x0},${my} ${x0 + s * r},${my}H${cx - s * r}Q${cx},${my} ${cx},${my + r}V${c.t}` : `M${x0},${y0}V${c.t}`, dot: [x0, y0] });
             } else {
               const cy = c.t + Math.min(22, c.h / 2), r = 8;
-              out.push({ d: `M${x0},${y0}V${cy - r}Q${x0},${cy} ${x0 + r},${cy}H${c.l}`, dot: [x0, y0] });
+              out.push({ key, d: `M${x0},${y0}V${cy - r}Q${x0},${cy} ${x0 + r},${cy}H${c.l}`, dot: [x0, y0] });
             }
           }
         }
@@ -131,8 +154,19 @@ function Edges({ host, deps }: { host: { current: HTMLDivElement | null }; deps:
   }, deps);
   return (
     <svg class="pointer-events-none absolute inset-0 overflow-visible" width="100%" height="100%" aria-hidden="true">
-      {paths.map((p) => <path d={p.d} fill="none" stroke="var(--color-tree)" stroke-width="1.5" />)}
+      {paths.map((p) => <path class="tline" d={p.d} fill="none" stroke="var(--color-tree)" stroke-width={related.value?.has(p.key) ? 2 : 1.5} opacity={related.value && !related.value.has(p.key) ? 0.15 : 1} />)}
       {[...new Set(paths.map((p) => p.dot.join()))].map((k) => { const [x, y] = k.split(",").map(Number); return <circle cx={x} cy={y} r="3" fill="var(--color-panel)" stroke="var(--color-tree)" stroke-width="1.5" />; })}
+      {sparks.flatMap((s) => {
+        const byKey = new Map(paths.map((p) => [p.key, p]));
+        return s.chain.filter((k) => byKey.has(k)).flatMap((k, i) => {
+          const style = { animationDelay: i * 0.45 + "s" };
+          const d = byKey.get(k)!.d;
+          return [
+            <path key={s.id + k + "t"} class="spark-tail" d={d} pathLength={100} fill="none" stroke={tone(s.agent)} stroke-width="6" stroke-linecap="round" style={style} />,
+            <path key={s.id + k} class="spark" d={d} pathLength={100} fill="none" stroke={tone(s.agent)} stroke-width="3.5" stroke-linecap="round" style={style} />,
+          ];
+        });
+      })}
     </svg>
   );
 }
@@ -143,10 +177,44 @@ function NeedsChip({ zoomed }: { zoomed: boolean }) {
   return <button class="spill cursor-pointer bg-warn-soft text-warn hover:brightness-95" aria-pressed={selected.value === "root"} onClick={() => { if (zoomed) go({ view: "board", name: "" }); selected.value = selected.value === "root" ? "" : "root"; }}>{count} need{count === 1 ? "s" : ""} you</button>;
 }
 
+// A new step in a session or subagent sends a spark down the tree, from the project to that card.
+// The first render, and every zoom change, only records what is there.
+function useSparks(tree: TNode, zoom: string) {
+  const prev = useRef<{ zoom: string; stamps: Map<string, string> } | null>(null);
+  const [sparks, setSparks] = useState<Spark[]>([]);
+  useEffect(() => {
+    const stamps = new Map<string, string>();
+    const chains = new Map<string, Spark>();
+    const walk = (n: TNode, chain: string[]) => {
+      const c = n.kind === "root" ? chain : [...chain, n.key];
+      if (n.kind === "session" || n.kind === "sub") {
+        const stamp = `${n.last || 0}:${n.act || ""}`;
+        stamps.set(n.key, stamp);
+        chains.set(n.key, { id: n.key + "@" + stamp, chain: c, agent: n.agent || "" });
+      }
+      n.children.forEach((k) => walk(k, c));
+    };
+    walk(tree, []);
+    const old = prev.current;
+    prev.current = { zoom, stamps };
+    if (!old || old.zoom !== zoom) return;
+    // Only cards already on screen: sessions arriving with the first poll are not new steps.
+    const add = [...stamps].filter(([k, v]) => old.stamps.has(k) && old.stamps.get(k) !== v).map(([k]) => chains.get(k)!);
+    if (!add.length) return;
+    setSparks((s) => [...s, ...add].slice(-8));
+    const ids = new Set(add.map((s) => s.id));
+    const t = setTimeout(() => setSparks((s) => s.filter((x) => !ids.has(x.id))), 3000);
+    return () => clearTimeout(t);
+  }, [tree, zoom]);
+  return sparks;
+}
+
 export function BoardView({ zoom }: { zoom: string }) {
   route_zoom.value = zoom;
   const tree = useMemo(() => buildTree(projects.value, [...sessions.value.values()], now.value, termTabs.value, zoom), [projects.value, sessions.value, now.value, termTabs.value, zoom]);
   const t = totals(tree);
+  const sparks = useSparks(tree, zoom);
+  useEffect(() => { shown.value = tree; }, [tree]);
   const list = mode.value === "list" || narrow.value;
   const host = useRef<HTMLDivElement>(null);
   const [focus, setFocus] = useState("");
@@ -201,8 +269,8 @@ export function BoardView({ zoom }: { zoom: string }) {
         <div class="flex min-h-0 flex-1">
         <div class="min-h-0 min-w-0 flex-1 overflow-auto">
           <div ref={host} class={"relative " + (list ? "p-4" : "mx-auto w-max min-w-full px-8 pt-4 pb-16")}>
-            {!list && <Edges host={host} deps={[tree, folds.value, list]} />}
-            <ul role="tree" aria-label={zoomed ? tree.title + " agents" : "All projects"} onKeyDown={onKey} onFocusIn={(e) => { const k = (e.target as HTMLElement).dataset?.key; if (k) setFocus(k); }} class={list ? "flex flex-col" : "relative flex justify-center"}>
+            {!list && <Edges host={host} deps={[tree, folds.value, list]} sparks={sparks} />}
+            <ul role="tree" aria-label={zoomed ? tree.title + " agents" : "All projects"} onKeyDown={onKey} onFocusIn={(e) => { const k = (e.target as HTMLElement).dataset?.key; if (k) { setFocus(k); lit.value = k; } }} onFocusOut={() => (lit.value = "")} class={list ? "flex flex-col" : "relative flex justify-center"}>
               <Branch n={tree} level={1} list={list} focus={cur} />
             </ul>
           </div>
