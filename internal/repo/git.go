@@ -94,6 +94,7 @@ type GitState struct {
 	LastDate    string
 	LastSubject string
 	Commits     []string
+	Today       int // commits made since local midnight
 	Changed     []string
 	Ahead       string
 	Remote      string
@@ -120,6 +121,7 @@ func InspectGit(dir string, includeExtras bool) GitState {
 			gs.LastSubject = subj
 		}
 	}
+	gs.Today, _ = strconv.Atoi(sh(dir, "git", "rev-list", "--count", "--since=midnight", "HEAD"))
 	if includeExtras {
 		gs.Remote = CleanRemote(sh(dir, "git", "remote", "get-url", "origin"))
 		if gs.Ahead == "" && (gs.Remote != "" || sh(dir, "git", "remote") != "") {
