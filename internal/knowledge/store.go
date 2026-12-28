@@ -278,7 +278,6 @@ type Look struct {
 	Doing     []Task     `json:"doing"`
 	Done      []Task     `json:"done"`
 	Done7     int        `json:"done7"` // Done tasks dated in the last 7 days
-	Stale     []int      `json:"stale"` // Doing task IDs with no log line in 3 days
 	Memory    string     `json:"memory"`
 	Log       []LogEntry `json:"log"` // last 10
 	Map       string     `json:"map"` // StructureMap, generated on each scan
@@ -365,16 +364,6 @@ func (s Store) Read(now time.Time) *Look {
 		}
 	}
 	logEntries := ParseLog(s.readFile("log.md"))
-	cutoff := now.AddDate(0, 0, -3).Format("2006-01-02")
-	for _, t := range l.Doing {
-		fresh := false
-		for _, e := range logEntries {
-			fresh = fresh || (e.Task == t.ID && e.Date >= cutoff)
-		}
-		if !fresh {
-			l.Stale = append(l.Stale, t.ID)
-		}
-	}
 	l.Log = logEntries[max(0, len(logEntries)-10):]
 	l.Map = repo.StructureMap(s.dir)
 	return l
@@ -622,7 +611,7 @@ func (s Store) SaveDoc(name, content string) error {
 }
 
 // briefWorkflow rides in every brief because the hook delivers the brief, while the skill with these rules may never load.
-const briefWorkflow = "Workflow: claim before working, `lookout task start <id> @<agent>` (or `lookout task add \"<title>\" @<agent>` first). Finish with `lookout task done <id>`. Log lines do not change task status.\n"
+const briefWorkflow = "Workflow: claim before working, also when you resume a Doing task: `lookout task start <id> @<agent>` (or `lookout task add \"<title>\" @<agent>` first). Finish with `lookout task done <id>`. Log lines do not change task status.\n"
 
 func ownerOr(owner, fallback string) string {
 	if owner != "" {

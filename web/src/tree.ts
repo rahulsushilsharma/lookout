@@ -1,11 +1,11 @@
 // The Agent Tree model: projects, then their Doing tasks, then the agent sessions on them, then subagents.
 // Pure: built from what the server already sends, so the board and the list render the same thing.
-import { waitingFor } from "./needs";
+import { agentState, waitingFor } from "./needs";
 import type { TermTab } from "./term";
 import type { FlatTask, Project, Session, Sub } from "./types";
-import { currentFocus, sessState } from "./util";
+import { currentFocus } from "./util";
 
-export type Status = "running" | "needs" | "quiet" | "idle" | "done" | "doing" | "stale" | "open";
+export type Status = "running" | "needs" | "quiet" | "idle" | "done" | "paused" | "open";
 export type Kind = "root" | "project" | "task" | "session" | "sub" | "group";
 
 export interface TNode {
@@ -42,37 +42,24 @@ function subNode(s: Session, u: Sub, now: number): TNode {
   return { key: `u:${s.id}:${u.id}`, kind: "sub", title: u.type || "Subagent", meta: u.model || "", text: u.desc || "", act: u.act, status, tokens: tok(u.tokens), start: u.start, last: u.last, project: s.project, agent: s.agent, session: s, sub: u, children: [] };
 }
 
+const SESSION_STATUS = { waiting: "needs", working: "running", idle: "quiet", ended: "done" } as const;
 function sessionNode(s: Session, now: number, tabs: TermTab[]): TNode {
   const tab = tabs.find((t) => t.agentId === s.id);
   const why = tab ? waitingFor(tab) : "";
-  const st = sessState(s, now);
-  const status: Status = why ? "needs" : tab?.state === "working" || st === "working" ? "running" : st === "idle" ? "quiet" : "done";
+  const status = SESSION_STATUS[agentState(s, now, tabs)];
   const subs = (s.subs || []).map((u) => subNode(s, u, now)).sort((a, b) => (a.start || 0) - (b.start || 0));
   return { key: "s:" + s.id, kind: "session", title: "@" + s.agent, meta: s.model || "", text: s.prompt, act: lastAct(s), status, why: why || (status === "quiet" ? "went quiet" : ""), tokens: tok(s.tokens), last: s.last, project: s.project, agent: s.agent, session: s, children: subs };
 }
 
-// A session belongs to the task it claimed with `lookout task start`.
-// shortcut: else to a task ID it names in its prompt or recent actions, else to its owner's only Doing task; upgrade if agents ever log the task in every session.
-export function linkTask(s: Session, doing: FlatTask[]): FlatTask | undefined {
-  const claimed = doing.find((t) => t.id === s.task);
-  if (claimed) return claimed;
-  const text = [s.prompt, ...(s.actions || []).map((a) => a.a)].join(" ");
-  const named = doing.find((t) => new RegExp(`\\bT${t.id}\\b`).test(text));
-  if (named) return named;
-  const mine = doing.filter((t) => t.owner === s.agent);
-  return mine.length === 1 ? mine[0] : undefined;
-}
+// A session belongs to the task it claimed with `lookout task start`, and to no other: a guess would show idle tasks as worked on.
+export const linkTask = (s: Session, doing: FlatTask[]): FlatTask | undefined => (s.task ? doing.find((t) => t.id === s.task) : undefined);
 
-function roll(n: TNode, own: Status): Status {
-  if (n.children.some((c) => c.status === "needs" || c.status === "quiet")) return n.children.some((c) => c.status === "needs") ? "needs" : own === "stale" ? "stale" : "quiet";
-  if (n.children.some((c) => c.status === "running")) return "running";
-  return own;
-}
+// The most urgent child wins; with no live child the node keeps its own status.
+const roll = (n: TNode, own: Status): Status => (["needs", "running", "quiet"] as const).find((st) => n.children.some((c) => c.status === st)) ?? own;
 
 export function projectNode(p: Project, sessions: Session[], now: number, tabs: TermTab[] = []): TNode {
-  const stale = new Set(p.look?.stale || []);
-  const doing: FlatTask[] = (p.look?.doing || []).map((t) => ({ ...t, project: p.name, status: "doing", stale: stale.has(t.id) }));
-  const open: FlatTask[] = (p.look?.open || []).map((t) => ({ ...t, project: p.name, status: "open", stale: false }));
+  const doing: FlatTask[] = (p.look?.doing || []).map((t) => ({ ...t, project: p.name, status: "doing" }));
+  const open: FlatTask[] = (p.look?.open || []).map((t) => ({ ...t, project: p.name, status: "open" }));
   const mine = sessions.filter((s) => s.project === p.name && now - s.last < 86400000).sort((a, b) => b.last - a.last);
   const byTask = new Map<number, TNode[]>();
   const loose: TNode[] = [];
@@ -84,8 +71,8 @@ export function projectNode(p: Project, sessions: Session[], now: number, tabs: 
   }
   const taskNodes = doing.map((t): TNode => {
     const kids = byTask.get(t.id) || [];
-    const n: TNode = { key: `t:${p.name}:${t.id}`, kind: "task", title: `T${t.id}`, meta: t.owner ? "@" + t.owner : "No owner", text: t.title, status: "doing", tokens: sum(kids), last: latest(kids), project: p.name, task: t, children: kids };
-    n.status = roll(n, t.stale ? "stale" : "doing");
+    const n: TNode = { key: `t:${p.name}:${t.id}`, kind: "task", title: `T${t.id}`, meta: t.owner ? "@" + t.owner : "No owner", text: t.title, status: "paused", tokens: sum(kids), last: latest(kids), project: p.name, task: t, children: kids };
+    n.status = roll(n, "paused"); // tasks.md says it was claimed; only a live session says it is being worked on
     return n;
   });
   const kids: TNode[] = [...taskNodes.sort((a, b) => Number(isActive(b)) - Number(isActive(a))), ...loose];

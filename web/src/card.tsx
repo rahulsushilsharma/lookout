@@ -10,8 +10,7 @@ export const PILL: Record<Status, [string, string]> = {
   quiet: ["Quiet", "bg-warn-soft text-warn"],
   idle: ["Idle", "bg-sunk text-muted"],
   done: ["Done", "bg-ok-soft text-ok"],
-  doing: ["Doing", "bg-sunk text-ink-2"],
-  stale: ["Stale", "bg-bad-soft text-bad"],
+  paused: ["Paused", "bg-sunk text-ink-2"],
   open: ["Open", "bg-sunk text-muted"],
 };
 
@@ -23,7 +22,6 @@ export function StatusPill({ n }: { n: TNode }) {
       {n.status === "running" && <svg class="spin" width="10" height="10" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" stroke-opacity="0.25" stroke-width="1.6" /><path d="M6 1.5a4.5 4.5 0 014.5 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>}
       {n.status === "needs" && <Icon d="M12 7v5l3 2M12 21a9 9 0 110-18 9 9 0 010 18z" size={11} />}
       {n.status === "done" && n.kind !== "session" && <Icon d={IC.check} size={11} sw={2.2} />}
-      {n.status === "stale" && <Icon d="M12 9v4M12 17h.01M10.3 3.9L2.4 18a2 2 0 001.7 3h15.8a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z" size={11} />}
       {text}
     </span>
   );
@@ -32,7 +30,7 @@ export function StatusPill({ n }: { n: TNode }) {
 export function Tile({ n, size = 26 }: { n: TNode; size?: number }) {
   const box = { width: size + "px", height: size + "px" };
   if (n.kind === "project") return <ProjIcon p={{ name: n.title, stack: projects.value.find((p) => p.name === n.title)?.stack || null }} size={size} />;
-  if (n.kind === "task") return <span class="grid shrink-0 place-items-center rounded-md border border-line" style={box}><StateIcon status={n.task!.status} stale={n.task!.stale} /></span>;
+  if (n.kind === "task") return <span class="grid shrink-0 place-items-center rounded-md border border-line" style={box}><StateIcon status={n.task!.status} /></span>;
   if (n.kind === "session" || n.kind === "sub") {
     const c = agentColors(n.agent || "");
     const letter = n.kind === "sub" ? (n.title[0] || "S") : (n.agent?.[0] || "?");

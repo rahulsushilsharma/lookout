@@ -6,7 +6,7 @@ import { allTasks, cmdkOpen, connected, isLive, now, projects, recentSessions, s
 import { termConfigured, termTabs } from "./term";
 import { Command, CommandDialog, CommandEmpty, CommandInput, CommandItem, CommandList } from "./components/ui/command";
 import { Dot, IC, Icon } from "./ui";
-import { sessState } from "./util";
+import { agentState } from "./needs";
 
 export const theme = { get: () => document.documentElement.dataset.theme || "" };
 export function applyTheme(v: string) {
@@ -29,7 +29,7 @@ function NavLink({ to, icon, label, active, count }: { to: string; icon: string;
 }
 
 export function TopBar() {
-  const working = recentSessions.value.filter((s) => sessState(s, now.value) === "working").length;
+  const working = recentSessions.value.filter((s) => agentState(s, now.value, termTabs.value) === "working").length;
   const [th, setTh] = useState(theme.get());
   const cycle = () => { const next = th === "" ? "dark" : th === "dark" ? "light" : ""; applyTheme(next); setTh(next); dispatchEvent(new CustomEvent("lookout-theme")); };
   const rescan = async () => { try { await api("/api/rescan"); toast("Rescanned"); } catch (e) { toast((e as Error).message, "err"); } };

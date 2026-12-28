@@ -15,7 +15,6 @@ export interface Look {
   doing: Task[] | null;
   done: Task[] | null;
   done7: number;
-  stale: number[] | null;
   memory: string;
   log: LogEntry[] | null;
   map: string;
@@ -65,4 +64,4 @@ export interface Sub {
   tokens: { in: number; out: number; cacheRead: number; cacheWrite: number };
 }
 export type TaskStatus = "doing" | "open" | "done";
-export interface FlatTask extends Task { project: string; status: TaskStatus; stale: boolean }
+export interface FlatTask extends Task { project: string; status: TaskStatus }

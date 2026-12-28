@@ -48,7 +48,6 @@ func TestRenderMarkdown(t *testing.T) {
 				Open:      []knowledge.Task{{ID: 2, Title: "next"}},
 				Doing:     []knowledge.Task{{ID: 1, Title: "current", Owner: "claude"}},
 				Done7:     4,
-				Stale:     []int{1},
 			},
 		},
 		{
@@ -86,7 +85,7 @@ func TestRenderMarkdown(t *testing.T) {
 		"- **alpha** [go, bun] edited 2026-12-15, last commit 2026-12-15: feat: ship: ⚠ 2 uncommitted, 3 unpushed",
 		"  main app",
 		"  Direction: Ship cleanly",
-		"  Tasks: 1 open, 1 doing, 4 done in 7 days, 1 stale",
+		"  Tasks: 1 open, 1 doing, 4 done in 7 days",
 		"  - Doing: T1 current @claude",
 		"- **beta** [python] edited 2026-12-15: ⚠ no remote",
 		"- **gamma** [rust] edited 2026-12-15\n",

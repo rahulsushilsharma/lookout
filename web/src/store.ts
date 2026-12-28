@@ -1,7 +1,6 @@
 // App state as signals. SSE, fetches and user actions write here; components read.
 import { computed, signal } from "@preact/signals";
 import type { FlatTask, Payload, Project, Session } from "./types";
-import { sessState } from "./util";
 
 export const isLive = typeof document !== "undefined" && document.body.classList.contains("live");
 
@@ -32,16 +31,15 @@ export const recentSessions = computed(() => {
   const t = now.value;
   return [...sessions.value.values()]
     .filter((s) => t - s.last < 86400000)
-    .sort((a, b) => Number(sessState(b, t) === "working") - Number(sessState(a, t) === "working") || b.last - a.last);
+    .sort((a, b) => b.last - a.last);
 });
 
 export function flatTasks(ps: Project[]): FlatTask[] {
   const out: FlatTask[] = [];
   for (const p of ps) {
     if (!p.look) continue;
-    const stale = new Set(p.look.stale || []);
     for (const [status, arr] of [["doing", p.look.doing], ["open", p.look.open], ["done", p.look.done]] as const) {
-      for (const t of arr || []) out.push({ ...t, project: p.name, status, stale: status === "doing" && stale.has(t.id) });
+      for (const t of arr || []) out.push({ ...t, project: p.name, status });
     }
   }
   return out;

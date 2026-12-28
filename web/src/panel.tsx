@@ -178,7 +178,6 @@ function TaskPanel({ n }: { n: TNode }) {
         <PropRow icon={IC.grid} k="Project"><button class="text-accent hover:underline" onClick={() => go({ view: "board", name: t.project })}>{t.project}</button></PropRow>
         {(t.labels || []).length > 0 && <PropRow icon={IC.flag} k="Labels"><span class="flex flex-wrap gap-1"><Labels t={t} /></span></PropRow>}
         {t.date && <PropRow icon={IC.cal} k="Date"><span class="mono">{t.date}</span></PropRow>}
-        {t.stale && <PropRow icon={IC.flag} k="Stale"><Chip tone="bad">No log line in 3 days</Chip></PropRow>}
         <div class="pt-2"><TaskActions t={t} /></div>
       </div>
       <Sec title={`Agents · ${n.children.length}`}>
@@ -273,7 +272,7 @@ function ProjectPanel({ n, zoomed }: { n: TNode; zoomed: boolean }) {
   const look = p.look;
   const url = remoteURL(p.remote);
   const doing = n.children.filter((c) => c.kind === "task" || c.kind === "session");
-  const open = (look?.open || []).map((t) => ({ ...t, project: p.name, status: "open" as const, stale: false }));
+  const open = (look?.open || []).map((t) => ({ ...t, project: p.name, status: "open" as const }));
   return (
     <>
       <div class="mb-5 flex flex-wrap gap-1.5">
@@ -323,7 +322,6 @@ function NeedAction({ x }: { x: Need }) {
   const t = { project: x.project, id: x.taskId || 0 };
   if (x.tabId) return <button class="btn btn-sm btn-primary" onClick={() => showTab(x.tabId!)}>Go to terminal</button>;
   if (x.session) return <button class="btn btn-sm" onClick={() => { go({ view: "board", name: x.project }); selected.value = "s:" + x.session!.id; }}>View agent</button>;
-  if (x.kind === "stale") return <span class="flex gap-1"><button class="btn btn-sm" onClick={() => act("/api/tasks/reopen", t, `Moved T${t.id} to Open`)}>Unclaim</button><button class="btn btn-sm btn-ok" onClick={() => act("/api/tasks/done", t, `Completed T${t.id}`)}>Done</button></span>;
   if (x.kind === "unclaimed") return <button class="btn btn-sm" onClick={() => { go({ view: "board", name: x.project }); selected.value = `t:${x.project}:${x.taskId}`; }}>View task</button>;
   return termUp.value ? <button class="btn btn-sm" onClick={() => launch(x.project, "shell")}>Open terminal</button> : <button class="btn btn-sm" onClick={() => { go({ view: "board", name: x.project }); selected.value = "p:" + x.project; }}>View project</button>;
 }
@@ -331,7 +329,7 @@ function NeedAction({ x }: { x: Need }) {
 // The Decision Inbox: everything that waits on a human, with one action each.
 export function NeedsPanel() {
   const list = buildNeeds(projects.value, sessions.value.values(), now.value, termTabs.value);
-  if (!list.length) return <Empty title="All caught up">No waiting or quiet agents, stale tasks, unpushed commits or uncommitted changes.</Empty>;
+  if (!list.length) return <Empty title="All caught up">No waiting or quiet agents, unpushed commits or uncommitted changes.</Empty>;
   return (
     <ul class="flex flex-col gap-2">
       {list.map((x) => (

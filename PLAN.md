@@ -24,7 +24,7 @@ Files hold the plan and meaning. Agent logs stay the source of live status: what
 7. Lookout never creates `.lookout/` on its own. `lookout init` does, on request.
 8. Code `TODO` comments stay a separate count. They never become tasks automatically.
 9. The structure map is generated on demand from a scan and never stored. It comes in v1.1.
-10. Agent sessions link to tasks by matching the `@agent` tag in Doing with a session active in that project folder.
+10. An agent session links to a task only when it runs `lookout task start <id>`. Changed 2026-12-28: matching the `@agent` tag guessed wrong.
 
 ## File format
 
@@ -88,7 +88,7 @@ Hooks are shell commands run by the harness, so they cost no model tokens.
 
 ## Dashboard
 
-- Top level (CEO view): one row per project with the first line of direction, Open/Doing/Done counts (Done over the last 7 days), which agent is on which task now, and a stale flag when a Doing task has no log line for over 3 days.
+- Top level (CEO view): one row per project with the first line of direction, Open/Doing/Done counts (Done over the last 7 days), which agent is on which task now, and Paused on a Doing task that no live session has claimed.
 - Drill-down: full direction, tasks, memory, log, structure map (v1.1), and the live agent sessions already shown today.
 - Projects without `.lookout/` show as today, with a hint to run `lookout init`.
 
@@ -98,7 +98,7 @@ Hooks are shell commands run by the harness, so they cost no model tokens.
 - Brief at session start: about 2k input tokens (cached on later turns).
 - Agent writes (claim, done, memory, log): about 50 to 300 output tokens per task.
 - Expected saving: the brief replaces much of the 10 to 50k tokens agents spend re-exploring code, and memory and direction prevent repeated mistakes and scope drift.
-- Risk: agents that skip the rules leave stale files. The stale flag and the hooks limit this.
+- Risk: agents that skip the rules leave stale files. Paused and the hooks limit this.
 
 ## Build order
 
@@ -107,7 +107,7 @@ Hooks are shell commands run by the harness, so they cost no model tokens.
 3. Done (`cli.go`): CLI: `init`, `brief`, `task add|start|done` with the file lock.
 4. Done (`skill/lookout/SKILL.md`; install by symlinking into `~/.claude/skills/`).
 5. Done (`lookout hook start|stop`): Claude Code hooks: `SessionStart` brief injection, `Stop` log line.
-6. Done (`readLook`, `lookDetail`): Dashboard: CEO row and drill-down. `task start` also logs, so a fresh claim is not stale.
+6. Done (`readLook`, `lookDetail`): Dashboard: CEO row and drill-down.
 7. Done: Dogfood: run `lookout init` on lookout itself and move this plan into `.lookout/direction.md` and `tasks.md`.
 
 v1.1: generated structure map (languages, top-level dirs, entry points, main symbols per file) in the brief and the drill-down.

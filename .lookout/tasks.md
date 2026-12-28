@@ -6,6 +6,7 @@
 
 ## Doing
 - [ ] T34 lookout tui: terminal dashboard (projects, agents, needs you) for every OS; replaces the Wails plan @claude #tui
+- [ ] T37 One source per fact: agent state from terminal or session log, Doing without a live session shows Paused @claude #ui
 
 ## Done
 - [x] T5 brief cap: trim per section instead of cutting the tail @claude #brief 2026-12-08

@@ -72,8 +72,8 @@ const DOT: Record<Tone, string> = { ok: "var(--color-dot-ok)", warn: "var(--colo
 export const Dot = ({ tone, size = 6 }: { tone: Tone; size?: number }) => <span class="inline-block shrink-0 rounded-full" style={{ width: size + "px", height: size + "px", background: DOT[tone] }} aria-hidden="true" />;
 
 // Status ring like Plane's state icons: dashed for open, half for doing, filled for done.
-export function StateIcon({ status, stale }: { status: "open" | "doing" | "done"; stale?: boolean }) {
-  const color = stale ? "var(--color-bad)" : status === "done" ? "var(--color-dot-ok)" : status === "doing" ? "var(--color-dot-warn)" : "var(--color-dot-idle)";
+export function StateIcon({ status }: { status: "open" | "doing" | "done" }) {
+  const color = status === "done" ? "var(--color-dot-ok)" : status === "doing" ? "var(--color-dot-warn)" : "var(--color-dot-idle)";
   return (
     <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" class="shrink-0">
       <circle cx="8" cy="8" r="6.2" fill="none" stroke={color} stroke-width="1.6" stroke-dasharray={status === "open" ? "2.4 2" : undefined} />

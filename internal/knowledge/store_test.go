@@ -90,7 +90,7 @@ func TestReadLook(t *testing.T) {
 	_ = os.WriteFile(filepath.Join(lk, "tasks.md"), []byte("## Open\n- [ ] T5 a\n## Doing\n- [ ] T1 old @claude\n- [ ] T2 new @agy\n## Done\n- [x] T3 x 2026-12-07\n- [x] T4 y 2026-11-01\n"), 0o644)
 	_ = os.WriteFile(filepath.Join(lk, "log.md"), []byte("2026-12-01 @claude T1 started: old\n2026-12-08 @agy T2 started: new\n"), 0o644)
 	l := Open(dir).Read(time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC))
-	if l.Direction != "Ship v1" || len(l.Open) != 1 || len(l.Done) != 2 || l.Done7 != 1 || !reflect.DeepEqual(l.Stale, []int{1}) {
+	if l.Direction != "Ship v1" || len(l.Open) != 1 || len(l.Done) != 2 || l.Done7 != 1 {
 		t.Fatalf("look = %+v", l)
 	}
 	if Open(t.TempDir()).Read(time.Now()) != nil {

@@ -17,7 +17,7 @@ A repo with a `.lookout/` folder keeps its plan in plain markdown, shared by eve
 ## Rules
 
 1. **Start with the brief.** Run `lookout brief` before exploring the code. If a SessionStart hook already put it in context, don't run it again. Use `lookout brief --full` only when the brief says it was cut.
-2. **Claim before working.** `lookout task start <id> @<agent>` (`@claude` for Claude Code, `@agy` for Antigravity: the dashboard matches these names to live sessions). Never work on a task someone else holds in Doing without asking.
+2. **Claim before working.** `lookout task start <id> @<agent>` (`@claude` for Claude Code, `@agy` for Antigravity: the dashboard matches these names to live sessions). Run it again when a new session resumes a Doing task: the dashboard shows the task as Paused until a live session claims it. Never work on a task someone else holds in Doing without asking.
 3. **Finish with the CLI.** `lookout task done <id>`. It ticks the task, dates it and writes the log line.
 4. **New work goes in as a task.** Found a bug or follow-up along the way? `lookout task add "<title>" [@owner] [#label]`. Don't fix unrelated things silently.
 5. **Memory is for what the code can't tell.** Add to `memory.md` only decisions with their reason, gotchas and conventions. Keep each entry to one or two lines. No summaries of the code, no session notes.

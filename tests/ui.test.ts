@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { buildNeeds } from "../web/src/needs";
+import { agentState, buildNeeds } from "../web/src/needs";
 import { parseHash } from "../web/src/router";
 import { flatTasks } from "../web/src/store";
 import type { TermTab } from "../web/src/term";
@@ -98,12 +98,12 @@ describe("router", () => {
 });
 
 const proj = (o: Partial<Project>): Project => ({ name: "a", desc: "", stack: [], mtime: 1, git: true, branch: "main", last: "", lastDate: "", commits: [], dirty: 0, ahead: "", remote: "", shortcuts: 0, bucket: "Active", look: null, ...o });
-const look = (o: Partial<NonNullable<Project["look"]>>) => ({ direction: "", dirText: "", open: [], doing: [], done: [], done7: 0, stale: [], memory: "", log: [], map: "", ...o });
+const look = (o: Partial<NonNullable<Project["look"]>>) => ({ direction: "", dirText: "", open: [], doing: [], done: [], done7: 0, memory: "", log: [], map: "", ...o });
 
 describe("tasks and needs", () => {
-  test("flatTasks flattens and marks stale doing tasks", () => {
-    const t = flatTasks([proj({ look: look({ doing: [{ id: 1, title: "x" }, { id: 2, title: "y" }], open: [{ id: 3, title: "z" }], stale: [2] }) })]);
-    expect(t.map((x) => [x.id, x.status, x.stale])).toEqual([[1, "doing", false], [2, "doing", true], [3, "open", false]]);
+  test("flatTasks gives each task the status of its section", () => {
+    const t = flatTasks([proj({ look: look({ doing: [{ id: 1, title: "x" }, { id: 2, title: "y" }], open: [{ id: 3, title: "z" }] }) })]);
+    expect(t.map((x) => [x.id, x.status])).toEqual([[1, "doing"], [2, "doing"], [3, "open"]]);
   });
   test("sessState ages working, idle, ended", () => {
     const now = 10_000_000;
@@ -111,10 +111,20 @@ describe("tasks and needs", () => {
     expect(sessState({ last: now - 10 * 60_000 }, now)).toBe("idle");
     expect(sessState({ last: now - 2 * 3600_000 }, now)).toBe("ended");
   });
-  test("buildNeeds ranks quiet agents, stale, git, unclaimed", () => {
+  test("agentState: the terminal screen beats the age of the log", () => {
+    const now = 10_000_000;
+    const st = (ago: number, state?: TermTab["state"], agentId = "s") => agentState({ agent: "claude", id: "s", project: "a", prompt: "", last: now - ago, actions: [], files: [] }, now, [{ id: "t", project: "a", kind: "claude", agentId, state }]);
+    expect(st(5 * 60_000, "working")).toBe("working"); // a long build writes no log lines
+    expect(st(1000, "idle")).toBe("idle");
+    expect(st(1000, "approval")).toBe("waiting");
+    expect(st(2 * 3600_000, "idle")).toBe("ended");
+    expect(st(1000)).toBe("working"); // screen unknown: fall back to the log
+    expect(st(5 * 60_000, "working", "other")).toBe("idle");
+  });
+  test("buildNeeds ranks quiet agents, git, unclaimed", () => {
     const now = 10_000_000;
     const ps = [
-      proj({ name: "a", dirty: 2, ahead: "1", look: look({ doing: [{ id: 4, title: "s", owner: "claude" }], stale: [4], open: [{ id: 5, title: "u" }, { id: 6, title: "mine", owner: "agy" }] }) }),
+      proj({ name: "a", dirty: 2, ahead: "1", look: look({ doing: [{ id: 4, title: "s", owner: "claude" }], open: [{ id: 5, title: "u" }, { id: 6, title: "mine", owner: "agy" }] }) }),
       proj({ name: "old", bucket: "Dormant", look: look({ open: [{ id: 1, title: "skip" }] }) }),
       proj({ name: "zero", ahead: "0" }),
     ];
@@ -122,9 +132,9 @@ describe("tasks and needs", () => {
       { agent: "claude", id: "s1", project: "a", prompt: "p", last: now - 5 * 60_000, actions: [{ a: "Bash: ls" }], files: [] },
       { agent: "claude", id: "s2", project: "a", prompt: "p", last: now - 1000, actions: [], files: [] },
     ];
-    expect(buildNeeds(ps, s, now).map((n) => n.key)).toEqual(["a:s1", "s:a:4", "g:a", "o:a:5"]);
+    expect(buildNeeds(ps, s, now).map((n) => n.key)).toEqual(["a:s1", "g:a", "o:a:5"]);
   });
-  test("a waiting terminal tab ranks first and replaces the quiet guess", () => {
+  test("a waiting terminal tab ranks first, and a screen we can read replaces the quiet guess", () => {
     const now = 10_000_000;
     const quiet = (id: string): Session => ({ agent: "claude", id, project: "a", prompt: "p", last: now - 5 * 60_000, actions: [], files: [] });
     const tabs: TermTab[] = [
@@ -134,7 +144,7 @@ describe("tasks and needs", () => {
       { id: "t4", project: "a", kind: "agy" },
     ];
     const n = buildNeeds([proj({ dirty: 1 })], ["s1", "s2", "s3"].map(quiet), now, tabs);
-    expect(n.map((x) => x.key)).toEqual(["w:t1", "a:s3", "g:a"]);
+    expect(n.map((x) => x.key)).toEqual(["w:t1", "g:a"]);
     expect(n[0]).toMatchObject({ title: "@claude needs your approval", at: now - 9000, tabId: "t1" });
   });
 });

@@ -79,9 +79,6 @@ func RenderMarkdown(ps []project.Project, loose []string, now time.Time) string 
 					b.WriteString("\n")
 				}
 				fmt.Fprintf(&b, "  Tasks: %d open, %d doing, %d done in 7 days", len(l.Open), len(l.Doing), l.Done7)
-				if len(l.Stale) > 0 {
-					fmt.Fprintf(&b, ", %d stale", len(l.Stale))
-				}
 				b.WriteString("\n")
 				for _, t := range l.Doing {
 					b.WriteString("  - Doing: ")

@@ -32,7 +32,7 @@ export function TaskActions({ t }: { t: FlatTask }) {
   if (t.status === "open") return <StartMenu t={t} />;
   if (t.status === "doing") return (
     <span class="flex gap-1">
-      <button class="btn btn-sm" onClick={() => taskReopen(t, `Moved T${t.id} to Open`)}>Pause</button>
+      <button class="btn btn-sm" onClick={() => taskReopen(t, `Moved T${t.id} to Open`)}>Move to Open</button>
       <button class="btn btn-sm btn-ok" onClick={() => taskDone(t)}>Done</button>
     </span>
   );
@@ -44,11 +44,10 @@ export function TaskRow({ t, showProject }: { t: FlatTask; showProject?: boolean
   return (
     <div class="group flex min-h-10 items-center gap-2.5 border-b border-row px-4 py-1.5 hover:bg-sunk">
       <button class="flex" disabled={!t.id} aria-label={t.status === "done" ? `Reopen T${t.id}` : `Complete T${t.id}`} title={t.status === "done" ? "Reopen" : "Mark done"} onClick={() => (t.status === "done" ? taskReopen(t) : taskDone(t))}>
-        <StateIcon status={t.status} stale={t.stale} />
+        <StateIcon status={t.status} />
       </button>
       <span class="mono w-10 shrink-0 text-[12px] text-muted">{t.id ? "T" + t.id : ""}</span>
       <MdInline src={t.title} class={"min-w-0 flex-1 truncate " + (t.status === "done" ? "text-muted" : "")} />
-      {t.stale && <Chip tone="bad">stale</Chip>}
       <Labels t={t} />
       {showProject && <button class="chip hover:bg-hover" onClick={() => openProject(t.project)}>{t.project}</button>}
       {t.date && <span class="mono text-[11px] text-muted">{t.date}</span>}

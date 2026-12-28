@@ -100,7 +100,7 @@ sequenceDiagram
   C->>L: lookout task done T7
   L->>F: Doing -> Done + date, log "T7 done"
   F-->>D: rescan
-  D-->>U: counts updated, stale flag cleared
+  D-->>U: counts updated
 ```
 
 ## 4. How state is updated
@@ -110,6 +110,6 @@ sequenceDiagram
 | `direction.md` | human only | brief, dashboard | on edit |
 | `tasks.md` | CLI / dashboard API, in place under `flock` | brief, dashboard | on command |
 | `memory.md` | agents, human | brief, dashboard | on edit |
-| `log.md` | `task start/done`, agents (append) | brief, stale check (3 days) | on command |
+| `log.md` | `task start/done`, agents (append) | brief, dashboard (history only, decides no status) | on command |
 | agent transcripts | Claude Code, Antigravity | `live.go` tailer | polled, pushed over `/events` |
 | git / structure map | git, code | `scan.go`, `structure.go` | generated per scan, never stored |

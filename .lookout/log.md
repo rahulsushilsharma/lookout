@@ -86,3 +86,4 @@
 2026-12-28 09:50 @claude T36 reopened: merged in c1740de, then reverted in 55050ff
 2026-12-28 09:50 @claude T36 correction: the overview is still on main; revert 55050ff is only on feat/tree-motion (PR #4)
 2026-12-28 09:55 @claude T36 dropped: Agent Board overview reverted on main in 022c4e3; PR #4 closed without merging
+2026-12-28 10:02 @claude T37 started: One source per fact: agent state from terminal or session log, Doing without a live session shows Paused

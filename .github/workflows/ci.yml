@@ -78,3 +78,8 @@ jobs:
       - run: bun run typecheck
       - run: bun test
       - run: bun run check:assets
+      - if: failure() # download this into web/dist when only the committed assets are out of date
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-dist
+          path: web/dist

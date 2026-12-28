@@ -4,7 +4,7 @@
 - `direction.md` is human-owned: agents propose changes, never write them.
 - `sh()` trims output; use `exec` directly when leading whitespace matters (git porcelain status column).
 - `tasks.md` is edited in place under `flock`; never write via temp file + rename, it drops the lock.
-- Stale = Doing task with no log line naming its ID in 3 days; `task start` logs so a fresh claim isn't stale.
+- One source per fact: agent state comes from its terminal screen, else its session log (`agentState` in `web/src/needs.ts`); code state from git; intent from `tasks.md`. A Doing task is Paused unless a live session claimed it with `lookout task start`. `log.md` is history and decides no status.
 - Owner names must match live session agent names (`claude`, `agy`) for the dashboard to link agent to task.
 - Antigravity is read from JSONL transcripts (`~/.gemini/antigravity-cli/brain/*/.system_generated/logs/transcript.jsonl`).
 - `lookout term` (internal/term) replaces the standalone `termd` project; it keeps the state folder `~/.local/state/termd` and the unit name `termd`. Restarting it stops every agent in its tabs, so test with a separate `HOME`, `-port` and `-termd`.
