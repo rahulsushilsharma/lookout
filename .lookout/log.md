@@ -89,3 +89,4 @@
 2026-12-28 10:02 @claude T37 started: One source per fact: agent state from terminal or session log, Doing without a live session shows Paused
 2026-12-28 10:03 @claude T37 done: One source per fact: agent state from terminal or session log, Doing without a live session shows Paused
 2026-12-28 10:12 @claude T38 started: Stop reminder checks whether this session claimed a Doing task
+2026-12-28 10:15 @claude T38 done: Stop reminder checks whether this session claimed a Doing task

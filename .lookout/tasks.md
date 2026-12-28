@@ -6,7 +6,6 @@
 
 ## Doing
 - [ ] T34 lookout tui: terminal dashboard (projects, agents, needs you) for every OS; replaces the Wails plan @claude #tui
-- [ ] T38 Stop reminder checks whether this session claimed a Doing task @claude #hooks
 
 ## Done
 - [x] T5 brief cap: trim per section instead of cutting the tail @claude #brief 2026-12-08
@@ -43,6 +42,7 @@
 - [x] T30 lookout term on Windows: run the tabs, then auto-start @agy #term 2026-12-27
 - [x] T35 Agent Tree: subagent data in live sessions + tree board UI that replaces the tab views @claude 2026-12-27
 - [x] T37 One source per fact: agent state from terminal or session log, Doing without a live session shows Paused @claude #ui 2026-12-28
+- [x] T38 Stop reminder checks whether this session claimed a Doing task @claude #hooks 2026-12-28
 
 ## Dropped
 - [ ] T36 Agent Board overview: agents → projects → outputs on the zoomed-out board @claude
