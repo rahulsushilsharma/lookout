@@ -1,11 +1,13 @@
 # Tasks
 
 ## Open
+- [ ] T29 lookout term auto-start on macOS (launchd); Windows later @claude #term
+  - Code is on main; still needs a test on a real Mac.
+- [ ] T36 Agent Board overview: agents → projects → outputs on the zoomed-out board @claude
+  - Merged in c1740de, then reverted in 55050ff.
 
 ## Doing
-- [ ] T29 lookout term auto-start on macOS (launchd); Windows later @claude #term
 - [ ] T34 lookout tui: terminal dashboard (projects, agents, needs you) for every OS; replaces the Wails plan @claude #tui
-- [ ] T36 Agent Board overview: agents → projects → outputs on the zoomed-out board @claude
 
 ## Done
 - [x] T5 brief cap: trim per section instead of cutting the tail @claude #brief 2026-12-08

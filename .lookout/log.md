@@ -82,3 +82,5 @@
 2026-12-27 21:56 @claude T35 done: Agent Tree: subagent data in live sessions + tree board UI that replaces the tab views
 2026-12-27 21:56 @claude released v0.1.0 (6 builds, Linux download checked) and made the repo public. Website live at lookout.rahulsharma.app (Cloudflare Worker lookout-site, source in site/).
 2026-12-27 22:41 @claude T36 started: Agent Board overview: agents → projects → outputs on the zoomed-out board
+2026-12-28 09:50 @claude T29 reopened: code is on main, needs a test on a real Mac
+2026-12-28 09:50 @claude T36 reopened: merged in c1740de, then reverted in 55050ff
