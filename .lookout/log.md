@@ -76,3 +76,9 @@
 2026-12-24 22:51 @claude T32 done: Phase 0: interview guide for 10 developers who use coding agents
 2026-12-25 20:06 @claude T33 started: Fix PR CI: errcheck lint and .js content type on Windows
 2026-12-25 20:06 @claude T33 done: Fix PR CI: errcheck lint and .js content type on Windows
+2026-12-27 19:33 @claude T34 started: lookout tui: terminal dashboard (projects, agents, needs you) for every OS; replaces the Wails plan
+2026-12-27 20:38 @claude T35 started: Agent Tree: subagent data in live sessions + tree board UI that replaces the tab views
+2026-12-27 21:36 @agy T30 done: lookout term on Windows: run the tabs, then auto-start
+2026-12-27 21:56 @claude T35 done: Agent Tree: subagent data in live sessions + tree board UI that replaces the tab views
+2026-12-27 21:56 @claude released v0.1.0 (6 builds, Linux download checked) and made the repo public. Website live at lookout.rahulsharma.app (Cloudflare Worker lookout-site, source in site/).
+2026-12-27 22:41 @claude T36 started: Agent Board overview: agents → projects → outputs on the zoomed-out board

@@ -4,7 +4,8 @@
 
 ## Doing
 - [ ] T29 lookout term auto-start on macOS (launchd); Windows later @claude #term
-- [ ] T30 lookout term on Windows: run the tabs, then auto-start @agy #term
+- [ ] T34 lookout tui: terminal dashboard (projects, agents, needs you) for every OS; replaces the Wails plan @claude #tui
+- [ ] T36 Agent Board overview: agents → projects → outputs on the zoomed-out board @claude
 
 ## Done
 - [x] T5 brief cap: trim per section instead of cutting the tail @claude #brief 2026-12-08
@@ -38,3 +39,5 @@
 - [x] T31 Remove optional -agy-sqlite mode and SQLite dependency @agy 2026-12-24
 - [x] T32 Phase 0: interview guide for 10 developers who use coding agents @claude #research 2026-12-24
 - [x] T33 Fix PR CI: errcheck lint and .js content type on Windows @claude #ci 2026-12-25
+- [x] T30 lookout term on Windows: run the tabs, then auto-start @agy #term 2026-12-27
+- [x] T35 Agent Tree: subagent data in live sessions + tree board UI that replaces the tab views @claude 2026-12-27
