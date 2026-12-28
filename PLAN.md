@@ -15,7 +15,7 @@ Files hold the plan and meaning. Agent logs stay the source of live status: what
 
 ## Decisions
 
-1. Knowledge lives in plain markdown inside each repo, under `.lookout/`, versioned with git.
+1. Knowledge lives in plain markdown inside each repo. `direction.md` and `memory.md` are in `.lookout/`, versioned with git. `tasks.md` and `log.md` are in `.git/lookout/`, unversioned. Changed 2026-12-28: versioned task lists differed on every branch. An ignored file in `.lookout/` was rejected because git overwrites it when an old branch that tracks it is checked out.
 2. Agents and humans write it. Lookout reads it and shows it.
 3. Lookout ships as a skill (`SKILL.md`) plus a small CLI. No MCP server in v1.
 4. First reader: an agent working inside one project. The CEO view is a rollup of the same files.

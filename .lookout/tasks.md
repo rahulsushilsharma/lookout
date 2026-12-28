@@ -6,6 +6,7 @@
 
 ## Doing
 - [ ] T34 lookout tui: terminal dashboard (projects, agents, needs you) for every OS; replaces the Wails plan @claude #tui
+- [ ] T39 One task list per repo: tasks.md and log.md move to .git/lookout, shared by all branches @claude #knowledge
 
 ## Done
 - [x] T5 brief cap: trim per section instead of cutting the tail @claude #brief 2026-12-08

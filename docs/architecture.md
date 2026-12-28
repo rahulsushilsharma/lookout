@@ -23,7 +23,7 @@ flowchart LR
   end
 
   subgraph Repos["Projects root (every repo)"]
-    R1["repo A/.lookout/<br/>direction.md · tasks.md · memory.md · log.md"]
+    R1["repo A/.lookout/<br/>direction.md · memory.md<br/>repo A/.git/lookout/<br/>tasks.md · log.md"]
     R2["repo B/.lookout/"]
     R3["repo C (no .lookout: hint to init)"]
     G[(git state)]
@@ -108,8 +108,8 @@ sequenceDiagram
 | Source | Written by | Read by | Freshness |
 |---|---|---|---|
 | `direction.md` | human only | brief, dashboard | on edit |
-| `tasks.md` | CLI / dashboard API, in place under `flock` | brief, dashboard | on command |
+| `tasks.md` (`.git/lookout/`, shared by all branches) | CLI / dashboard API, in place under `flock` | brief, dashboard | on command |
 | `memory.md` | agents, human | brief, dashboard | on edit |
-| `log.md` | `task start/done`, agents (append) | brief, dashboard (history only, decides no status) | on command |
+| `log.md` (`.git/lookout/`) | `task start/done`, `lookout log` | brief, dashboard (history only, decides no status) | on command |
 | agent transcripts | Claude Code, Antigravity | `live.go` tailer | polled, pushed over `/events` |
 | git / structure map | git, code | `scan.go`, `structure.go` | generated per scan, never stored |

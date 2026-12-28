@@ -398,6 +398,15 @@ func TestProjectDirWalkUpAndErrors(t *testing.T) {
 	if err := Run(env, "task", []string{"delete", "1"}); err == nil {
 		t.Fatal("unknown task subcommand should fail")
 	}
+	if err := Run(env, "log", []string{"@bob", "T1", "found it"}); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(proj, ".lookout", "log.md")); !strings.Contains(string(b), "@bob T1 found it") {
+		t.Fatalf("log = %s", b)
+	}
+	if err := Run(env, "log", nil); err == nil {
+		t.Fatal("empty log text should fail")
+	}
 	if err := Run(env, "bogus", nil); err == nil {
 		t.Fatal("unknown top-level command should fail")
 	}

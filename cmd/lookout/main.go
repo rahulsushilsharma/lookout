@@ -33,7 +33,7 @@ func run(args []string, in io.Reader, out, errOut io.Writer) int {
 	outDir := fs.String("out", ".", "folder that status writes STATUS.md into")
 	termd := fs.String("termd", "http://127.0.0.1:4322", "URL of the optional terminal service (lookout term listens here)")
 	fs.Usage = func() {
-		fmt.Fprintln(errOut, "usage: lookout [flags] [serve|status]\n\n  serve   live dashboard on http://127.0.0.1:PORT (default)\n  status  write STATUS.md\n  term [install|start]     keep terminal tabs alive for the dashboard; install = start at login (systemd, launchd, or Windows)\n  init [project]           create .lookout/ (never overwrites)\n  brief [project] [--full] print the project brief (~2k tokens)\n  task add \"<title>\" [@owner] [#label] | start <id> [@owner] | done <id>\n  hook start|stop          for Claude Code hooks; silent without .lookout/\n\nflags:")
+		fmt.Fprintln(errOut, "usage: lookout [flags] [serve|status]\n\n  serve   live dashboard on http://127.0.0.1:PORT (default)\n  status  write STATUS.md\n  term [install|start]     keep terminal tabs alive for the dashboard; install = start at login (systemd, launchd, or Windows)\n  init [project]           create .lookout/ and the shared task list in .git/lookout/ (never overwrites)\n  brief [project] [--full] print the project brief (~2k tokens)\n  task add \"<title>\" [@owner] [#label] | start <id> [@owner] | done <id>\n  log [@agent] \"<text>\"    add a line to the work log\n  hook start|stop          for Claude Code hooks; silent without .lookout/\n\nflags:")
 		fs.PrintDefaults()
 	}
 	if err := fs.Parse(args); err != nil {
@@ -91,7 +91,7 @@ func run(args []string, in io.Reader, out, errOut io.Writer) int {
 		}
 		fmt.Fprintf(out, "%d projects -> %s\n", len(ps), filepath.Join(*outDir, "STATUS.md"))
 		return 0
-	case "init", "brief", "task", "hook":
+	case "init", "brief", "task", "log", "hook":
 		cwd, _ := os.Getwd()
 		env := cli.Env{
 			Root:        abs,

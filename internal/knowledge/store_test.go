@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -443,5 +444,88 @@ func TestBriefContentAndTrimming(t *testing.T) {
 	}
 	if len(full) <= len(bigMem) {
 		t.Fatalf("Brief(true) was truncated: %d <= %d", len(full), len(bigMem))
+	}
+}
+
+func git(t *testing.T, dir string, args ...string) {
+	t.Helper()
+	args = append([]string{"-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"}, args...)
+	if out, err := exec.Command("git", args...).CombinedOutput(); err != nil {
+		t.Fatalf("git %v: %v\n%s", args, err, out)
+	}
+}
+
+// A repo whose branches track their own tasks.md gets one list that no checkout can change.
+func TestSharedTaskListAcrossBranchesAndWorktrees(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git unavailable")
+	}
+	base := t.TempDir()
+	dir := filepath.Join(base, "app")
+	lk := filepath.Join(dir, DirName)
+	if err := os.MkdirAll(lk, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	const tasks = "# Tasks\n\n## Open\n- [ ] T7 keep me\n\n## Doing\n\n## Done\n"
+	for name, body := range map[string]string{"tasks.md": tasks, "log.md": "# Log\n\n2026-12-01 @a old line\n", "direction.md": "# Direction\nShip\n"} {
+		if err := os.WriteFile(filepath.Join(lk, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	git(t, dir, "init", "-q", "-b", "main")
+	git(t, dir, "add", "-A")
+	git(t, dir, "commit", "-qm", "x")
+	git(t, dir, "branch", "old")
+
+	s := Open(dir)
+	if s.path("tasks.md") != filepath.Join(lk, "tasks.md") {
+		t.Fatalf("before init the old file is still the list, got %s", s.path("tasks.md"))
+	}
+	files, err := s.Init()
+	if err != nil {
+		t.Fatal(err)
+	}
+	moved := 0
+	for _, f := range files {
+		if f.From != "" {
+			moved++
+		}
+	}
+	shared := filepath.Join(dir, ".git", "lookout", "tasks.md")
+	if b, _ := os.ReadFile(shared); moved != 2 || string(b) != tasks {
+		t.Fatalf("moved %d files, shared tasks = %q", moved, b)
+	}
+	if _, err := os.Stat(filepath.Join(lk, "tasks.md")); !os.IsNotExist(err) {
+		t.Fatalf("old tasks.md still there: %v", err)
+	}
+	if !strings.Contains(s.readFile("log.md"), "old line") || s.path("direction.md") != filepath.Join(lk, "direction.md") {
+		t.Fatal("log lost or direction moved")
+	}
+	git(t, dir, "add", "-A")
+	git(t, dir, "commit", "-qm", "move")
+
+	now := time.Date(2026, 12, 28, 10, 0, 0, 0, time.UTC)
+	if _, err := s.StartTask(7, "claude", "claude", now); err != nil {
+		t.Fatal(err)
+	}
+	git(t, dir, "checkout", "-q", "old") // brings back its own tracked tasks.md
+	if !s.Claimed(7) {
+		t.Fatal("checking out an old branch changed the task list")
+	}
+	if _, err := s.Init(); err != nil || !s.Claimed(7) {
+		t.Fatalf("init on the old branch replaced the shared list: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(lk, "tasks.md")); err != nil {
+		t.Fatalf("init removed a file it did not move: %v", err)
+	}
+
+	tree := filepath.Join(base, "tree")
+	git(t, dir, "worktree", "add", "-q", tree, "main")
+	w := Open(tree)
+	if _, err := w.CompleteTask(7, "claude", now); err != nil {
+		t.Fatal(err)
+	}
+	if l := s.Read(now); len(l.Doing) != 0 || len(l.Done) != 1 || len(l.Log) != 3 {
+		t.Fatalf("the main checkout does not see the worktree's change: %+v", l)
 	}
 }

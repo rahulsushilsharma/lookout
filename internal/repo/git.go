@@ -52,6 +52,38 @@ func CleanRemote(raw string) string {
 	return strings.TrimSuffix(ghPrefix.ReplaceAllString(raw, ""), ".git")
 }
 
+// CommonDir returns the .git folder that all branches and worktrees of the repo at dir share, or ""
+// when dir is not the top of a repo. It reads git's pointer files itself: the dashboard asks often.
+func CommonDir(dir string) string {
+	git := filepath.Join(dir, ".git")
+	st, err := os.Stat(git)
+	if err != nil {
+		return ""
+	}
+	if !st.IsDir() { // worktree or submodule: a file that says "gitdir: <path>"
+		b, err := os.ReadFile(git)
+		target, ok := strings.CutPrefix(strings.TrimSpace(string(b)), "gitdir: ")
+		if err != nil || !ok {
+			return ""
+		}
+		git = resolveFrom(dir, target)
+	}
+	if b, err := os.ReadFile(filepath.Join(git, "commondir")); err == nil { // only worktrees have it
+		git = resolveFrom(git, strings.TrimSpace(string(b)))
+	}
+	if _, err := os.Stat(filepath.Join(git, "HEAD")); err != nil {
+		return "" // broken pointer or an empty .git: not a repo
+	}
+	return git
+}
+
+func resolveFrom(base, p string) string {
+	if filepath.IsAbs(p) {
+		return filepath.Clean(p)
+	}
+	return filepath.Join(base, p)
+}
+
 // ChangedFiles returns paths from `git status --porcelain`.
 // Calls exec.Command directly because sh() trims leading spaces, corrupting column 1 (e.g. " M file").
 func ChangedFiles(dir string) []string {

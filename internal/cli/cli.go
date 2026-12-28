@@ -50,7 +50,7 @@ func (e Env) fallbackAgent() string {
 }
 
 // projectDir resolves the project for a CLI command: an explicit path, a folder under
-// root, or else the nearest parent of cwd that has .lookout/.
+// root, or else the nearest parent of cwd that has .lookout/ or a shared task list.
 func projectDir(root, cwd, arg string) (string, error) {
 	if arg != "" {
 		for _, p := range []string{arg, filepath.Join(root, arg)} {
@@ -61,7 +61,7 @@ func projectDir(root, cwd, arg string) (string, error) {
 		return "", fmt.Errorf("no project folder %q", arg)
 	}
 	for dir := cwd; ; dir = filepath.Dir(dir) {
-		if st, err := os.Stat(filepath.Join(dir, knowledge.DirName)); err == nil && st.IsDir() {
+		if knowledge.Open(dir).Exists() {
 			return dir, nil
 		}
 		if dir == filepath.Dir(dir) {
@@ -98,6 +98,19 @@ func Run(env Env, cmd string, args []string) error {
 		}
 		fmt.Fprint(env.Out, b)
 		return nil
+	case "log":
+		agent := env.fallbackAgent()
+		if len(args) > 0 && len(args[0]) > 1 && args[0][0] == '@' {
+			agent, args = args[0][1:], args[1:]
+		}
+		dir, err := projectDir(env.Root, env.Cwd, "")
+		if err != nil {
+			return err
+		}
+		if !knowledge.Open(dir).Exists() {
+			return fmt.Errorf("%s has no %s/: run `lookout init`", dir, knowledge.DirName)
+		}
+		return knowledge.Open(dir).Log(agent, 0, strings.Join(args, " "), env.currentTime())
 	case "hook":
 		return hook(env, args)
 	case "task":
@@ -130,7 +143,9 @@ func initProject(dir string, in io.Reader, out io.Writer) error {
 		return err
 	}
 	for _, f := range files {
-		if f.Created {
+		if f.From != "" {
+			fmt.Fprintf(out, "moved  %s\n    to %s\n", f.From, f.Path)
+		} else if f.Created {
 			fmt.Fprintf(out, "wrote  %s\n", f.Path)
 			if filepath.Base(f.Path) == "direction.md" {
 				defer fmt.Fprintln(out, "\nnext: start an agent here; it will draft direction.md and ask you to approve it.")

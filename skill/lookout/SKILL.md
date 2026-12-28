@@ -5,14 +5,14 @@ description: Shared project memory and task list in .lookout/ (direction, tasks,
 
 # Lookout
 
-A repo with a `.lookout/` folder keeps its plan in plain markdown, shared by every agent and the human:
+A repo with a `.lookout/` folder keeps its plan in plain markdown, shared by every agent and the human. `direction.md` and `memory.md` are in `.lookout/`. `tasks.md` and `log.md` are in `.git/lookout/`, one copy for all branches and worktrees; ignore any copy an old branch brings back in `.lookout/`. Outside git, and before `lookout init` has moved them, all four are in `.lookout/`.
 
 | File | Holds | Who edits |
 |------|-------|-----------|
 | `direction.md` | goal, current focus, out of scope | human only |
 | `tasks.md` | tasks under `## Open`, `## Doing`, `## Done` | agents and human, via the CLI |
 | `memory.md` | decisions, gotchas, conventions not obvious from code | agents and human |
-| `log.md` | one line per piece of work, append-only | the CLI, or append by hand |
+| `log.md` | one line per piece of work, append-only | the CLI |
 
 ## Rules
 
@@ -31,6 +31,7 @@ lookout brief [project] [--full]                 # context pack, ~2k tokens
 lookout task add "<title>" [@owner] [#label]     # new task in Open, next T<n>
 lookout task start <id> [@owner]                 # move to Doing, set owner
 lookout task done <id>                           # move to Done, date it, log it
+lookout log [@agent] "<text>"                    # add a line to the work log
 lookout init [project]                           # create .lookout/ (only when the human asks)
 ```
 

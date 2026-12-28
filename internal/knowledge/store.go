@@ -29,7 +29,7 @@ var starterFiles = []struct{ name, body string }{
 	{"log.md", "# Log\n\n"},
 }
 
-// Task is one checkbox line in .lookout/tasks.md. The section it sits under gives its state.
+// Task is one checkbox line in tasks.md. The section it sits under gives its state.
 type Task struct {
 	ID     int      `json:"id"` // 0 when a hand-written line has no T<n> yet
 	Title  string   `json:"title"`
@@ -225,7 +225,7 @@ func (f TaskFile) MaxID() int {
 	return n
 }
 
-// LogEntry is one line of .lookout/log.md: "2026-12-08 14:02 @claude T9 text".
+// LogEntry is one line of log.md: "2026-12-08 14:02 @claude T9 text".
 type LogEntry struct {
 	Date  string `json:"date"`
 	Time  string `json:"time,omitempty"`
@@ -270,7 +270,7 @@ func at(s string) string {
 	return "@" + s
 }
 
-// Look is a project's .lookout/ state as the dashboard shows it. Nil when the folder has none.
+// Look is a project's knowledge as the dashboard shows it. Nil when the folder has none.
 type Look struct {
 	Direction string     `json:"direction"` // first real line of direction.md
 	DirText   string     `json:"dirText"`   // whole direction.md
@@ -283,13 +283,16 @@ type Look struct {
 	Map       string     `json:"map"` // StructureMap, generated on each scan
 }
 
-// InitFile describes one starter file checked or created by Store.Init.
+// InitFile describes one starter file checked, created or moved by Store.Init.
 type InitFile struct {
 	Path    string
 	Created bool
+	From    string // old path, when Init moved the file
 }
 
-// Store manages one project's .lookout/ directory, enforcing file locks and log invariants.
+// Store manages one project's knowledge files, enforcing file locks and log invariants.
+// direction.md and memory.md live in .lookout/, versioned with the code. tasks.md and log.md live in
+// the repo's shared .git/lookout/, so every branch and worktree sees one task list.
 type Store struct {
 	dir string
 }
@@ -297,13 +300,39 @@ type Store struct {
 // Open returns a Store for the project at dir.
 func Open(dir string) Store { return Store{dir: dir} }
 
-func (s Store) path(elem ...string) string {
-	return filepath.Join(append([]string{s.dir, DirName}, elem...)...)
+// path returns where a knowledge file is now. Repos that have not run `lookout init` since the move
+// keep tasks.md and log.md in .lookout/ until they do.
+func (s Store) path(name string) string {
+	if p := s.sharedPath(name); p != "" {
+		if _, err := os.Stat(p); err == nil {
+			return p
+		}
+	}
+	return filepath.Join(s.dir, DirName, name)
 }
 
+// sharedPath is where tasks.md and log.md belong in a git repo, "" for other files and outside git.
+func (s Store) sharedPath(name string) string {
+	if name != "tasks.md" && name != "log.md" {
+		return ""
+	}
+	if git := repo.CommonDir(s.dir); git != "" {
+		return filepath.Join(git, "lookout", name)
+	}
+	return ""
+}
+
+// Exists is also true in a worktree or old branch without .lookout/ whose repo has a shared task list.
 func (s Store) Exists() bool {
-	st, err := os.Stat(s.path())
-	return err == nil && st.IsDir()
+	if st, err := os.Stat(filepath.Join(s.dir, DirName)); err == nil && st.IsDir() {
+		return true
+	}
+	p := s.sharedPath("tasks.md")
+	if p == "" {
+		return false
+	}
+	_, err := os.Stat(p)
+	return err == nil
 }
 
 func (s Store) HasDoingTask() bool {
@@ -332,23 +361,62 @@ func (s Store) readFile(name string) string {
 	return strings.TrimSpace(string(b))
 }
 
+// Init creates missing files and moves tasks.md and log.md out of .lookout/ into the shared folder.
+// It never overwrites: once the shared file exists, a copy that an old branch brings back is left alone and unused.
 func (s Store) Init() ([]InitFile, error) {
-	if err := os.MkdirAll(s.path(), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(s.dir, DirName), 0o755); err != nil {
 		return nil, err
 	}
 	res := make([]InitFile, 0, len(starterFiles))
 	for _, f := range starterFiles {
-		p := s.path(f.name)
-		if _, err := os.Stat(p); err == nil {
-			res = append(res, InitFile{Path: p, Created: false})
-			continue
+		local := filepath.Join(s.dir, DirName, f.name)
+		p, body, from := local, []byte(f.body), ""
+		if shared := s.sharedPath(f.name); shared != "" {
+			if err := os.MkdirAll(filepath.Dir(shared), 0o755); err != nil {
+				return nil, err
+			}
+			p = shared
+			if old, err := os.ReadFile(local); err == nil {
+				body, from = old, local
+			} else if !os.IsNotExist(err) {
+				return nil, err // unreadable, not missing: a starter file would hide it
+			}
 		}
-		if err := os.WriteFile(p, []byte(f.body), 0o644); err != nil {
+		created, err := writeNew(p, body)
+		if err != nil {
 			return nil, err
 		}
-		res = append(res, InitFile{Path: p, Created: true})
+		if !created {
+			from = ""
+		}
+		if from != "" {
+			if err := os.Remove(from); err != nil {
+				return nil, err
+			}
+		}
+		res = append(res, InitFile{Path: p, Created: created, From: from})
 	}
 	return res, nil
+}
+
+// writeNew writes body to p unless p exists.
+func writeNew(p string, body []byte) (bool, error) {
+	fh, err := os.OpenFile(p, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	if os.IsExist(err) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	_, err = fh.Write(body)
+	if cerr := fh.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		_ = os.Remove(p) // a half-written file would be taken for the real list
+		return false, err
+	}
+	return true, nil
 }
 
 func (s Store) Read(now time.Time) *Look {
@@ -608,7 +676,7 @@ func (s Store) SaveDoc(name, content string) error {
 	if name != "direction.md" && name != "memory.md" {
 		return fmt.Errorf("unsupported doc %q", name)
 	}
-	if err := os.MkdirAll(s.path(), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(s.dir, DirName), 0o755); err != nil {
 		return err
 	}
 	fh, err := os.OpenFile(s.path(name), os.O_RDWR|os.O_CREATE, 0o644)

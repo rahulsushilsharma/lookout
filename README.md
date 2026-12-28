@@ -13,7 +13,7 @@ Each session shows its model and token use (uncached input, cache reads, output)
 
 The dashboard is one board, the Agent Tree. Zoomed out, it shows every project. Zoomed in (`#b/<project>`), it shows the project's Doing tasks, the agent sessions working on them and their subagents. A session sits under the task it claimed with `lookout task start`. Click a card for its details in the side panel; the "Needs you" chip lists everything waiting on you. Terminals are the only other view.
 
-Dashboard monitoring reads these files only and never calls a model, so it costs zero tokens. Optional `.lookout/` CLI commands (`init`, `brief`, `task`, `hook`) manage plain-markdown project files under `.lookout/` (`init` asks before adding a pointer line to `CLAUDE.md`).
+Dashboard monitoring reads these files only and never calls a model, so it costs zero tokens. Optional `.lookout/` CLI commands (`init`, `brief`, `task`, `hook`) manage plain-markdown project files: `direction.md` and `memory.md` in `.lookout/`, versioned with your code, and `tasks.md` and `log.md` in `.git/lookout/`, one list shared by every branch and worktree. Git never commits or pushes that folder, so back it up yourself if you need it elsewhere. Repos set up before v0.1.4 keep all four in `.lookout/` until you run `lookout init` again, which moves the two files. (`init` asks before adding a pointer line to `CLAUDE.md`).
 
 ## Install
 
@@ -34,7 +34,8 @@ The frontend lives in `web/` and is embedded into the binary; the Go server only
 ```sh
 lookout -root ~/projects            # live dashboard on http://127.0.0.1:4321
 lookout -root ~/projects status     # write STATUS.md (0600)
-lookout init [project]              # create .lookout/ (never overwrites)
+lookout init [project]              # create .lookout/ and the shared task list (never overwrites)
+lookout log [@agent] "<text>"       # add a line to the work log
 lookout brief [project] [--full]    # print the project brief (~2k tokens)
 lookout task add "<title>" [@owner] [#label] | start <id> [@owner] | done <id>
 lookout hook start|stop [-for claude|codex|agy|text]  # agent hooks; silent without .lookout/
