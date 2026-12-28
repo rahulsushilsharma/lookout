@@ -84,3 +84,4 @@
 2026-12-27 22:41 @claude T36 started: Agent Board overview: agents → projects → outputs on the zoomed-out board
 2026-12-28 09:50 @claude T29 reopened: code is on main, needs a test on a real Mac
 2026-12-28 09:50 @claude T36 reopened: merged in c1740de, then reverted in 55050ff
+2026-12-28 09:50 @claude T36 correction: the overview is still on main; revert 55050ff is only on feat/tree-motion (PR #4)

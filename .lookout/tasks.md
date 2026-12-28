@@ -4,7 +4,7 @@
 - [ ] T29 lookout term auto-start on macOS (launchd); Windows later @claude #term
   - Code is on main; still needs a test on a real Mac.
 - [ ] T36 Agent Board overview: agents → projects → outputs on the zoomed-out board @claude
-  - Merged in c1740de, then reverted in 55050ff.
+  - Merged to main in c1740de. The revert (55050ff) is only on feat/tree-motion, PR #4; decide whether to keep the overview.
 
 ## Doing
 - [ ] T34 lookout tui: terminal dashboard (projects, agents, needs you) for every OS; replaces the Wails plan @claude #tui
