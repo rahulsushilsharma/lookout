@@ -79,9 +79,9 @@ The default UI makes zero external network requests (all icons are inline SVGs).
 
 ## Terminal tabs (optional)
 
-`lookout -root ~/projects term` is a second, separate process that owns the terminals, so restarting the dashboard never stops an agent. Start it once, then restart the dashboard: each project gets terminal / claude / agy buttons that open tabs in the Terminals view. Until then, the Terminals tab, xterm assets, and launch buttons stay hidden.
+`lookout -root ~/projects term` is a second, separate process that owns the terminals, so restarting the dashboard never stops an agent. Start it once, then restart the dashboard: each project gets terminal / claude / agy buttons that open tabs on that project's page. Until then, xterm assets are not loaded and the launch buttons stay hidden.
 
-- It reads the bottom of each tab's screen to tell when `claude` or `agy` needs an approval, asked you a question, or asks to trust a folder. Those tabs top the "Needs you" list, and one click opens the terminal so you answer there. Lookout never answers for you, and only the state leaves the service, never screen text. A changed agent UI can break detection; the tab then shows no state.
+- It reads the bottom of each tab's screen to tell when `claude` or `agy` needs an approval, asked you a question, or asks to trust a folder. Those tabs make up the "Needs you" list, and one click opens the terminal so you answer there. Lookout never answers for you, and only the state leaves the service, never screen text. A changed agent UI can break detection; the tab then shows no state.
 - Give it the same `-root`, `-port` and `-termd` as the dashboard; it only accepts requests from that dashboard port.
 - `lookout -root ~/projects term install` starts it at login through systemd (Linux), launchd (macOS; errors go to `~/Library/Logs/lookout-term.log`), or `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` (Windows, where it starts hidden via `term start` and logs to `%USERPROFILE%\.local\state\termd\term.log`). If your projects are in Desktop, Documents or Downloads, macOS may ask you to let `lookout` read that folder. On Windows, it requires Windows 10 1809+ (ConPTY).
 - Stopping it stops the agents in its tabs. On the next start it reopens the tabs and asks `claude` and `agy` to resume their conversations.
