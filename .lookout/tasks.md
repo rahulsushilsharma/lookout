@@ -3,8 +3,6 @@
 ## Open
 - [ ] T29 lookout term auto-start on macOS (launchd); Windows later @claude #term
   - Code is on main; still needs a test on a real Mac.
-- [ ] T36 Agent Board overview: agents → projects → outputs on the zoomed-out board @claude
-  - Merged to main in c1740de. The revert (55050ff) is only on feat/tree-motion, PR #4; decide whether to keep the overview.
 
 ## Doing
 - [ ] T34 lookout tui: terminal dashboard (projects, agents, needs you) for every OS; replaces the Wails plan @claude #tui
@@ -43,3 +41,7 @@
 - [x] T33 Fix PR CI: errcheck lint and .js content type on Windows @claude #ci 2026-12-25
 - [x] T30 lookout term on Windows: run the tabs, then auto-start @agy #term 2026-12-27
 - [x] T35 Agent Tree: subagent data in live sessions + tree board UI that replaces the tab views @claude 2026-12-27
+
+## Dropped
+- [ ] T36 Agent Board overview: agents → projects → outputs on the zoomed-out board @claude
+  - Merged in c1740de, reverted on main in 022c4e3.

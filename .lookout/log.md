@@ -85,3 +85,4 @@
 2026-12-28 09:50 @claude T29 reopened: code is on main, needs a test on a real Mac
 2026-12-28 09:50 @claude T36 reopened: merged in c1740de, then reverted in 55050ff
 2026-12-28 09:50 @claude T36 correction: the overview is still on main; revert 55050ff is only on feat/tree-motion (PR #4)
+2026-12-28 09:55 @claude T36 dropped: Agent Board overview reverted on main in 022c4e3; PR #4 closed without merging
