@@ -143,14 +143,15 @@ func initProject(dir string, in io.Reader, out io.Writer) error {
 		return err
 	}
 	for _, f := range files {
-		if f.From != "" {
+		switch {
+		case f.From != "":
 			fmt.Fprintf(out, "moved  %s\n    to %s\n", f.From, f.Path)
-		} else if f.Created {
+		case f.Created:
 			fmt.Fprintf(out, "wrote  %s\n", f.Path)
 			if filepath.Base(f.Path) == "direction.md" {
 				defer fmt.Fprintln(out, "\nnext: start an agent here; it will draft direction.md and ask you to approve it.")
 			}
-		} else {
+		default:
 			fmt.Fprintf(out, "kept   %s\n", f.Path)
 		}
 	}
