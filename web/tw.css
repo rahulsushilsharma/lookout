@@ -2,8 +2,8 @@
 @source "./index.html";
 @source "./src";
 
-/* Direction: AffectUI-style (Agent Tree showcase). Near-white page, white cards with a hairline border and a soft
-   shadow, small tinted status pills, one blue accent. Every text/background pair below is at least 4.5:1. */
+/* Direction: near-white page, white panels with a hairline border, one blue accent.
+   Every text/background pair below is at least 4.5:1. */
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
@@ -34,12 +34,8 @@
   --color-dot-ok: #16a34a;
   --color-dot-warn: #d97706;
   --color-dot-idle: #a1a1aa;
-  --color-tree: #9fc4ee;
-  --color-crystal: #8b7cf6;
-  --color-claude: #c2410c;
   --color-term: #1d1f20;
   --color-term-ink: #e5e5e3;
-  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.04), 0 2px 8px rgb(0 0 0 / 0.04);
 }
 
 /* Dark: same roles, warm near-black. Follows the OS unless the theme menu pins one. */
@@ -69,9 +65,7 @@
     --color-bad: #f59a9a;
     --color-bad-soft: #2e1818;
     --color-bad-line: #5e2a2a;
-    --color-tree: #3f6ea8;
     --color-term: #0e0f10;
-    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3);
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
@@ -99,9 +93,7 @@
       --color-bad: #f59a9a;
       --color-bad-soft: #2e1818;
       --color-bad-line: #5e2a2a;
-      --color-tree: #3f6ea8;
       --color-term: #0e0f10;
-      --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3);
     }
   }
   html { background: var(--color-shell); color: var(--color-ink); }
@@ -116,8 +108,6 @@
 }
 
 @layer components {
-  /* Sidebar keeps its width whether or not the project tree overflows. */
-  .nav-scroll { scrollbar-gutter: stable; scrollbar-width: thin; }
   .btn { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border: 1px solid var(--color-line); background: var(--color-panel); color: var(--color-ink); border-radius: 6px; white-space: nowrap; cursor: pointer; }
   .btn:hover { background: var(--color-hover); }
   .btn:disabled { opacity: 0.55; cursor: default; }
@@ -127,23 +117,10 @@
   .btn-icon { width: 30px; padding: 0; justify-content: center; }
   .btn-ok { border-color: var(--color-ok-line); background: var(--color-ok-soft); color: var(--color-ok); }
   .chip { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--color-line); border-radius: 4px; padding: 1px 6px; font-size: 11px; line-height: 16px; white-space: nowrap; }
-  .pill { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border: 1px solid var(--color-line); border-radius: 6px; background: var(--color-panel); font-size: 12px; cursor: pointer; }
-  .pill[aria-pressed="true"] { background: var(--color-hover); border-color: var(--color-muted); font-weight: 600; }
   .field { height: 32px; border: 1px solid var(--color-line); border-radius: 6px; background: var(--color-panel); padding: 0 10px; color: var(--color-ink); }
   .panel { background: var(--color-panel); border: 1px solid var(--color-line); border-radius: 10px; }
   .mono { font-family: var(--font-mono); }
-  /* Agent Tree */
-  .tcard { width: 248px; background: var(--color-panel); border: 1px solid var(--color-line); border-radius: 10px; box-shadow: var(--shadow-card); padding: 10px 12px; text-align: left; animation: tcard-in 0.35s ease-out both; }
-  .tcard[aria-selected="true"] { border-color: var(--color-accent); box-shadow: 0 0 0 1px var(--color-accent), var(--shadow-card); }
-  .tcard-wide { width: 288px; }
-  .spill { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 6px; border-radius: 5px; font-size: 11px; font-weight: 500; white-space: nowrap; }
-  .shimmer { background: linear-gradient(90deg, var(--color-muted) 35%, var(--color-ink) 50%, var(--color-muted) 65%) 0 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shimmer 2.2s linear infinite; }
-  .spin { animation: spin 0.9s linear infinite; }
 }
-
-@keyframes tcard-in { from { opacity: 0; transform: translateY(6px); } }
-@keyframes shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
-@keyframes spin { to { transform: rotate(360deg); } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }

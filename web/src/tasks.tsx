@@ -1,11 +1,11 @@
-// Task rows, actions and the add form, used by the side panel.
+// Task rows, actions and the add form, used by the project page.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { act } from "./api";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./components/ui/dropdown-menu";
-import { openProject } from "./router";
 import { knownOwners } from "./store";
+import type { Status } from "./status";
 import type { FlatTask } from "./types";
-import { Avatar, Chip, MdInline, StateIcon } from "./ui";
+import { Avatar, Chip, MdInline, StateIcon, StatusChip } from "./ui";
 
 export const taskDone = (t: FlatTask) => act("/api/tasks/done", { project: t.project, id: t.id }, `Completed T${t.id}`);
 export const taskReopen = (t: FlatTask, msg = `Reopened T${t.id}`) => act("/api/tasks/reopen", { project: t.project, id: t.id }, msg);
@@ -39,8 +39,8 @@ export function TaskActions({ t }: { t: FlatTask }) {
   return <button class="btn btn-sm" onClick={() => taskReopen(t)}>Reopen</button>;
 }
 
-// One list row: state, ID, title, labels, project, owner, actions.
-export function TaskRow({ t, showProject }: { t: FlatTask; showProject?: boolean }) {
+// One list row: state, ID, title, live status, labels, owner, actions.
+export function TaskRow({ t, live }: { t: FlatTask; live?: Status }) {
   return (
     <div class="group flex min-h-10 items-center gap-2.5 border-b border-row px-4 py-1.5 hover:bg-sunk">
       <button class="flex" disabled={!t.id} aria-label={t.status === "done" ? `Reopen T${t.id}` : `Complete T${t.id}`} title={t.status === "done" ? "Reopen" : "Mark done"} onClick={() => (t.status === "done" ? taskReopen(t) : taskDone(t))}>
@@ -49,7 +49,7 @@ export function TaskRow({ t, showProject }: { t: FlatTask; showProject?: boolean
       <span class="mono w-10 shrink-0 text-[12px] text-muted">{t.id ? "T" + t.id : ""}</span>
       <MdInline src={t.title} class={"min-w-0 flex-1 truncate " + (t.status === "done" ? "text-muted" : "")} />
       <Labels t={t} />
-      {showProject && <button class="chip hover:bg-hover" onClick={() => openProject(t.project)}>{t.project}</button>}
+      {live && <StatusChip s={live} />}
       {t.date && <span class="mono text-[11px] text-muted">{t.date}</span>}
       <Avatar agent={t.owner} size={20} />
       <span class="opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100 lg:has-[[data-state=open]]:opacity-100"><TaskActions t={t} /></span>

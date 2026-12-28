@@ -235,7 +235,7 @@ var editTools = regexp.MustCompile(`^(Edit|Write|NotebookEdit)$`)
 
 var taskStart = regexp.MustCompile(`\blookout\s+task\s+start\s+T?(\d+)\b`)
 
-// claim links a session to the task it starts, so the board can hang the session under it.
+// claim links a session to the task it starts, so the dashboard can tell which tasks are being worked on.
 func claim(s *Session, cmd any) {
 	if m := taskStart.FindStringSubmatch(str(cmd)); m != nil {
 		if n, err := strconv.Atoi(m[1]); err == nil {

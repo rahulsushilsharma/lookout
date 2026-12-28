@@ -1,12 +1,12 @@
-// App chrome: top bar with Board and Terminals, toasts, Spotlight (⌘K).
+// App chrome: top bar with Needs you and Projects, toasts, Spotlight (⌘K).
 import { useEffect, useState } from "preact/hooks";
 import { api, toasts, toast } from "./api";
 import { go, route } from "./router";
-import { allTasks, cmdkOpen, connected, isLive, now, projects, recentSessions, selected } from "./store";
-import { termConfigured, termTabs } from "./term";
+import { allTasks, cmdkOpen, connected, isLive, now, projects, recentSessions, sessions } from "./store";
+import { termTabs } from "./term";
 import { Command, CommandDialog, CommandEmpty, CommandInput, CommandItem, CommandList } from "./components/ui/command";
 import { Dot, IC, Icon } from "./ui";
-import { agentState } from "./needs";
+import { agentState, buildNeeds } from "./needs";
 
 export const theme = { get: () => document.documentElement.dataset.theme || "" };
 export function applyTheme(v: string) {
@@ -36,12 +36,12 @@ export function TopBar() {
   const v = route.value.view;
   return (
     <header class="flex h-12 shrink-0 items-center gap-1.5 px-3">
-      <a href="#b" class="mr-2 flex items-center gap-2 font-semibold text-ink">
+      <a href="#projects" class="mr-2 flex items-center gap-2 font-semibold text-ink">
         <span class="inline-flex size-6 items-center justify-center rounded-md bg-ink text-[12px] text-panel">L</span><span class="max-sm:sr-only">Lookout</span>
       </a>
       <nav aria-label="Main" class="flex gap-1">
-        <NavLink to="#b" icon={IC.branch} label="Board" active={v === "board"} />
-        {termConfigured.value && <NavLink to="#terms" icon={IC.term} label="Terminals" active={v === "terms"} count={termTabs.value.length} />}
+        <NavLink to="#needs" icon={IC.inbox} label="Needs you" active={v === "needs"} count={buildNeeds(termTabs.value, sessions.value, now.value).length} />
+        <NavLink to="#projects" icon={IC.grid} label="Projects" active={v !== "needs"} />
       </nav>
       <button class="mx-auto flex h-8 w-full max-w-[420px] items-center gap-2 rounded-md border border-line bg-panel px-2.5 text-muted max-sm:w-8 max-sm:justify-center max-sm:px-0" onClick={() => (cmdkOpen.value = true)} aria-label="Search (⌘K)">
         <Icon d={IC.search} /><span class="flex-1 text-left max-sm:hidden">Search projects, tasks, agents</span><kbd class="mono rounded border border-line px-1 text-[11px] max-sm:hidden">⌘K</kbd>
@@ -69,7 +69,6 @@ export function Toasts() {
 }
 
 interface CmdItem { label: string; hint: string; act: () => void }
-const show = (name: string, sel: string) => { go({ view: "board", name }); selected.value = sel; };
 
 export function Spotlight() {
   const [q, setQ] = useState("");
@@ -78,12 +77,11 @@ export function Spotlight() {
   const close = () => (cmdkOpen.value = false);
   const ql = q.trim().toLowerCase();
   const items: CmdItem[] = [
-    { label: "All projects", hint: "Board", act: () => show("", "") },
-    { label: "Needs you", hint: "Queue", act: () => show("", "root") },
-    ...(termConfigured.value ? [{ label: "Terminals", hint: "View", act: () => go({ view: "terms" }) }] : []),
-    ...projects.value.map((p) => ({ label: p.name, hint: p.bucket, act: () => show(p.name, "p:" + p.name) })),
-    ...recentSessions.value.map((s) => ({ label: `@${s.agent} ${s.prompt || s.id.slice(0, 8)}`, hint: s.project, act: () => show(s.project, "s:" + s.id) })),
-    ...(ql ? allTasks.value.filter((t) => t.status !== "done").map((t) => ({ label: `T${t.id} ${t.title}`, hint: t.project, act: () => show(t.project, `t:${t.project}:${t.id}`) })) : []),
+    { label: "Projects", hint: "Screen", act: () => go({ view: "projects" }) },
+    { label: "Needs you", hint: "Screen", act: () => go({ view: "needs" }) },
+    ...projects.value.map((p) => ({ label: p.name, hint: p.bucket, act: () => go({ view: "project", name: p.name }) })),
+    ...recentSessions.value.map((s) => ({ label: `@${s.agent} ${s.prompt || s.id.slice(0, 8)}`, hint: s.project, act: () => go({ view: "project", name: s.project, session: s.id }) })),
+    ...(ql ? allTasks.value.filter((t) => t.status !== "done").map((t) => ({ label: `T${t.id} ${t.title}`, hint: t.project, act: () => go({ view: "project", name: t.project }) })) : []),
   ].filter((i) => !ql || (i.label + " " + i.hint).toLowerCase().includes(ql)).slice(0, 30);
   return (
     <CommandDialog title="Search" open onOpenChange={(v) => (cmdkOpen.value = v)}>

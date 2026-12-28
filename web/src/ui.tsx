@@ -1,7 +1,8 @@
 // Small shared pieces: icons, chips, avatars, status marks, property rows, markdown.
 import type { ComponentChildren } from "preact";
 import { now } from "./store";
-import { ago, agentColors, mdBlock, mdInline, projectColor } from "./util";
+import { ago, agentColors, hasAhead, mdBlock, mdInline, projectColor } from "./util";
+import type { Status } from "./status";
 import type { Project } from "./types";
 
 export const IC = {
@@ -91,6 +92,20 @@ const CHIP_TONE: Record<Tone, string> = {
   idle: "",
 };
 export const Chip = ({ tone = "idle", children, title }: { tone?: Tone; children: ComponentChildren; title?: string }) => <span class={"chip " + CHIP_TONE[tone]} title={title}>{children}</span>;
+
+const STATUS: Record<Status, [string, Tone]> = { needs: ["Needs you", "warn"], working: ["Working", "ok"], quiet: ["Quiet", "idle"], paused: ["Paused", "idle"], ended: ["Ended", "idle"] };
+export const StatusChip = ({ s }: { s: Status }) => <Chip tone={STATUS[s][1]}>{STATUS[s][0]}</Chip>;
+
+export function GitBadge({ p }: { p: Project }) {
+  if (!p.git) return <span class="text-[12px] text-muted">no git</span>;
+  if (!p.dirty && !hasAhead(p)) return <span class="text-[12px] text-muted">clean</span>;
+  return (
+    <span class="flex flex-wrap gap-1">
+      {p.dirty > 0 && <Chip tone="warn">{p.dirty} uncommitted</Chip>}
+      {hasAhead(p) && <Chip tone="accent">{p.ahead === "?" ? "no upstream" : `${p.ahead} unpushed`}</Chip>}
+    </span>
+  );
+}
 
 export function PropRow({ icon, k, children }: { icon: string; k: string; children: ComponentChildren }) {
   return (

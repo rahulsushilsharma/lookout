@@ -2,7 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { agentState, buildNeeds } from "../web/src/needs";
-import { parseHash } from "../web/src/router";
+import { href, parseHash } from "../web/src/router";
+import { projectRows, taskStatus } from "../web/src/status";
 import { flatTasks } from "../web/src/store";
 import type { TermTab } from "../web/src/term";
 import type { Project, Session } from "../web/src/types";
@@ -83,17 +84,18 @@ describe("markdown and formatting", () => {
 });
 
 describe("router", () => {
-  test("parses views, projects and legacy links", () => {
-    expect(parseHash("")).toEqual({ view: "board", name: "" });
-    expect(parseHash("#b")).toEqual({ view: "board", name: "" });
-    expect(parseHash("#b/my%20app")).toEqual({ view: "board", name: "my app" });
-    expect(parseHash("#terms")).toEqual({ view: "terms" });
-    // Old tabs land on the board.
-    expect(parseHash("#studio")).toEqual({ view: "board", name: "" });
-    expect(parseHash("#tasks")).toEqual({ view: "board", name: "" });
-    expect(parseHash("#needs")).toEqual({ view: "board", name: "", sel: "root" });
-    expect(parseHash("#p/my%20app/brain")).toEqual({ view: "board", name: "my app", sel: "p:my app" });
-    expect(parseHash("#p/%E0%A4")).toEqual({ view: "board", name: "%E0%A4", sel: "p:%E0%A4" });
+  test("parses the three screens and sends removed views to the closest one", () => {
+    expect(parseHash("")).toEqual({ view: "projects" });
+    expect(parseHash("#projects")).toEqual({ view: "projects" });
+    expect(parseHash("#needs")).toEqual({ view: "needs" });
+    expect(parseHash("#p/my%20app")).toEqual({ view: "project", name: "my app" });
+    expect(parseHash("#p/my%20app/abc-1")).toEqual({ view: "project", name: "my app", session: "abc-1" });
+    for (const old of ["#b", "#terms", "#tasks", "#studio", "#p/"]) expect(parseHash(old)).toEqual({ view: "projects" });
+    expect(parseHash("#b/app")).toEqual({ view: "project", name: "app" });
+    expect(parseHash("#p/%E0%A4")).toEqual({ view: "project", name: "%E0%A4" });
+  });
+  test("href round-trips", () => {
+    for (const r of [{ view: "needs" }, { view: "projects" }, { view: "project", name: "(projects root)", session: "a/b" }] as const) expect(parseHash(href(r))).toEqual(r);
   });
 });
 
@@ -121,30 +123,43 @@ describe("tasks and needs", () => {
     expect(st(1000)).toBe("working"); // screen unknown: fall back to the log
     expect(st(5 * 60_000, "working", "other")).toBe("idle");
   });
-  test("buildNeeds ranks quiet agents, git, unclaimed", () => {
+  test("buildNeeds lists only agents whose screen asks something, longest wait first", () => {
     const now = 10_000_000;
-    const ps = [
-      proj({ name: "a", dirty: 2, ahead: "1", look: look({ doing: [{ id: 4, title: "s", owner: "claude" }], open: [{ id: 5, title: "u" }, { id: 6, title: "mine", owner: "agy" }] }) }),
-      proj({ name: "old", bucket: "Dormant", look: look({ open: [{ id: 1, title: "skip" }] }) }),
-      proj({ name: "zero", ahead: "0" }),
-    ];
-    const s: Session[] = [
-      { agent: "claude", id: "s1", project: "a", prompt: "p", last: now - 5 * 60_000, actions: [{ a: "Bash: ls" }], files: [] },
-      { agent: "claude", id: "s2", project: "a", prompt: "p", last: now - 1000, actions: [], files: [] },
-    ];
-    expect(buildNeeds(ps, s, now).map((n) => n.key)).toEqual(["a:s1", "g:a", "o:a:5"]);
-  });
-  test("a waiting terminal tab ranks first, and a screen we can read replaces the quiet guess", () => {
-    const now = 10_000_000;
-    const quiet = (id: string): Session => ({ agent: "claude", id, project: "a", prompt: "p", last: now - 5 * 60_000, actions: [], files: [] });
+    const sessions = new Map<string, Session>([["s1", { agent: "claude", id: "s1", project: "a", prompt: "fix it", last: now, actions: [], files: [] }]]);
     const tabs: TermTab[] = [
-      { id: "t1", project: "a", kind: "claude", agentId: "s1", state: "approval", since: now - 9000 },
-      { id: "t2", project: "a", kind: "claude", agentId: "s2", state: "working" },
-      { id: "t3", project: "a", kind: "claude", agentId: "s3", state: "idle" },
-      { id: "t4", project: "a", kind: "agy" },
+      { id: "t1", project: "a", kind: "claude", agentId: "s1", state: "approval", since: now - 1000 },
+      { id: "t2", project: "a", kind: "claude", state: "working" },
+      { id: "t3", project: "a", kind: "claude", state: "idle" },
+      { id: "t4", project: "b", kind: "agy" },
+      { id: "t5", project: "b", kind: "agy", state: "question", since: now - 9000 },
     ];
-    const n = buildNeeds([proj({ dirty: 1 })], ["s1", "s2", "s3"].map(quiet), now, tabs);
-    expect(n.map((x) => x.key)).toEqual(["w:t1", "g:a"]);
-    expect(n[0]).toMatchObject({ title: "@claude needs your approval", at: now - 9000, tabId: "t1" });
+    const n = buildNeeds(tabs, sessions, now);
+    expect(n.map((x) => x.tabId)).toEqual(["t5", "t1"]);
+    expect(n[1]).toMatchObject({ project: "a", title: "@claude needs your approval", detail: "fix it", at: now - 1000 });
+  });
+});
+
+describe("status", () => {
+  const now = 1_000_000_000_000;
+  const sess = (id: string, project: string, ago: number, task?: number): Session => ({ agent: "claude", id, project, prompt: "work on T1", last: now - ago, actions: [], files: [], task });
+
+  test("a Doing task is paused unless a live session claimed it", () => {
+    const st = (ago: number, task?: number) => taskStatus(1, [sess("s", "a", ago, task)], now);
+    expect(st(5_000, 1)).toBe("working");
+    expect(st(5 * 60_000, 1)).toBe("quiet");
+    expect(st(3 * 3600_000, 1)).toBe("paused");
+    expect(st(5_000)).toBe("paused"); // names T1 in its prompt but never claimed it
+    expect(taskStatus(0, [sess("s", "a", 0)], now)).toBe("paused"); // hand-written task without an ID
+    expect(taskStatus(1, [sess("s", "a", 0, 1)], now, [{ id: "t", project: "a", kind: "claude", agentId: "s", state: "approval" }])).toBe("needs");
+  });
+
+  test("projectRows puts urgent projects first and hides nothing that runs", () => {
+    const ps = [proj({ name: "idle", mtime: now }), proj({ name: "busy", mtime: 1 }), proj({ name: "asks", mtime: 1 })];
+    const ss = [sess("q", "busy", 5 * 60_000), sess("w", "busy", 5_000), sess("r", "(projects root)", 5 * 60_000), sess("old", "gone", 2 * 86400_000)];
+    const tabs: TermTab[] = [{ id: "t", project: "asks", kind: "agy", state: "question" }];
+    const rows = projectRows(ps, ss, now, tabs);
+    expect(rows.map((r) => [r.name, r.status])).toEqual([["asks", "needs"], ["busy", "working"], ["(projects root)", "quiet"], ["idle", undefined]]);
+    expect(rows[1]!.sessions.map((s) => s.id)).toEqual(["w", "q"]);
+    expect(rows[2]!.p).toBeUndefined();
   });
 });

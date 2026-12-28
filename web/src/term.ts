@@ -20,12 +20,8 @@ export const termBusy = signal(false); // connecting to termd
 export const termURL = signal("");
 export const termTabs = signal<TermTab[]>([]);
 export const termCur = signal<string | null>(null);
-export const termDocked = signal(typeof localStorage !== "undefined" && localStorage.getItem("lookout-term-dock") === "1");
-export const dockHidden = signal(false);
-const clampH = (h: number) => Math.max(200, Math.min(Math.round(innerHeight * 0.72), h));
-export const dockHeight = signal(typeof localStorage !== "undefined" ? clampH(Number(localStorage.getItem("lookout-term-h")) || 320) : 320);
 
-// One host element holds every xterm; the Terminals view or the dock adopts it.
+// One host element holds every xterm; the open project page adopts it.
 export const termHost = typeof document !== "undefined" ? Object.assign(document.createElement("div"), { className: "h-full min-h-0" }) : (null as unknown as HTMLDivElement);
 
 const T = new Map<string, Live>();
@@ -68,7 +64,7 @@ function removeLocal(id: string) {
   if (!s) return;
   T.delete(id); s.ws?.close(); s.term.dispose(); s.el.remove();
   if (termCur.value === id) {
-    const next = [...T.keys()].pop();
+    const next = [...T.values()].filter((x) => x.tab.project === s.tab.project).pop()?.tab.id; // never jump to another project
     next ? focusTab(next) : (termCur.value = null);
   }
   sync();
@@ -113,16 +109,18 @@ function add(tab: TermTab) {
   return s;
 }
 
-export function focusTab(id: string) {
+export function focusTab(id: string, keyboard = true) {
   termCur.value = id;
   for (const [k, s] of T) s.el.hidden = k !== id;
   const s = T.get(id);
-  if (s) requestAnimationFrame(() => { if (termHost.isConnected) s.fit.fit(); s.term.focus(); });
+  if (s) requestAnimationFrame(() => { if (termHost.isConnected) s.fit.fit(); if (keyboard) s.term.focus(); });
 }
 
+// Opens the page of the tab's project with this tab selected.
 export function showTab(id: string) {
-  if (termDocked.value && route.value.view !== "terms") dockHidden.value = false;
-  else if (route.value.view !== "terms") go({ view: "terms" });
+  const s = T.get(id);
+  if (!s) return;
+  if (route.value.view !== "project" || route.value.name !== s.tab.project) go({ view: "project", name: s.tab.project });
   focusTab(id);
 }
 
@@ -145,25 +143,6 @@ export async function launch(project: string, kind: string) {
   }
 }
 
-export function setDocked(on: boolean) {
-  termDocked.value = on;
-  dockHidden.value = false;
-  localStorage.setItem("lookout-term-dock", on ? "1" : "0");
-}
-
-export function toggleDock() {
-  if (!T.size) return;
-  if (route.value.view === "terms") { setDocked(true); go({ view: "board", name: "" }); }
-  else if (termDocked.value && !dockHidden.value) dockHidden.value = true;
-  else setDocked(true);
-}
-
-export function setDockHeight(h: number, save = false) {
-  dockHeight.value = clampH(h);
-  if (save) localStorage.setItem("lookout-term-h", String(dockHeight.value));
-  refit();
-}
-
 export function setTermTheme(mode: "light" | "dark") {
   themeName = mode;
   for (const s of T.values()) s.term.options.theme = xtermTheme(mode);
@@ -171,10 +150,10 @@ export function setTermTheme(mode: "light" | "dark") {
 
 export async function initTerm() {
   try { ({ termd: TD } = await (await fetch("/api/config")).json()); } catch { return; }
-  if (!TD?.tok) return; // no termd: the Terminals view stays hidden and no CDN request is made
+  if (!TD?.tok) return; // no termd: terminals stay off and no CDN request is made
   termConfigured.value = true;
   termURL.value = baseURL = TD.url.replace(/\/+$/, "");
-  addEventListener("resize", () => { dockHeight.value = clampH(dockHeight.value); refit(); });
+  addEventListener("resize", refit);
   await connectTermd();
   setInterval(refreshStates, 3000);
 }
@@ -202,6 +181,6 @@ export async function connectTermd() {
     if (!xtermLoaded()) return;
     termUp.value = true;
     list.filter((t) => !T.has(t.id)).forEach(add);
-    if (termCur.value) focusTab(termCur.value);
+    if (termCur.value) focusTab(termCur.value, false);
   } catch { termUp.value = false; } finally { termBusy.value = false; }
 }

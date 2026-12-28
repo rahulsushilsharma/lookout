@@ -88,9 +88,11 @@ Hooks are shell commands run by the harness, so they cost no model tokens.
 
 ## Dashboard
 
-- Top level (CEO view): one row per project with the first line of direction, Open/Doing/Done counts (Done over the last 7 days), which agent is on which task now, and Paused on a Doing task that no live session has claimed.
-- Drill-down: full direction, tasks, memory, log, structure map (v1.1), and the live agent sessions already shown today.
-- Projects without `.lookout/` show as today, with a hint to run `lookout init`.
+Three screens since 2026-12-28; the tabs, the board and the terminal dock are gone:
+
+- Needs you: only agents whose terminal screen shows a question.
+- Projects: one row per project with agent status, task counts and git state. Folders outside the project list that have agents or terminals get a row too.
+- One page per project: terminals, agents, tasks (Paused when no live session claimed a Doing task), direction, repository, memory, log, structure map. The open session is part of the URL.
 
 ## Token budget
 
