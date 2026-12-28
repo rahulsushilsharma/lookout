@@ -1,11 +1,12 @@
 // What an agent, a task or a project is doing right now, derived from sessions and terminal screens.
-import { agentState, waitingFor } from "./needs";
+import { agentState } from "./needs";
 import type { TermTab } from "./term";
 import type { Project, Session } from "./types";
 
 export type Status = "needs" | "working" | "quiet" | "paused" | "ended";
 const DAY = 86400000;
 const FROM_AGENT = { waiting: "needs", working: "working", idle: "quiet", ended: "ended" } as const;
+const FROM_TAB: Partial<Record<NonNullable<TermTab["state"]>, Status>> = { approval: "needs", question: "needs", trust: "needs", working: "working", idle: "quiet" };
 const URGENT = ["needs", "working", "quiet"] as const;
 const mostUrgent = (all: Status[]) => URGENT.find((s) => all.includes(s));
 
@@ -25,8 +26,9 @@ export function projectRows(ps: Project[], sessions: Session[], now: number, tab
   const names = new Set([...known.keys(), ...recent.map((s) => s.project), ...tabs.map((t) => t.project)]);
   const rows = [...names].map((name): ProjectRow => {
     const mine = recent.filter((s) => s.project === name);
-    const waiting = tabs.some((t) => t.project === name && waitingFor(t));
-    return { name, p: known.get(name), sessions: mine, status: waiting ? "needs" : mostUrgent(mine.map((s) => sessionStatus(s, now, tabs))) };
+    // Screens count on their own too: a new agent has no session log until its first message.
+    const screens = tabs.filter((t) => t.project === name && t.state).map((t) => FROM_TAB[t.state!]!);
+    return { name, p: known.get(name), sessions: mine, status: mostUrgent([...screens, ...mine.map((s) => sessionStatus(s, now, tabs))]) };
   });
   const rank = (r: ProjectRow) => { const i = URGENT.findIndex((s) => s === r.status); return i < 0 ? URGENT.length : i; };
   const touched = (r: ProjectRow) => Math.max(r.p?.mtime || 0, r.sessions[0]?.last || 0);

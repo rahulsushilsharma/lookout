@@ -161,5 +161,7 @@ describe("status", () => {
     expect(rows.map((r) => [r.name, r.status])).toEqual([["asks", "needs"], ["busy", "working"], ["(projects root)", "quiet"], ["idle", undefined]]);
     expect(rows[1]!.sessions.map((s) => s.id)).toEqual(["w", "q"]);
     expect(rows[2]!.p).toBeUndefined();
+    // An agent that has not written a session log yet still counts, from its screen.
+    expect(projectRows([proj({ name: "new" })], [], now, [{ id: "n", project: "new", kind: "claude", state: "working" }])[0]!.status).toBe("working");
   });
 });
