@@ -112,49 +112,89 @@ function Branch({ n, level, list, focus }: { n: TNode; level: number; list: bool
 interface Spark { id: string; chain: string[]; agent: string }
 const tone = (agent: string) => `var(--color-agent-${agent === "claude" || agent === "agy" ? agent : "other"})`;
 
-function Edges({ host, deps, sparks }: { host: { current: HTMLDivElement | null }; deps: unknown[]; sparks: Spark[] }) {
+// Layout motion, after AffectUI's Agent Tree: when the tree changes, cards glide to their new place (FLIP)
+// and the lines are re-measured every frame until they land. New cards rise in after their line draws.
+const EASE = "cubic-bezier(0.32, 0.72, 0.24, 1)";
+const GLIDE = 420, RISE = 360, RISE_DELAY = 160;
+const still = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function Edges({ host, deps, sparks, view }: { host: { current: HTMLDivElement | null }; deps: unknown[]; sparks: Spark[]; view: string }) {
   const [paths, setPaths] = useState<{ key: string; d: string; dot: [number, number] }[]>([]);
+  const last = useRef<{ view: string; at: Map<string, { l: number; t: number }> } | null>(null);
+  const drawing = useRef(new Map<string, { until: number; delay: number }>());
   useLayoutEffect(() => {
     const el = host.current;
     if (!el) return;
-    let raf = 0;
-    const draw = () => {
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(() => {
-        const base = el.getBoundingClientRect();
-        const box = (c: Element) => { const r = c.getBoundingClientRect(); return { l: r.left - base.left, t: r.top - base.top, w: r.width, h: r.height }; };
-        const out: { key: string; d: string; dot: [number, number] }[] = [];
-        for (const li of el.querySelectorAll<HTMLElement>("li[role=treeitem]")) {
-          const card = li.querySelector(":scope > [data-card]");
-          const kids = li.querySelectorAll(":scope > ul > li > [data-card]");
-          if (!card || !kids.length) continue;
-          const p = box(card);
-          const row = li.dataset.parentLevel === "1";
-          const x0 = row ? p.l + p.w / 2 : p.l + 20, y0 = p.t + p.h;
-          for (const k of kids) {
-            const c = box(k);
-            const key = (k as HTMLElement).dataset.card || "";
-            if (row) {
-              const cx = c.l + c.w / 2, my = y0 + (c.t - y0) / 2, r = Math.min(8, Math.abs(cx - x0) / 2), s = Math.sign(cx - x0);
-              out.push({ key, d: s ? `M${x0},${y0}V${my - r}Q${x0},${my} ${x0 + s * r},${my}H${cx - s * r}Q${cx},${my} ${cx},${my + r}V${c.t}` : `M${x0},${y0}V${c.t}`, dot: [x0, y0] });
-            } else {
-              const cy = c.t + Math.min(22, c.h / 2), r = 8;
-              out.push({ key, d: `M${x0},${y0}V${cy - r}Q${x0},${cy} ${x0 + r},${cy}H${c.l}`, dot: [x0, y0] });
-            }
+    let raf = 0, until = 0;
+    const base = () => el.getBoundingClientRect();
+    const measure = () => {
+      const b = base();
+      const box = (c: Element) => { const r = c.getBoundingClientRect(); return { l: r.left - b.left, t: r.top - b.top, w: r.width, h: r.height }; };
+      const out: { key: string; d: string; dot: [number, number] }[] = [];
+      for (const li of el.querySelectorAll<HTMLElement>("li[role=treeitem]")) {
+        const card = li.querySelector(":scope > [data-card]");
+        const kids = li.querySelectorAll(":scope > ul > li > [data-card]");
+        if (!card || !kids.length) continue;
+        const p = box(card);
+        const row = li.dataset.parentLevel === "1";
+        const x0 = row ? p.l + p.w / 2 : p.l + 20, y0 = p.t + p.h;
+        for (const k of kids) {
+          const c = box(k);
+          const key = (k as HTMLElement).dataset.card || "";
+          if (row) {
+            const cx = c.l + c.w / 2, my = y0 + (c.t - y0) / 2, r = Math.min(8, Math.abs(cx - x0) / 2), s = Math.sign(Math.round(cx - x0));
+            out.push({ key, d: s ? `M${x0},${y0}V${my - r}Q${x0},${my} ${x0 + s * r},${my}H${cx - s * r}Q${cx},${my} ${cx},${my + r}V${c.t}` : `M${x0},${y0}V${c.t}`, dot: [x0, y0] });
+          } else {
+            const cy = c.t + Math.min(22, c.h / 2), r = 8;
+            out.push({ key, d: `M${x0},${y0}V${cy - r}Q${x0},${cy} ${x0 + r},${cy}H${c.l}`, dot: [x0, y0] });
           }
         }
-        setPaths(out);
-      });
+      }
+      setPaths(out);
     };
-    draw();
-    const ro = new ResizeObserver(draw);
+    // Re-measure every frame until the glides and rises are done, so the lines follow the cards.
+    const follow = (ms: number) => {
+      until = Math.max(until, performance.now() + ms);
+      cancelAnimationFrame(raf);
+      const tick = () => { measure(); if (performance.now() < until) raf = requestAnimationFrame(tick); };
+      raf = requestAnimationFrame(tick);
+    };
+
+    // FLIP: cards keep their old place for one frame, then glide. Measured with running glides removed.
+    const cards = [...el.querySelectorAll<HTMLElement>("[data-card]")];
+    for (const c of cards) c.getAnimations().forEach((a) => a.id === "glide" && a.cancel());
+    const b = base();
+    const at = new Map(cards.map((c) => { const r = c.getBoundingClientRect(); return [c.dataset.card!, { l: r.left - b.left, t: r.top - b.top }]; }));
+    const prev = last.current?.view === view ? last.current.at : null;
+    last.current = { view, at };
+    let fresh = 0;
+    if (!still) {
+      const t = performance.now();
+      for (const c of cards) {
+        const k = c.dataset.card!, now = at.get(k)!, old = prev?.get(k);
+        if (old) {
+          const dx = old.l - now.l, dy = old.t - now.t;
+          if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) c.animate([{ translate: `${dx}px ${dy}px` }, { translate: "0 0" }], { duration: GLIDE, easing: EASE, id: "glide" });
+        } else {
+          // A new card, or the whole view on first show: its line draws, then the card rises, one after another.
+          const delay = Math.min(fresh++, 8) * 50;
+          drawing.current.set(k, { until: t + delay + RISE_DELAY + RISE + 200, delay });
+          c.animate([{ opacity: 0, transform: "translateY(6px) scale(0.98)" }, { opacity: 1, transform: "none" }], { duration: RISE, delay: RISE_DELAY + delay, easing: EASE, fill: "backwards" });
+        }
+      }
+    }
+    follow(fresh ? RISE_DELAY + RISE + 8 * 50 : GLIDE + 40);
+    const ro = new ResizeObserver(() => follow(0));
     ro.observe(el);
-    el.addEventListener("animationend", draw);
-    return () => { cancelAnimationFrame(raf); ro.disconnect(); el.removeEventListener("animationend", draw); };
-  }, deps);
+    const onEnd = () => follow(0);
+    el.addEventListener("animationend", onEnd);
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); el.removeEventListener("animationend", onEnd); };
+  }, [...deps, view]);
+  const t = performance.now();
+  const draws = (k: string) => { const d = drawing.current.get(k); return d && d.until > t ? d : null; };
   return (
     <svg class="pointer-events-none absolute inset-0 overflow-visible" width="100%" height="100%" aria-hidden="true">
-      {paths.map((p) => <path class="tline" d={p.d} fill="none" stroke="var(--color-tree)" stroke-width={related.value?.has(p.key) ? 2 : 1.5} opacity={related.value && !related.value.has(p.key) ? 0.15 : 1} />)}
+      {paths.map((p) => <path key={p.key} class={"tline" + (draws(p.key) ? " tline-in" : "")} style={draws(p.key) ? { animationDelay: draws(p.key)!.delay + "ms" } : undefined} pathLength={1} d={p.d} fill="none" stroke="var(--color-tree)" stroke-width={related.value?.has(p.key) ? 2 : 1.5} opacity={related.value && !related.value.has(p.key) ? 0.15 : 1} />)}
       {[...new Set(paths.map((p) => p.dot.join()))].map((k) => { const [x, y] = k.split(",").map(Number); return <circle cx={x} cy={y} r="3" fill="var(--color-panel)" stroke="var(--color-tree)" stroke-width="1.5" />; })}
       {sparks.flatMap((s) => {
         const byKey = new Map(paths.map((p) => [p.key, p]));
@@ -269,7 +309,7 @@ export function BoardView({ zoom }: { zoom: string }) {
         <div class="flex min-h-0 flex-1">
         <div class="min-h-0 min-w-0 flex-1 overflow-auto">
           <div ref={host} class={"relative " + (list ? "p-4" : "mx-auto w-max min-w-full px-8 pt-4 pb-16")}>
-            {!list && <Edges host={host} deps={[tree, folds.value, list]} sparks={sparks} />}
+            {!list && <Edges host={host} deps={[tree, folds.value, list]} sparks={sparks} view={zoom} />}
             <ul role="tree" aria-label={zoomed ? tree.title + " agents" : "All projects"} onKeyDown={onKey} onFocusIn={(e) => { const k = (e.target as HTMLElement).dataset?.key; if (k) { setFocus(k); lit.value = k; } }} onFocusOut={() => (lit.value = "")} class={list ? "flex flex-col" : "relative flex justify-center"}>
               <Branch n={tree} level={1} list={list} focus={cur} />
             </ul>
