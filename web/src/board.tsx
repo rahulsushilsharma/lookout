@@ -2,7 +2,6 @@
 import { signal } from "@preact/signals";
 import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { buildNeeds } from "./needs";
-import { AgentBoard, overviewNodes } from "./agentboard";
 import { SidePanel } from "./panel";
 import { go } from "./router";
 import { actText, elapsed, PILL, StatusPill, Tile } from "./card";
@@ -153,8 +152,6 @@ export function BoardView({ zoom }: { zoom: string }) {
   const [focus, setFocus] = useState("");
   const cur = focus || tree.key;
   const zoomed = tree.kind === "project";
-  const overview = !zoomed && mode.value === "board"; // zoomed out in Board mode: the Agent Board (stacked on phones); else the tree
-  const panelTree = overview ? { ...tree, children: [...tree.children, ...overviewNodes(tree)] } : tree;
 
   const onKey = (e: KeyboardEvent) => {
     const items = [...(host.current?.querySelectorAll<HTMLElement>("li[role=treeitem]") || [])];
@@ -192,7 +189,7 @@ export function BoardView({ zoom }: { zoom: string }) {
           {t.running > 0 && <span class="text-accent">{t.running} running</span>}
           <NeedsChip zoomed={zoomed} />
           <span class="text-muted"><span class="font-medium text-ink">{fmtK(t.tokens)}</span> tok · 24h</span>
-          {(!narrow.value || !zoomed) && (
+          {!narrow.value && (
             <div class="flex rounded-md border border-line bg-panel p-0.5" role="group" aria-label="Layout">
               {(["board", "list"] as const).map((m) => <button class={"rounded px-2 py-0.5 text-[12px] capitalize " + (mode.value === m ? "bg-hover font-medium text-ink" : "text-muted")} aria-pressed={mode.value === m} onClick={() => { mode.value = m; localStorage.setItem("lookout-board-mode", m); }}>{m}</button>)}
             </div>
@@ -203,16 +200,14 @@ export function BoardView({ zoom }: { zoom: string }) {
         : !projects.value.length ? <Empty title="No projects yet">Lookout scans the root folder for projects. Run <code class="mono">lookout init</code> in one to give it a task list.</Empty> : (
         <div class="flex min-h-0 flex-1">
         <div class="min-h-0 min-w-0 flex-1 overflow-auto">
-          {overview ? <AgentBoard onMore={() => { mode.value = "list"; localStorage.setItem("lookout-board-mode", "list"); }} /> : (
           <div ref={host} class={"relative " + (list ? "p-4" : "mx-auto w-max min-w-full px-8 pt-4 pb-16")}>
             {!list && <Edges host={host} deps={[tree, folds.value, list]} />}
             <ul role="tree" aria-label={zoomed ? tree.title + " agents" : "All projects"} onKeyDown={onKey} onFocusIn={(e) => { const k = (e.target as HTMLElement).dataset?.key; if (k) setFocus(k); }} class={list ? "flex flex-col" : "relative flex justify-center"}>
               <Branch n={tree} level={1} list={list} focus={cur} />
             </ul>
           </div>
-          )}
         </div>
-        <SidePanel tree={panelTree} />
+        <SidePanel tree={tree} />
         </div>
       )}
     </section>

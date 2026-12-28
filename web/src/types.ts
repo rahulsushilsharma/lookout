@@ -30,7 +30,6 @@ export interface Project {
   last: string;
   lastDate: string;
   commits: string[] | null;
-  today?: number; // commits since local midnight
   dirty: number;
   ahead: string;
   remote: string;

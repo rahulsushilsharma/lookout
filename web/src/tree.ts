@@ -42,7 +42,7 @@ function subNode(s: Session, u: Sub, now: number): TNode {
   return { key: `u:${s.id}:${u.id}`, kind: "sub", title: u.type || "Subagent", meta: u.model || "", text: u.desc || "", act: u.act, status, tokens: tok(u.tokens), start: u.start, last: u.last, project: s.project, agent: s.agent, session: s, sub: u, children: [] };
 }
 
-export function sessionNode(s: Session, now: number, tabs: TermTab[]): TNode {
+function sessionNode(s: Session, now: number, tabs: TermTab[]): TNode {
   const tab = tabs.find((t) => t.agentId === s.id);
   const why = tab ? waitingFor(tab) : "";
   const st = sessState(s, now);
