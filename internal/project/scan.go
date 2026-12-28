@@ -23,7 +23,6 @@ type Project struct {
 	Last      string          `json:"last"`
 	LastDate  string          `json:"lastDate"`
 	Commits   []string        `json:"commits"`
-	Today     int             `json:"today"` // commits since local midnight
 	Dirty     int             `json:"dirty"`
 	Ahead     string          `json:"ahead"`
 	Remote    string          `json:"remote"`
@@ -63,7 +62,7 @@ func ScanProject(dir, name string, now time.Time) Project {
 	return Project{
 		Name: name, Desc: repo.Describe(dir), Stack: repo.DetectStack(dir), Mtime: mtime, Git: gs.IsRepo, Bucket: bucket,
 		Branch: gs.Branch, Last: gs.LastSubject, LastDate: gs.LastDate,
-		Commits: gs.Commits, Today: gs.Today, Dirty: len(gs.Changed),
+		Commits: gs.Commits, Dirty: len(gs.Changed),
 		Ahead:     gs.Ahead,
 		Remote:    gs.Remote,
 		Shortcuts: gs.Shortcuts,

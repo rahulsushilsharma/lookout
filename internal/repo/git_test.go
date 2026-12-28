@@ -55,9 +55,6 @@ func TestInspectGitAndBriefSummary(t *testing.T) {
 	}
 
 	gs := InspectGit(dir, true)
-	if gs.Today != 1 {
-		t.Fatalf("Today = %d, want 1 commit made today", gs.Today)
-	}
 	if !gs.IsRepo || gs.LastSubject != "initial" || gs.LastDate == "" || len(gs.Commits) != 1 || !strings.HasSuffix(gs.Commits[0], "  initial") {
 		t.Fatalf("InspectGit unexpected: %+v", gs)
 	}

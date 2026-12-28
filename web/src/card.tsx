@@ -33,7 +33,7 @@ export function Tile({ n, size = 26 }: { n: TNode; size?: number }) {
   const box = { width: size + "px", height: size + "px" };
   if (n.kind === "project") return <ProjIcon p={{ name: n.title, stack: projects.value.find((p) => p.name === n.title)?.stack || null }} size={size} />;
   if (n.kind === "task") return <span class="grid shrink-0 place-items-center rounded-md border border-line" style={box}><StateIcon status={n.task!.status} stale={n.task!.stale} /></span>;
-  if (n.kind === "session" || n.kind === "sub" || (n.kind === "group" && n.agent)) {
+  if (n.kind === "session" || n.kind === "sub") {
     const c = agentColors(n.agent || "");
     const letter = n.kind === "sub" ? (n.title[0] || "S") : (n.agent?.[0] || "?");
     return <span class={"grid shrink-0 place-items-center rounded-md font-semibold " + (n.kind === "sub" ? "border border-line" : "")} style={{ ...box, background: n.kind === "sub" ? "var(--color-panel)" : c.bg, color: c.ink, fontSize: Math.round(size * 0.46) + "px" }} aria-hidden="true">{letter.toUpperCase()}</span>;
