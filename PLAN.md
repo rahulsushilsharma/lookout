@@ -79,7 +79,7 @@ Rules for agents:
 Hooks are shell commands run by the harness, so they cost no model tokens.
 
 - `SessionStart`: runs `lookout brief` and injects its output into the session, so the agent does not need to remember to.
-- `Stop`: blocks once when the repo has uncommitted work outside `.lookout/` but no task in Doing, so the agent claims or adds one.
+- `Stop`: blocks once when the session changed files outside `.lookout/` but claimed no task, so the agent claims or adds one. The claim is read from the Claude Code transcript; for other agents any task in Doing still silences it.
 - One Go core, one output format per agent (`-for claude|codex|agy|text`; agy detected from its camelCase stdin). The project dir comes from stdin `cwd` when present (agy runs hooks from the hooks.json folder).
 - Adapters in `integrations/`: Codex and Antigravity use `hooks.json`. OpenCode and pi have no shell hooks, so a small TS plugin calls `lookout hook … -for text`. `AGENTS.md` pointer covers agents without hooks.
 - Later: live sessions for Codex, OpenCode and pi need new `sessionSource`s in `internal/live/`.

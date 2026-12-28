@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -209,6 +210,81 @@ func TestStopNudge(t *testing.T) {
 	}
 	if got := run(`{}`); got != "" {
 		t.Fatalf("task in Doing: want silence, got %q", got)
+	}
+}
+
+// With a transcript, only this session's own claim and its own changes count.
+func TestStopNudgePerSession(t *testing.T) {
+	dir := t.TempDir()
+	store := knowledge.Open(dir)
+	if _, err := store.Init(); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := exec.Command("git", "-C", dir, "init", "-q").CombinedOutput(); err != nil {
+		t.Skip("git unavailable:", string(out))
+	}
+	start := time.Now().Add(-time.Hour).Truncate(time.Second)
+	file := filepath.Join(dir, "pkg", "main.go") // untracked folder: git lists only "pkg/"
+	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte("package main\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	changedAt := func(at time.Time) {
+		t.Helper()
+		if err := os.Chtimes(file, at, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	transcript := filepath.Join(t.TempDir(), "s.jsonl")
+	stop := func(claimed int) bool {
+		t.Helper()
+		body := fmt.Sprintf(`{"type":"user","timestamp":%q,"message":{"content":"hi"}}`+"\n", start.Format(time.RFC3339))
+		if claimed > 0 {
+			body += fmt.Sprintf(`{"type":"assistant","timestamp":%q,"message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"lookout task start %d @claude"}}]}}`+"\n", start.Format(time.RFC3339), claimed)
+		}
+		if err := os.WriteFile(transcript, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		in, _ := json.Marshal(map[string]string{"cwd": dir, "transcript_path": transcript})
+		var out bytes.Buffer
+		if err := hook(Env{Cwd: dir, In: bytes.NewReader(in), Out: &out, Now: time.Now}, []string{"stop"}); err != nil {
+			t.Fatal(err)
+		}
+		return out.Len() > 0
+	}
+	for _, title := range []string{"forgotten @agy", "mine @claude"} {
+		tk, err := store.AddTask(title)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := store.StartTask(tk.ID, "", "x", time.Now()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	changedAt(start.Add(time.Minute))
+	if !stop(0) {
+		t.Fatal("another agent's Doing task must not silence this session")
+	}
+	if stop(2) {
+		t.Fatal("this session claimed T2: want silence")
+	}
+	if _, err := store.CompleteTask(2, "x", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if stop(2) {
+		t.Fatal("this session finished T2: want silence")
+	}
+	if _, err := store.ReopenTask(2, "x", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if !stop(2) {
+		t.Fatal("T2 went back to Open: want a reminder")
+	}
+	changedAt(start.Add(-time.Minute))
+	if stop(0) {
+		t.Fatal("changes older than the session are not its work: want silence")
 	}
 }
 

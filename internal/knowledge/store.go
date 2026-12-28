@@ -312,6 +312,21 @@ func (s Store) HasDoingTask() bool {
 	return sec != nil && len(sec.Tasks) > 0
 }
 
+// Claimed reports whether task id is in Doing or Done, so a session that claimed it did its part.
+func (s Store) Claimed(id int) bool {
+	tf := ParseTasks(s.readFile("tasks.md"))
+	for _, name := range []string{"Doing", "Done"} {
+		if sec := tf.Section(name); sec != nil {
+			for _, t := range sec.Tasks {
+				if id > 0 && t.ID == id {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
 func (s Store) readFile(name string) string {
 	b, _ := os.ReadFile(s.path(name))
 	return strings.TrimSpace(string(b))

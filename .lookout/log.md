@@ -88,3 +88,4 @@
 2026-12-28 09:55 @claude T36 dropped: Agent Board overview reverted on main in 022c4e3; PR #4 closed without merging
 2026-12-28 10:02 @claude T37 started: One source per fact: agent state from terminal or session log, Doing without a live session shows Paused
 2026-12-28 10:03 @claude T37 done: One source per fact: agent state from terminal or session log, Doing without a live session shows Paused
+2026-12-28 10:12 @claude T38 started: Stop reminder checks whether this session claimed a Doing task

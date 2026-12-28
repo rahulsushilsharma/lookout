@@ -244,6 +244,20 @@ func claim(s *Session, cmd any) {
 	}
 }
 
+// ReadClaim reads one Claude Code transcript: the last task the session claimed (0 if none) and when
+// the session began, in ms. ok is false when the file is missing or in another agent's format.
+func ReadClaim(path string) (task int, start int64, ok bool) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return 0, 0, false
+	}
+	l, s := New(Config{}), newSession("claude", "")
+	for _, line := range lines(string(b)) {
+		l.claudeLine(nil, s, line)
+	}
+	return s.Task, s.first, s.first > 0
+}
+
 func (l *Live) claudeLine(b *pollBatch, s *Session, line string) {
 	var e struct {
 		Type          string          `json:"type"`

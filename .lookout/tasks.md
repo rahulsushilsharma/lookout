@@ -6,6 +6,7 @@
 
 ## Doing
 - [ ] T34 lookout tui: terminal dashboard (projects, agents, needs you) for every OS; replaces the Wails plan @claude #tui
+- [ ] T38 Stop reminder checks whether this session claimed a Doing task @claude #hooks
 
 ## Done
 - [x] T5 brief cap: trim per section instead of cutting the tail @claude #brief 2026-12-08

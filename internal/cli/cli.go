@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/rahulsushilsharma/lookout/internal/knowledge"
+	"github.com/rahulsushilsharma/lookout/internal/live"
 	"github.com/rahulsushilsharma/lookout/internal/repo"
 )
 
@@ -230,6 +231,7 @@ type hookInput struct {
 	ClaudeActive bool   `json:"stop_hook_active"`
 	AgyActive    bool   `json:"continuationActive"`
 	AgyEvent     string `json:"hookEventName"`
+	Transcript   string `json:"transcript_path"` // Claude Code and Codex
 }
 
 // readHookInput skips a terminal stdin so a manual `lookout hook start` does not block.
@@ -247,7 +249,7 @@ func readHookInput(r io.Reader) (hookInput, bool) {
 	return in, json.Unmarshal(b, &in) == nil
 }
 
-const stopReason = "lookout: this repo has uncommitted changes but no task in Doing. If this work belongs to a task, run `lookout task start <id> @<agent>` (or `lookout task add \"<title>\" @<agent>` then start it), and `lookout task done <id>` if it is finished. If not, say so in one line and stop."
+const stopReason = "lookout: this repo has uncommitted changes and this session has not claimed a task. If this work belongs to a task, run `lookout task start <id> @<agent>` (or `lookout task add \"<title>\" @<agent>` then start it), and `lookout task done <id>` if it is finished. If not, say so in one line and stop."
 
 // hook runs from agent hooks: `lookout hook start|stop [-for claude|codex|agy|text]`.
 // Without -for it detects Antigravity from its camelCase stdin, else uses the Claude Code format.
@@ -298,7 +300,7 @@ func hook(env Env, args []string) error {
 		fmt.Fprint(env.Out, b) // Claude Code and Codex add plain stdout to context
 		return nil
 	}
-	if in.ClaudeActive || in.AgyActive || !needsNudge(dir, store) {
+	if in.ClaudeActive || in.AgyActive || !needsNudge(dir, store, in.Transcript) {
 		return nil
 	}
 	switch format {
@@ -319,14 +321,19 @@ func writeJSON(w io.Writer, v any) error {
 	return err
 }
 
-// needsNudge is true when the repo has uncommitted work outside .lookout/ but no task in Doing,
-// so the agent claims or adds a task instead of leaving the board stale.
-func needsNudge(dir string, store knowledge.Store) bool {
-	if store.HasDoingTask() {
+// needsNudge is true when this session changed files outside .lookout/ but claimed no task.
+// Without a transcript we can read, it asks the weaker question: is anything in Doing at all?
+func needsNudge(dir string, store knowledge.Store, transcript string) bool {
+	task, start, ok := live.ReadClaim(transcript)
+	if ok && store.Claimed(task) || !ok && store.HasDoingTask() {
 		return false
 	}
 	for _, f := range repo.ChangedFiles(dir) {
-		if f != knowledge.DirName && !strings.HasPrefix(f, knowledge.DirName+"/") {
+		if f == knowledge.DirName || strings.HasPrefix(f, knowledge.DirName+"/") {
+			continue
+		}
+		// Older changes are someone else's. A deleted file has no time, so it never counts here.
+		if !ok || repo.LastMtime(filepath.Join(dir, f)) >= start {
 			return true
 		}
 	}
